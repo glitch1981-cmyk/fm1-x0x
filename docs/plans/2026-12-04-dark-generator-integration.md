@@ -98,6 +98,7 @@ Current limits (not yet solved):
 - The existing audio synthesizer remains shared across patterns so tails and pending ratchets are not reset by a pattern switch. This behavior still needs explicit audio tests.
 - The bank adds approximately 4.8 KB of static state (exact target layout depends on compiler ABI); verify the AC79 memory map and pool budget in the firmware build.
 - Host regression tests for the runtime bank and storage migration have been added but not executed in this environment. No firmware build or hardware test is claimed.
+- Sequencer coverage now records the BREAK pattern identity delivered to its callback and checks a part cue at the next bar plus Song Mode pattern changes. These tests are added but remain unexecuted.
 
 
 
