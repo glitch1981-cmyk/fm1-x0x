@@ -1,5 +1,4 @@
-# BREAK: a step held + black key 1-8 gives that 16th its own slice of loop A, which plays there in
-# place of the generator's choice; the same key again gives it back to the generator.
+# Dark Generator: BREAK remains a 16-step sequencer track; generated voices replace loop slices.
 wait 300
 turn ALGO 4
 expect part 4
@@ -12,42 +11,19 @@ tapkey w5
 tapkey w6
 tapkey w7
 expect brk0 1
-# step 1: slice 5 (its key's press toggles it off, the slice puts it back on)
-key w0 down
-tapkey b4
-key w0 up
-expect brk0 1
-expect brkslice0 5
-# step 5: slice 3; step 9 (off): slice 2, which switches it on
-key w4 down
-tapkey b2
-key w4 up
-expect brkslice4 3
-key w8 down
-tapkey b1
-key w8 up
-expect brk8 1
-expect brkslice8 2
-shot s1_pinned.png
-# played: step 1 is slice 5, step 5 slice 3
-tap PLAY
-wait 60
-expect brknow 5
-wait 480
-expect brknow 3
-tap PLAY
-# the same key again: back to the generator
-key w4 down
-tapkey b2
-key w4 up
-expect brkslice4 0
 expect brk4 1
-# the black keys still play slices live when no step is held
-tapkey b6
-expect brkslice6 0
-# saved and back
+# Step enable is still owned by the sequencer; toggling a step gates generator output.
+tapkey w0
+expect brk0 0
+tapkey w0
+expect brk0 1
+tap PLAY
+wait 1800
+tap PLAY
+# Step mask and generated pattern settings persist with the project.
 tap SAVE
 reboot
 wait 300
-expect brkslice0 5
-expect brkslice8 2
+expect part 4
+expect brk0 1
+expect brk4 1
