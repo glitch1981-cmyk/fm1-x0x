@@ -68,7 +68,7 @@ enum { BRK_DG_DENSITY, BRK_DG_COMPLEXITY, BRK_DG_GROOVE, BRK_DG_EVOLUTION };
 typedef struct {
     uint32_t steps;                   /* bit s = the break may sound on 16th s of the bar */
     uint8_t set[BRK_NSET];            /* breaks.h param values, in BRK_* order */
-    uint8_t slot_a, slot_b;           /* loop A / B: the built-in bank, then the user slots (engine_brk_slot_names) */
+    uint8_t slot_a, slot_b;           /* legacy BREAK loop selectors; retained only for old-project layout */
     uint8_t rsv[2];
     uint8_t slice[16];                /* per 16th: 0 = the generator chooses, 1..8 = loop A's slice 1..8 */
 } brkpart_t;
