@@ -338,7 +338,31 @@ void engine_bass_on(int part, int note, int accent, int slide)
     cq_put(C_BON, (uint32_t)part, (uint32_t)note, (uint32_t)((accent ? 1 : 0) | (slide ? 2 : 0)));
 }
 void engine_bass_off(int part) { cq_put(C_BOFF, (uint32_t)part, 0, 0); }
-void engine_brk_live(int key, int down) { (void)key; (void)down; }
+static uint8_t darkgen_live_voice(int key)
+{
+    switch (key) {
+    case 35: case 36: case 0: return DG_KICK;
+    case 38: case 40: case 1: return DG_LOW;
+    case 42: case 44: case 46: case 2: return DG_HAT;
+    case 49: case 51: case 57: case 59: case 3: return DG_METAL;
+    case 55: case 4: return DG_NOISE;
+    default: return 0;
+    }
+}
+void engine_brk_live(int key, int down)
+{
+    darkgen_step_t step;
+    uint8_t voices;
+    float sp16;
+    if (!down || !(voices = darkgen_live_voice(key)))
+        return;
+    step.voices = voices;
+    step.velocity = 110;
+    step.ratchet = 1;
+    step.micro = 0;
+    sp16 = 44100.0f * 60.0f / ((seq.bpm > 1.0f ? seq.bpm : 120.0f) * 4.0f);
+    darkgen_audio_trigger(&dg_audio, &step, sp16);
+}
 
 /* ------------------------------------------------------- sequencer sink --- */
 /* probability: each part's (and drum track's) chance on the step playing now, set by its T_PROB lane
@@ -817,6 +841,10 @@ static void midi_in(uint32_t pkt)
                 if ((k ? GM8 : GM)[v] == d1)
                     s_drum(0, k, v, (float)d2 / 127.0f);
         }
+    if (seq.ch[PART_BRK] == ch && ty == 0x90) {          /* BREAK channel: GM-style one-shot percussion */
+        engine_brk_live(d1, d2 != 0);
+        return;
+    }
     for (k = 0; k < NBASS; k++)                         /* the 303s: overlapping notes slide */
         if (seq.ch[TRK_BASS0 + k] == ch) {
             if (ty == 0x90) {
@@ -1121,101 +1149,6 @@ void engine_render(int32_t *out_lr, uint32_t n)
     }
 }
 
-/* -------------------------------------------------------------- loops --- */
-/* a user loop's length in bars: 1, 2, 4 or 8, whichever puts its tempo nearest 120 BPM
- * inside 80..180 (breaks are recorded at their own tempo; the player stretches to ours) */
-static uint8_t loop_bars(uint32_t ns, uint32_t rate)
-{
-    float sec = (float)ns / (float)(rate ? rate : 22050u), best = 1e9f;
-    uint8_t bars = 1, b;
-    for (b = 1; b <= 8; b = (uint8_t)(b * 2)) {
-        float bpm = (float)b * 240.0f / sec, d = bpm > 120.0f ? bpm - 120.0f : 120.0f - bpm;
-        if (bpm >= 80.0f && bpm <= 180.0f && d < best) {
-            best = d;
-            bars = b;
-        }
-    }
-    return bars;
-}
-
-#include "x0x_break_bank.h"              /* tools/gen_break_bank.py: the built-in loops */
-
-static const brk_loop_t *brk_builtin(int k)
-{
-    static brk_loop_t L[2];
-    static int which;
-    brk_loop_t *l = &L[which ^= 1];      /* two: A and B are set one after the other */
-    if (k < 0 || k >= X0X_NBREAKS)
-        return 0;
-    l->adpcm = X0X_BREAKS[k].adpcm;
-    l->nsamples = X0X_BREAKS[k].n;
-    l->rate = X0X_BREAK_RATE;
-    l->bars = X0X_BREAKS[k].bars;
-    return l;
-}
-
-/* the LOOP choices: the built-in bank, then every loop (zone) of the user slots, in order.
- * The list follows uploads: engine_brk_loops() rescans it. */
-#define NLOOPS_MAX (X0X_NBREAKS + PLAT_NSLOTS * PLAT_SLOT_ZONES)
-static const char *loop_names[NLOOPS_MAX];
-static char user_names[PLAT_NSLOTS * PLAT_SLOT_ZONES][8];
-static uint8_t loop_slot[NLOOPS_MAX], loop_zone[NLOOPS_MAX];
-static int nloops;
-
-static void scan_loops(void)
-{
-    int i, k, z, u = 0;
-    nloops = 0;
-    for (i = 0; i < X0X_NBREAKS; i++)
-        loop_names[nloops++] = X0X_BREAKS[i].name;
-    for (k = 0; k < PLAT_NSLOTS; k++) {                 /* yours: BR1, BR2 ... in order, whatever slot */
-        int nz = plat_slot_zones(k);                    /* holds them (the break page packs the list) */
-        for (z = 0; z < nz && z < PLAT_SLOT_ZONES; z++) {
-            char *n = user_names[k * PLAT_SLOT_ZONES + z];
-            int j = 2;
-            u++;
-            n[0] = 'B';
-            n[1] = 'R';
-            if (u >= 10)
-                n[j++] = (char)('0' + u / 10);
-            n[j++] = (char)('0' + u % 10);
-            n[j] = 0;
-            loop_slot[nloops] = (uint8_t)k;
-            loop_zone[nloops] = (uint8_t)z;
-            loop_names[nloops++] = n;
-        }
-    }
-}
-
-int engine_brk_nslots(void)
-{
-    if (!nloops)
-        scan_loops();
-    return nloops;
-}
-const char *const *engine_brk_slot_names(void)
-{
-    if (!nloops)
-        scan_loops();
-    return loop_names;
-}
-
-int engine_brk_slice(void) { return -1; }
-
-void engine_brk_state(int *slice, int *bank, int *div, int *running)
-{
-    if (slice) *slice = -1;
-    if (bank) *bank = 0;
-    if (div) *div = 0;
-    if (running) *running = 0;
-}
-
-/* The former loop waveform is retired with the BREAK sample player. */
-int engine_brk_outline(int which, uint8_t *peaks, int n)
-{
-    (void)which; (void)peaks; (void)n;
-    return 0;
-}
 float engine_gr_db(void) { return mst.gr_view; }
 void engine_master_format(int i, char *buf) { master_format(&mst, i, buf); }
 
