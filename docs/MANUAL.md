@@ -768,13 +768,15 @@ On a part's channel (909 on 10, 808 on 11, 303A on 2, 303B on 3, the break on 4)
 | CC | 303A and 303B | 909 and 808 | Break |
 |---|---|---|---|
 | 7, 10, 91, 93 | The part's level, pan, reverb send and delay send | The same | The same |
-| 16–19 | CUTOFF, RESO, ENVMOD, DECAY | | 16 FILTER, 17 LEVEL, 18 PITCH |
-| 20–23 | ACCENT, WAVE, DRIVE, SLIDE | 20–30: TUNE of tracks 1–11 | |
+| 16–19 | CUTOFF, RESO, ENVMOD, DECAY | | 16 FILTER, 17 LEVEL, 18 PITCH, 19 DENSITY |
+| 20–23 | ACCENT, WAVE, DRIVE, SLIDE | 20–30: TUNE of tracks 1–11 | 20 COMPLEXITY, 21 GROOVE, 22 EVOLUTION |
 | 24–27 | TUNE, VOLUME, DRVTYP, ACCDEC | | |
 | 74, 71, 75 | CUTOFF, RESO, DECAY again (taken in, never sent) | | 74: FILTER again |
 | 70–80 | | DECAY of tracks 1–11 | |
 | 102–112 | | LEVEL of tracks 1–11 | |
 | 12 | | The kit's ACCENT | |
+
+On BREAK MIDI CH, CC 19–22 set Dark Generator DENSITY, COMPLEXITY, GROOVE and EVOLUTION (0–100). They follow the BREAK part's MIDI channel and affect the pattern currently playing. The generator values are sent back on the same CCs when CC OUT is enabled.
 
 The drum tracks count in screen order. On the 909 that's BD, SD, LT, MT, HT, RS, CP, CH, OH, CR,
 RD, and on the 808 BD, SD, LT, MT, HT, RS, CP, CB, CY, OH, CH. The 909 clap's DECAY is its TAIL.
