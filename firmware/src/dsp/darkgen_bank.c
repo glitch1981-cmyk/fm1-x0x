@@ -38,21 +38,35 @@ const darkgen_step_t *darkgen_bank_step(darkgen_bank_t *bank, uint8_t pattern, u
     return &bank->pattern[p][b].step[step & (DARKGEN_STEPS - 1)];
 }
 
-/* Main-loop only. The buffer being played is never the one being evolved:
- * publish is one byte, and takes effect for audio only at the next step zero. */
+/* Main-loop only: config changes request a full rebuild; step-8 requests evolve. */
+void darkgen_bank_configure(darkgen_bank_t *bank, uint8_t pattern, const darkgen_cfg_t *cfg)
+{
+    if (!bank || !cfg || pattern >= NPAT)
+        return;
+    bank->cfg[pattern] = *cfg;
+    bank->prepare_req[pattern] = 2u;
+}
+
+/* The buffer being played is never the one being prepared. Publish is one byte,
+ * and takes effect for audio only at the next step zero. */
 void darkgen_bank_service(darkgen_bank_t *bank)
 {
     int p;
     if (!bank)
         return;
     for (p = 0; p < NPAT; ++p) {
-        uint8_t next;
-        if (!bank->prepare_req[p])
+        uint8_t next, request;
+        request = bank->prepare_req[p];
+        if (!request)
             continue;
         bank->prepare_req[p] = 0;
         next = (uint8_t)(bank->active[p] ^ 1u);
-        bank->pattern[p][next] = bank->pattern[p][bank->active[p]];
-        darkgen_evolve(&bank->cfg[p], &bank->pattern[p][next], 0);
+        if (request == 2u)
+            darkgen_generate(&bank->cfg[p], &bank->pattern[p][next], 0, 0);
+        else {
+            bank->pattern[p][next] = bank->pattern[p][bank->active[p]];
+            darkgen_evolve(&bank->cfg[p], &bank->pattern[p][next], 0);
+        }
         bank->active[p] = next;
     }
 }
