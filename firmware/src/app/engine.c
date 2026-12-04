@@ -392,8 +392,8 @@ static void s_bon(void *x, int p, int note, int acc, int sl)
 }
 static void s_boff(void *x, int p) { (void)x; bass303_note_off(&b303[p]); }
 /* Dark Generator uses the existing BREAK sequencer clock and 16-step enable mask.
- * Pattern generation happens only at step zero; the audio callback only triggers a
- * precomputed event. No allocation, file access, or blocking work occurs here. */
+ * The callback only latches a prepared pattern and triggers a precomputed event.
+ * Pattern evolution is serviced from the main loop, outside the audio ISR. */
 static void s_brk(void *x, int s16, int bar, float spb, int en)
 {
     const darkgen_step_t *step;
