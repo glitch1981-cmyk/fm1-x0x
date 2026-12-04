@@ -20,6 +20,7 @@ typedef struct {
 } darkgen_audio_t;
 
 void darkgen_audio_init(darkgen_audio_t *audio, uint32_t seed);
+void darkgen_audio_all_sound_off(darkgen_audio_t *audio);
 void darkgen_audio_trigger(darkgen_audio_t *audio, const darkgen_step_t *step, float samples_per_step);
 void darkgen_audio_render(darkgen_audio_t *audio, float *out, int n);
 int darkgen_audio_active(const darkgen_audio_t *audio);
