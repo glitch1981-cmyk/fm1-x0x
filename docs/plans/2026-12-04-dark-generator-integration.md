@@ -59,7 +59,7 @@ Replace the BREAK part's sample-loop playback with the in-house Dark Generator: 
 - The current `brkpart_t` footprint is fixed at: `steps`, `set[BRK_NSET]` (12 bytes), `slot_a/slot_b`, `rsv[2]`, and `slice[16]`. The older format-1 converter explicitly copies the legacy BREAK fields and leaves the new tail at defaults.
 - Existing BREAK UI still reads/writes `set[]`, loop slots, and per-step slices. Reusing those bytes for Dark Generator settings before replacing those controls would cause live UI edits to overwrite generator state.
 - Safe migration direction: keep `brkpart_t` size unchanged; replace the BREAK UI/API use first; then assign a version marker in `rsv[2]` and a documented byte layout for Density, Complexity, Groove, Evolution, and the per-pattern seed. Add a migration pass for old format-2 patterns (marker absent) and explicitly mark format-1 converted patterns as legacy before migration.
-- Do not repurpose storage fields or alter the serialized layout until the migration and pattern-switch behavior are implemented and tested.
+- The current feature branch now uses `set[0..7]` and `rsv[0..1]` for Dark Generator controls, seed and marker/version without changing the serialized footprint. Migration is implemented; compatibility still requires host tests.
 
 ## Pattern-switching review
 
@@ -70,13 +70,13 @@ Replace the BREAK part's sample-loop playback with the in-house Dark Generator: 
 
 ## Whole-instrument integration gate
 
-The source review found that this prototype must not advance to UI replacement yet:
+Source-level integration is progressing, but it is not yet a release candidate:
 
-1. **Pattern identity:** the 32-pattern runtime bank and step-0 buffer latch are implemented. Add sequencer-level regression coverage for cues, chain, Song Mode, repeated pattern switches, stop/restart and bar boundaries; do not treat the current bank unit test as full transport coverage.
-2. **Legacy BREAK controls:** `ui.c` still exposes the old loop/slice editor and `engine_brk_*` APIs. Those controls currently address the retained `breaks_t` object, while the render path is already using Dark Generator. This is a known incomplete transition, not a finished UI.
-3. **Audio-state continuity:** the audio synthesizer is currently one shared `darkgen_audio_t`. Pattern changes should not unexpectedly reset tails or stomp pending ratchets; define and test the intended continuity before changing it.
-4. **Storage migration:** keep the packed `pattern_t` footprint fixed. Any reuse of the BREAK bytes needs a marker/default migration for old projects, including format-1 conversion.
-5. **Regression coverage:** add host tests for 32-pattern selection, cue/chain/song transitions, repeatable seeds, buffer publication at bar boundaries, BREAK mute/step mask, and preservation of 909/808/303, MIDI, FX, mixer, undo, save/load, and backup/restore scenarios.
+1. **Pattern identity:** the 32-pattern runtime bank and step-0 buffer latch are implemented. Sequencer-level regression coverage is still needed for cues, chain, Song Mode, repeated switches, stop/restart and bar boundaries.
+2. **UI and storage:** the old loop/slice pages have been replaced by Dark Generator controls and generated-lane visualization. Four controls and a per-pattern seed now use reserved bytes in the unchanged BREAK payload; format-1 and unmarked format-2 migration are implemented. These changes still need a successful host build/test run.
+3. **Audio-state continuity:** one shared `darkgen_audio_t` intentionally preserves tails and pending ratchets across pattern changes. Confirm this with audio tests; generated microtiming is not yet proven to reach the renderer.
+4. **Target resources:** verify `X0X_POOL` capacity, exact AC79 memory layout, audio CPU budget and two-core behavior in the real firmware build.
+5. **Regression coverage:** expand tests for cues/chain/song transitions, BREAK mute/step mask, MIDI, FX, mixer, 909/808/303, undo, save/load and backup/restore.
 
 The repository's release workflow runs build plus `tests/run_tests.sh` only via manual dispatch or version tags. A push to this feature branch does not run it automatically. No successful CI run or firmware build is currently recorded for this branch.
 
@@ -93,10 +93,10 @@ Implemented on the feature branch:
 
 Current limits (not yet solved):
 
-- The 32 per-pattern configurations are runtime defaults only. Density, Complexity, Groove, Evolution and seed are not yet stored in projects or exposed in the UI.
+- Density, Complexity, Groove, Evolution and seed are now stored per pattern and exposed on the replacement DARK GEN page. The migration and UI code are committed, but not yet compiled or exercised by tests.
 - The existing audio synthesizer remains shared across patterns so tails and pending ratchets are not reset by a pattern switch. This behavior still needs explicit audio tests.
 - The bank adds approximately 4.8 KB of static state (exact target layout depends on compiler ABI); verify the AC79 memory map and pool budget in the firmware build.
-- The new host test has been added but has not yet been executed in this environment. No firmware build or hardware test is claimed.
+- Host regression tests for the runtime bank and storage migration have been added but not executed in this environment. No firmware build or hardware test is claimed.
 
 
 
