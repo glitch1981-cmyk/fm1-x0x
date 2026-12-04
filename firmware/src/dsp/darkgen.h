@@ -26,7 +26,7 @@ typedef struct {
     uint8_t voices;        /* DG_* bit mask; multiple layers may share a step */
     uint8_t velocity;      /* 1..127; zero means rest */
     uint8_t ratchet;       /* 1..4 */
-    int8_t micro;          /* -12..+12, timing offset in 1/96-bar units */
+    int8_t micro;          /* 0..12, positive offset in 1/96 of a 16th step */
 } darkgen_step_t;
 
 typedef struct {
