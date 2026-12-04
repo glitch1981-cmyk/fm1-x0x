@@ -537,6 +537,10 @@ int project_load(void)
             arrange_defaults();
         stored_known[OBJ_PAT0] = stored_known[OBJ_PAT1] = 0;
     }
+    /* Format-1 and pre-generator format-2 patterns have no Dark Generator marker.
+     * Migrate only the reserved BREAK payload bytes; brkpart_t's serialized size is unchanged. */
+    for (i = 0; i < NPAT; ++i)
+        pattern_darkgen_migrate(&proj.pat[i], 0xD4A26B19u ^ (0x9E3779B9u * (uint32_t)(i + 1)));
     if (proj.arr.song.len > NSONG)
         proj.arr.song.len = NSONG;
     /* Migrate the sound only now, after the pattern stream is loaded: the BD-sends revisions also move
