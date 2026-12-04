@@ -33,7 +33,7 @@ const darkgen_step_t *darkgen_bank_step(darkgen_bank_t *bank, uint8_t pattern, u
     }
     p = bank->playing_pattern;
     b = bank->playing_buffer;
-    if (step == 8)
+    if (step == 8 && !bank->prepare_req[p])
         bank->prepare_req[p] = 1;
     return &bank->pattern[p][b].step[step & (DARKGEN_STEPS - 1)];
 }
