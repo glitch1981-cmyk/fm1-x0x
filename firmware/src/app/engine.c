@@ -405,7 +405,11 @@ static void s_brk(void *x, int s16, int bar, float spb, int en)
         return;
     darkgen_audio_trigger(&dg_audio, step, spb);
 }
-static void s_brkstop(void *x) { (void)x; }
+static void s_brkstop(void *x)
+{
+    (void)x;
+    darkgen_bank_stop(&dg_bank);
+}
 
 /* Main-loop only: evolve pending patterns in their inactive per-pattern buffers. */
 void engine_darkgen_service(void)
