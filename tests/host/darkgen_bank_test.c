@@ -32,7 +32,10 @@ int main(void)
     assert(a.active[3] == 1);
     assert(a.pattern[3][0].generation == before);
     assert(a.pattern[3][1].generation == before + 1);
-    assert(darkgen_bank_step(&a, 3, 9) == &a.pattern[3][0].step[9]);
+    /* Even if a different pattern ID is presented mid-bar, the audio side keeps
+     * the pattern and buffer latched at step zero until the next bar. */
+    assert(darkgen_bank_step(&a, 11, 9) == &a.pattern[3][0].step[9]);
+    assert(a.playing_pattern == 3 && a.playing_buffer == 0);
 
     /* A bar-boundary pattern switch latches that pattern's own current buffer. */
     (void)darkgen_bank_step(&a, 11, 0);
@@ -42,6 +45,10 @@ int main(void)
     darkgen_bank_service(&a);
     assert(a.active[11] == 1);
     assert(a.active[3] == 1);
+    /* Switching back on a new bar picks pattern 3's newly published buffer. */
+    (void)darkgen_bank_step(&a, 3, 0);
+    assert(a.playing_pattern == 3 && a.playing_buffer == a.active[3]);
+    assert(darkgen_bank_step(&a, 3, 1) == &a.pattern[3][a.active[3]].step[1]);
 
     /* A config rebuild has priority over a step-8 evolution request and publishes
      * a complete deterministic replacement into the inactive buffer. */
