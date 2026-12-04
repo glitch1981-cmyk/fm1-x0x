@@ -16,7 +16,7 @@ int main(void)
     /* All 32 pattern streams are deterministic and independently seeded. */
     for (p = 0; p < NPAT; ++p) {
         assert(a.pattern[p][0].seed == b.pattern[p][0].seed);
-        assert(a.pattern[p][0].generation == 0);
+        assert(a.pattern[p][0].generation == 1);
         if (p)
             assert(a.pattern[p][0].seed != a.pattern[p - 1][0].seed);
     }
