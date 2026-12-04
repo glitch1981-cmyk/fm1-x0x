@@ -25,12 +25,13 @@ static void log_ev(int k, int a, int b, int c, int d)
 static int s_drum(void *x, int k, int v, float vel) { (void)x; log_ev(E_DRUM, k * 100 + v, (int)(vel * 127.0f + 0.5f), 0, 0); return 1; }
 static void s_on(void *x, int p, int n, int acc, int sl) { (void)x; log_ev(E_ON, p, n, acc, sl); }
 static void s_off(void *x, int p) { (void)x; log_ev(E_OFF, p, 0, 0, 0); }
-static void s_brk(void *x, int s16, int bar, float spb, int en) { (void)x; log_ev(E_BRK, s16, bar, (int)spb, en); }
+static seq_t S; /* the BREAK callback records the selected pattern as the bank does */
+static void s_brk(void *x, int s16, int bar, float spb, int en)
+{ (void)x; (void)spb; log_ev(E_BRK, s16, bar, S.ppat[TRK_BRK], en); }
 static void s_brkstop(void *x) { (void)x; log_ev(E_BRKSTOP, 0, 0, 0, 0); }
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2) { (void)x; log_ev(E_MIDI, st, d1, d2, 0); }
 static const seq_sink_t SINK = {s_drum, s_on, s_off, s_brk, s_brkstop, s_midi, 0, 0};
 
-static seq_t S;
 static pattern_t P[NPAT];
 
 /* render like the engine: block of 256, split at events */
@@ -777,6 +778,31 @@ static void test_ext_tempo_steady(void)
     printf("  external clock: a steady tempo for the effects (the clock's tempo %.1f..%.1f): checked\n", (double)lo, (double)hi);
 }
 
+static void test_break_pattern_cue(void)
+{
+    int i;
+    const double step = 44100.0 * 60.0 / 120.0 / 4.0;
+    reset();
+    S.bpm = 120.0f;
+    P[0].brk.steps = P[1].brk.steps = 0xFFFFu;
+    seq_start(&S);
+    run((uint32_t)(step * 5));
+    seq_cue_part(&S, TRK_BRK, 1);
+    run((uint32_t)(step * 11) - 1);
+    CHECK(S.ppat[TRK_BRK] == 0, "BREAK cue waits for its bar boundary");
+    nev = 0;
+    run((uint32_t)(step * 2));
+    i = find(E_BRK, -1, 0);
+    CHECK(i >= 0 && evs[i].a == 0 && evs[i].c == 1 &&
+          abs((int)evs[i].t - (int)(16 * step + 0.5)) <= 1,
+          "BREAK cue switches its callback pattern on the next bar");
+    if (i >= 0) {
+        int j = find(E_BRK, -1, i + 1);
+        CHECK(j >= 0 && evs[j].c == 1, "BREAK stays on the new pattern for the rest of the bar");
+    }
+    printf("  BREAK part cue: pattern identity changes on the bar: checked\\n");
+}
+
 static void test_break_clock(void)
 {
     int i, k;
@@ -889,6 +915,7 @@ int main(void)
     test_ext_cue_together();
     test_ext_tempo_steady();
     test_break_clock();
+    test_break_pattern_cue();
     test_transport_batch();
 #ifdef REF_TB3PO
     test_tb3po_matches_reference();
