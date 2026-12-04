@@ -149,5 +149,5 @@ Still unverified:
 
 ## Static audit checkpoint (2026-12-05)
 
-- Corrected a false-negative in `darkgen_bank_test.c`: its final determinism assertion compared a buffer after a full configuration rebuild against another buffer after only one evolution. The test now compares the independently generated expected pattern for the same seed/configuration, including the first evolution.
+- Corrected three inconsistent assertions in `darkgen_bank_test.c`: configured seeds are now compared independently of generated RNG tails after settings edits; the post-rebuild generation is checked on the newly active buffer; and the determinism check compares an independently generated expected pattern for the same seed/configuration, including the first evolution.
 - This is a test correction based on source inspection only. The corrected test, the complete host suite, host firmware build, and AC79 target build have not yet been executed.
