@@ -795,12 +795,14 @@ static void midi_in(uint32_t pkt)
     default: break;
     }
     if (ty == 0xB0) {
-        if (d1 == 120 || d1 == 123) {                   /* all sound / notes off: the part's MIDI-held notes */
+        if (d1 == 120 || d1 == 123) {                   /* all sound / notes off: held 303 notes; BREAK voices too */
             for (k = 0; k < NBASS; k++)
                 if (seq.ch[TRK_BASS0 + k] == ch && bass_held[k]) {
                     bass303_note_off(&b303[k]);
                     bass_held[k] = 0;
                 }
+            if (d1 == 120 && seq.ch[PART_BRK] == ch)
+                darkgen_audio_all_sound_off(&dg_audio);
         } else
             cc_in_put(pkt);                             /* the main loop's (ui.c midicc.c) */
         return;
