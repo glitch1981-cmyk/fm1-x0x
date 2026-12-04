@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 #include "darkgen_bank.h"
 
 int main(void)
@@ -41,6 +42,25 @@ int main(void)
     darkgen_bank_service(&a);
     assert(a.active[11] == 1);
     assert(a.active[3] == 1);
+
+    /* A config rebuild has priority over a step-8 evolution request and publishes
+     * a complete deterministic replacement into the inactive buffer. */
+    {
+        darkgen_cfg_t cfg = a.cfg[5];
+        darkgen_pattern_t expected;
+        cfg.density = 100;
+        cfg.complexity = 100;
+        cfg.groove = 75;
+        cfg.evolution = 0;
+        cfg.seed = 0xABCDEF12u;
+        darkgen_generate(&cfg, &expected, 0, 0);
+        darkgen_bank_configure(&a, 5, &cfg);
+        (void)darkgen_bank_step(&a, 5, 8); /* must not downgrade request 2 to request 1 */
+        assert(a.prepare_req[5] == 2u);
+        darkgen_bank_service(&a);
+        assert(a.active[5] == 1u);
+        assert(memcmp(&a.pattern[5][1], &expected, sizeof expected) == 0);
+    }
 
     /* Replaying the same event stream from the same seed yields the same bank. */
     (void)darkgen_bank_step(&b, 3, 0);
