@@ -32,14 +32,13 @@ volatile uint32_t eng_scope_w;
 static drum909_t d909 POOL;
 static drum808_t d808 POOL;
 static bass303_t b303[NBASS] POOL;
-static breaks_t brk POOL;                 /* retained temporarily for legacy project/UI compatibility */
+/* Legacy BREAK sample-player state is not allocated: Dark Generator owns this part now. */
 static darkgen_bank_t dg_bank POOL;
 static darkgen_audio_t dg_audio;
 static fxbus_t fx POOL;
 static master_t mst;
 #define DLY_LEN 88200
 static int16_t dly_buf[DLY_LEN] POOL;
-static volatile uint8_t brk_hold;      /* main loop is rewriting the break loops: ISR leaves it alone */
 static motion_t mot;
 static const sound_t *mot_base_snd;    /* the knobs' own values (the project's mirror) */
 static uint8_t mot_playing;
@@ -107,7 +106,7 @@ static float mix_pl[NPARTS] = {1, 1, 1, 1, 1}, mix_pr[NPARTS] = {1, 1, 1, 1, 1};
 /* ------------------------------------------------------- command queue --- */
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR):
  * type:4 | a:8 | b:8 | c:12 */
-enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_BRK, C_NOP };
+enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_NOP };
 #define CQ 1024u
 static uint32_t cq[CQ];
 static volatile uint32_t cq_w, cq_r;
@@ -196,7 +195,7 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
     case T_909: drum909_set(&d909, v, i, val); break;
     case T_808: drum808_set(&d808, v, i, val); break;
     case T_303: if (v >= 0 && v < NBASS) bass303_set(&b303[v], i, val); break;
-    case T_BRK: breaks_set(&brk, BRK_NSET + i, val); break;
+    case T_BRK: break; /* retired BREAK loop controls; Dark Generator has its own pattern settings */
     case T_FX: fxbus_set(&fx, fx_param_at(v, i), val); break;
     case T_MIX:
         if (v < 0 || v >= NPARTS)
@@ -339,7 +338,7 @@ void engine_bass_on(int part, int note, int accent, int slide)
     cq_put(C_BON, (uint32_t)part, (uint32_t)note, (uint32_t)((accent ? 1 : 0) | (slide ? 2 : 0)));
 }
 void engine_bass_off(int part) { cq_put(C_BOFF, (uint32_t)part, 0, 0); }
-void engine_brk_live(int key, int down) { cq_put(C_BRK, (uint32_t)key, (uint32_t)(down != 0), 0); }
+void engine_brk_live(int key, int down) { (void)key; (void)down; }
 
 /* ------------------------------------------------------- sequencer sink --- */
 /* probability: each part's (and drum track's) chance on the step playing now, set by its T_PROB lane
@@ -398,8 +397,7 @@ static void s_brk(void *x, int s16, int bar, float spb, int en)
     const darkgen_step_t *step;
     (void)x;
     (void)bar;
-    /* brk_hold protects only the retired sample-loop banks. Dark Generator owns
-     * independent state, so loop uploads must not interrupt its clock or bar latch. */
+    /* Dark Generator owns independent state; legacy loop uploads do not touch it. */
     step = darkgen_bank_step(&dg_bank, seq.ppat[TRK_BRK], (uint8_t)(s16 & 15));
     if (!en || prob_skip(PART_BRK, 0))
         return;
@@ -783,7 +781,6 @@ int engine_cc_take(uint32_t *pkt)
 
 /* ---------------------------------------------------------------- MIDI in --- */
 static uint8_t bass_held[NBASS];       /* note held from MIDI, for legato = slide */
-static uint8_t brk_held POOL;          /* the break's slices held from MIDI (bit: key) */
 
 static void midi_in(uint32_t pkt)
 {
@@ -804,12 +801,6 @@ static void midi_in(uint32_t pkt)
                     bass303_note_off(&b303[k]);
                     bass_held[k] = 0;
                 }
-            if (seq.ch[TRK_BRK] == ch) {
-                for (k = 0; k < 8; k++)
-                    if (brk_held >> k & 1u)
-                        breaks_live(&brk, k, 0);
-                brk_held = 0;
-            }
         } else
             cc_in_put(pkt);                             /* the main loop's (ui.c midicc.c) */
         return;
@@ -834,10 +825,6 @@ static void midi_in(uint32_t pkt)
                 bass_held[k] = 0;
             }
         }
-    if (seq.ch[TRK_BRK] == ch && (ty == 0x90 || ty == 0x80) && d1 >= 36 && d1 <= 43) {   /* the break's slices */
-        breaks_live(&brk, d1 - 36, ty == 0x90);
-        brk_held = (uint8_t)(ty == 0x90 ? brk_held | 1u << (d1 - 36) : brk_held & ~(1u << (d1 - 36)));
-    }
 }
 
 /* ---------------------------------------------------------------- render --- */
@@ -856,8 +843,6 @@ static void drain(void)
             bass303_note_on(&b303[a], (int)b, (int)(v & 1u), (int)((v >> 1) & 1u));
         else if (type == C_BOFF && a < NBASS)
             bass303_note_off(&b303[a]);
-        else if (type == C_BRK && !brk_hold)
-            breaks_live(&brk, (int)a, (int)b);
     }
     cq_r = r;
     while (guard-- && plat_midi_in(&pkt))
@@ -1213,85 +1198,28 @@ const char *const *engine_brk_slot_names(void)
     return loop_names;
 }
 
-int engine_brk_slice(void) { return brk.running ? brk.st_slice : -1; }
+int engine_brk_slice(void) { return -1; }
 
 void engine_brk_state(int *slice, int *bank, int *div, int *running)
 {
-    *slice = brk.st_slice;
-    *bank = brk.st_bank;
-    *div = brk.st_div;
-    *running = brk.running;
+    if (slice) *slice = -1;
+    if (bank) *bank = 0;
+    if (div) *div = 0;
+    if (running) *running = 0;
 }
 
-/* the loop's outline for the screen: n columns of peak level 0..255 (main loop: decodes the
- * whole loop once, ~20k IMA steps; called when the loop changes, never per frame) */
-static const int16_t ISTEP[89] = {
-    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97,
-    107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796,
-    876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428,
-    4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350,
-    22385, 24623, 27086, 29794, 32767};
-static const int8_t IIDX[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
+/* The former loop waveform is retired with the BREAK sample player. */
 int engine_brk_outline(int which, uint8_t *peaks, int n)
 {
-    const brk_bank_t *bk = &brk.bank[which & 1];
-    uint32_t i, ns = bk->n;
-    int32_t pred = 0, idx = 0, col = 0, pk = 0;
-    uint32_t per;
-    if (!bk->adpcm || !ns || n <= 0)
-        return 0;
-    per = (ns + (uint32_t)n - 1u) / (uint32_t)n;       /* samples per column (32-bit: no __udivdi3) */
-    for (i = 0; i < ns; i++) {
-        uint32_t code = (bk->adpcm[i >> 1] >> ((i & 1u) * 4u)) & 15u;
-        int32_t st = ISTEP[idx], vd = st >> 3, c;
-        if (code & 4u) vd += st;
-        if (code & 2u) vd += st >> 1;
-        if (code & 1u) vd += st >> 2;
-        pred += (code & 8u) ? -vd : vd;
-        pred = pred < -32768 ? -32768 : pred > 32767 ? 32767 : pred;
-        idx += IIDX[code & 7u];
-        idx = idx < 0 ? 0 : idx > 88 ? 88 : idx;
-        c = (int32_t)(i / per);
-        if (c != col) {
-            peaks[col] = (uint8_t)(pk >> 7);
-            col = c;
-            pk = 0;
-        }
-        if ((pred < 0 ? -pred : pred) > pk)
-            pk = pred < 0 ? -pred : pred;
-    }
-    peaks[col] = (uint8_t)(pk >> 7);
-    for (col++; col < n; col++)
-        peaks[col] = 0;
-    return 1;
+    (void)which; (void)peaks; (void)n;
+    return 0;
 }
 float engine_gr_db(void) { return mst.gr_view; }
 void engine_master_format(int i, char *buf) { master_format(&mst, i, buf); }
 
 void engine_brk_loops(void)
 {
-    const brkpart_t *bp = &seq.pat[seq.ppat[TRK_BRK]].brk;
-    brk_loop_t L[2];
-    int w;
-    scan_loops();                                       /* an upload may have changed the user loops */
-    brk_hold = 1;                                       /* the ISR skips the break while we rewrite it */
-    for (w = 0; w < 2; w++) {
-        int slot = w ? bp->slot_b : bp->slot_a;
-        uint32_t ns = 0, rate = 0;
-        char name[9];
-        const uint8_t *d = (slot >= X0X_NBREAKS && slot < nloops)
-                               ? plat_slot(loop_slot[slot], loop_zone[slot], &ns, &rate, name) : 0;
-        if (d) {
-            L[w].adpcm = d;
-            L[w].nsamples = ns;
-            L[w].rate = rate;
-            L[w].bars = loop_bars(ns, rate);
-            breaks_set_loop(&brk, w, &L[w]);
-        } else {
-            breaks_set_loop(&brk, w, brk_builtin(slot < X0X_NBREAKS ? slot : 0));   /* built-in (or an empty user slot: the first) */
-        }
-    }
-    brk_hold = 0;
+    /* Retired sample-loop loader; Dark Generator uses no sample banks. */
 }
 
 void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t *base)
@@ -1303,7 +1231,6 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     drum808_init(&d808);
     bass303_init(&b303[0]);
     bass303_init(&b303[1]);
-    breaks_init(&brk);                 /* legacy state retained until UI/storage migration */
     darkgen_bank_init(&dg_bank, 0xD4A26B19u);
     darkgen_audio_init(&dg_audio, 0xD4A26B19u);
     fxbus_init(&fx, dly_buf, DLY_LEN);
