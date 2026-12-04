@@ -44,6 +44,9 @@ int main(void)
         darkgen_bank_service(&a);
         assert(a.prepare_req[0] == 0u);
         assert(a.playing_pattern == 0xFFu);
+        /* Continue may resume mid-bar: the first callback must relatch safely. */
+        assert(darkgen_bank_step(&a, 5, 7) == &a.pattern[5][a.active[5]].step[7]);
+        assert(a.playing_pattern == 5);
     }
 
     /* All 32 pattern streams are deterministic and independently seeded. */
