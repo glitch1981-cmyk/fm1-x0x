@@ -55,6 +55,7 @@ int main(void)
         cfg.seed = 0xABCDEF12u;
         darkgen_generate(&cfg, &expected, 0, 0);
         darkgen_bank_configure(&a, 5, &cfg);
+        (void)darkgen_bank_step(&a, 5, 0);
         (void)darkgen_bank_step(&a, 5, 8); /* must not downgrade request 2 to request 1 */
         assert(a.prepare_req[5] == 2u);
         darkgen_bank_service(&a);
