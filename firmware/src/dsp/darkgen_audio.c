@@ -33,6 +33,7 @@ void darkgen_audio_init(darkgen_audio_t *a, uint32_t seed)
     for (i = 0; i < 5; ++i)
         a->phase[i] = 0.0f;
     a->noise_lp = 0.0f;
+    a->hat_lp = 0.0f;
     a->rng = seed ? seed : 0xA341316Cu;
     a->step_samples = 0.0f;
     a->ratchet_samples = 0.0f;
@@ -127,8 +128,8 @@ void darkgen_audio_render(darkgen_audio_t *a, float *out, int n)
         r = noise_u32(&a->rng);
         x = ((float)(int32_t)(r >> 8) - 8388608.0f) * (1.0f / 8388608.0f);
         if (a->env[2] > 0.0001f) {
-            hp = x - a->noise_lp;
-            a->noise_lp += (x - a->noise_lp) * 0.035f;
+            hp = x - a->hat_lp;
+            a->hat_lp += (x - a->hat_lp) * 0.035f;
             hat = hp * a->env[2];
             a->env[2] *= 0.990f;
         } else a->env[2] = 0.0f;
