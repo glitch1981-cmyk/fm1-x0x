@@ -71,7 +71,7 @@ int main(void)
         darkgen_bank_service(&a);
         assert(a.prepare_req[3] == 0u);
         assert(a.active[3] != a.playing_buffer);
-        assert(a.pattern[3][a.playing_buffer].generation == latched_generation + 1u);
+        assert(a.pattern[3][a.playing_buffer].generation == 1u); /* full rebuild starts a fresh generation */
     }
 
     /* A config rebuild has priority over a step-8 evolution request and publishes
