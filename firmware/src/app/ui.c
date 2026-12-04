@@ -180,7 +180,7 @@ static void say(const char *a, const char *b) { say_as(a, b, ANN_NOW); }
 static void warn(const char *a, const char *b) { say_as(a, b, ANN_NOW | ANN_KEEP); }
 
 /* =============================================================== param refs === */
-enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRANS, R_GEN, R_BRKSET,
+enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRANS, R_GEN, R_BRKSET, R_DARKGEN,
        R_BRKSLOT, R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_SBAR, R_SPAT,
        R_SLEN, R_STALLS, R_HDR, R_TAPE, R_MIDICH, R_OUTLOUD, R_SREP, R_BATT, R_USBFULL, R_FREEPLAY, R_CORES, R_CCOUT,
        R_MIXCH };   /* R_TAPE: FX's one-knob TAPE (DIGI .. worn tape) */          /* R_HDR: a list's section header (a = its group), never selected */
@@ -204,6 +204,10 @@ static const x0x_param_t GEN_P[NGEN] = {
     {"DENS", 100, 70, 0}, {"ACCENT", 100, 40, 0}, {"SLIDE", 100, 25, 0}, {"OCTS", 2, 1, 0},
     {"ROOT", 11, 9, ROOT_N}, {"SCALE", TB3PO_NSCALES - 1, 0, TB3PO_SCALE_NAMES}, {"OCTAVE", 4, 1, 0},
     {"MUTATE", 16, 0, 0},
+};
+static const x0x_param_t DARKGEN_P[4] = {
+    {"DENSITY", 100, 62, 0}, {"COMPLEX", 100, 34, 0},
+    {"GROOVE", 100, 22, 0}, {"EVOLVE", 100, 28, 0},
 };
 enum { SQ_SWING, SQ_DLEN, SQ_DRATE, SQ_BLEN, SQ_BRATE, SQ_BDIR, SQ_BTRANS, SQ_TEMPO, SQ_ACCENT, SQ_CLK, SQ_NOTES,
        SQ_THEME, SQ_KEYLED, SQ_KEYSOUND, SQ_AUTOSAVE, NSQ };
@@ -268,6 +272,7 @@ static const x0x_param_t *pref_desc(pref_t r)
     case R_ENG: return engine_param(r.a, r.b, r.c);
     case R_GEN: return &GEN_P[r.c % NGEN];
     case R_BRKSET: return breaks_param(r.c);
+    case R_DARKGEN: return &DARKGEN_P[r.c & 3u];
     case R_SWING: return &SEQ_P[SQ_SWING];
     case R_DLEN: return &SEQ_P[SQ_DLEN];
     case R_DRATE: return &SEQ_P[SQ_DRATE];
@@ -341,6 +346,7 @@ static int pref_get(pref_t r)
         }
     }
     case R_BRKSET: return p->brk.set[r.c];
+    case R_DARKGEN: return p->brk.set[r.c & 3u];
     case R_BRKSLOT: return r.a ? p->brk.slot_b : p->brk.slot_a;
     case R_TEMPO: return (int)(seq.bpm + 0.5f) - 20;
     case R_ACCENT: return seq.accent_q7;
@@ -414,6 +420,10 @@ static void pref_set(pref_t r, int v)
         break;
     }
     case R_BRKSET: p->brk.set[r.c] = (uint8_t)v; break;
+    case R_DARKGEN:
+        p->brk.set[r.c & 3u] = (uint8_t)v;
+        engine_darkgen_set(seq.ppat[PART_BRK], r.c & 3u, v);
+        break;
     case R_BRKSLOT:
         if (r.a)
             p->brk.slot_b = (uint8_t)v;
@@ -504,7 +514,7 @@ static int in_pattern(pref_t r)
 {
     switch (r.kind) {
     case R_SWING: case R_DLEN: case R_DRATE: case R_BLEN: case R_BRATE: case R_BDIR: case R_BTRANS: case R_GEN:
-    case R_BRKSET: case R_BRKSLOT:
+    case R_BRKSET: case R_DARKGEN: case R_BRKSLOT:
         return 1;
     default:
         return 0;
@@ -676,7 +686,7 @@ static void pref_value_of(pref_t r, int v, char *num, char *unit)
             put_s(unit, "%");
         }
         return;
-    case R_BRKSET: put_i(num, v); put_s(unit, "%"); return;
+    case R_BRKSET: case R_DARKGEN: put_i(num, v); put_s(unit, "%"); return;
     case R_TEMPO: put_i(num, v + 20); put_s(unit, "bpm"); return;
     case R_SBAR: put_i(num, v + 1); return;
     case R_SPAT: num[0] = 'P'; put_i(num + 1, v + 1); return;
@@ -843,10 +853,11 @@ static void build_pages(void)
             more(PR(R_ENG, T_303, b, BASS303_DRVTYPE));
             more(PR(R_ENG, T_303, b, BASS303_ACCDEC));
         } else {
-            pg_grp = GR_PAT;                           /* (its groove and retrigs: SEQ) */
-            add_page("LOOPS", PR(R_BRKSLOT, 0, 0, 0), PR(R_BRKSLOT, 1, 0, 0), PR(R_BRKSET, 0, 0, BRK_BCHANCE),
-                     PR(R_ENG, T_BRK, 0, 1));
-            add_page("SOUND", PR(R_ENG, T_BRK, 0, 2), PR(R_ENG, T_BRK, 0, 0), NONE, NONE);   /* FILTER (#14), LEVEL */
+            pg_grp = GR_PAT;
+            add_page("DARK GEN", PR(R_DARKGEN, 0, 0, BRK_DG_DENSITY),
+                     PR(R_DARKGEN, 0, 0, BRK_DG_COMPLEXITY),
+                     PR(R_DARKGEN, 0, 0, BRK_DG_GROOVE),
+                     PR(R_DARKGEN, 0, 0, BRK_DG_EVOLUTION));
         }
         break;
     case V_GEN:
@@ -1341,6 +1352,7 @@ static void do_undo(int redo)
     if (undo_lanes)
         engine_motion_reset();
     engine_brk_loops();
+    engine_darkgen_sync();
     ui.outline_ok = 0;
     if (ui.song_sel > song()->len)
         ui.song_sel = song()->len;
@@ -1619,6 +1631,7 @@ static void run_action(int act, int arg)
         for (i = 0; i < NPARTS; i++)
             if (seq.ppat[i] != dst)
                 rc |= copy_part(dst, seq.ppat[i], i);
+        engine_darkgen_sync();
         mark_dirty();
         q = put_i(put_s(t, "P"), seq.ppat[PART_909] + 1);
         put_i(put_s(q, " PASTED TO P"), dst + 1);
@@ -1656,6 +1669,7 @@ static void run_action(int act, int arg)
     case ACT_RESET:
         project_defaults();
         engine_apply_sound(&proj.sound);
+        engine_darkgen_sync();
         engine_brk_loops();
         palette_set(proj.set.palette);
         mark_dirty();
@@ -2403,24 +2417,10 @@ static void key_event(int k, int down)
             bass_step_key(w, down);
     } else {
         brkpart_t *bp = &cur_pat()->brk;
-        if (bl >= 0 && bl < 8 && down && ui.brk_held >= 0) {     /* a step held + black 1-8: its own slice */
-            int st = ui.brk_held;
-            bp->slice[st] = (uint8_t)(bp->slice[st] == bl + 1 ? 0 : bl + 1);
-            bp->steps |= 1u << st;
-            ui.hold_used = 1;                          /* its release keeps the step */
-            ui.brk_pinkeys |= (uint16_t)(1u << bl);
-            mark_dirty();
-            if (bp->slice[st]) {
-                char t[24];
-                put_i(put_s(put_i(put_s(t, "STEP "), st + 1), ": SLICE "), bl + 1);
-                say(t, 0);
-            } else
-                say("STEP: THE GENERATOR'S SLICE", 0);
-        } else if (bl >= 0 && !down && (ui.brk_pinkeys & (1u << bl))) {
-            ui.brk_pinkeys &= (uint16_t)~(1u << bl);
-        } else if (bl >= 0)
-            engine_brk_live(bl, down);
-        else if (w >= 0 && down) {                     /* as the drums: empty on at once, a tap takes it off */
+        if (bl >= 0) {
+            /* Legacy slice pads and live loop keys are retired; BREAK now plays generated steps. */
+            return;
+        } else if (w >= 0 && down) {
             ui.brk_held = (int8_t)w;
             ui.hold_used = 0;
             ui.hold_created = !((bp->steps >> w) & 1u);
