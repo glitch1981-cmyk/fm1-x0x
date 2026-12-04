@@ -42,3 +42,13 @@ Replace the BREAK part's sample-loop playback with the in-house Dark Generator: 
 - Do not modify `main`.
 - Do not merge this branch or publish a release firmware until host tests, firmware build, and hardware validation are complete.
 - Preserve a clean path back to the existing BREAK implementation until the new engine is verified.
+
+
+## Implementation checkpoint (2026-12-04)
+
+- Connected `s_brk` to the existing BREAK sequencer callback. It generates the initial 16-step pattern on step 0, applies evolution on subsequent bars, respects the sequencer's per-step enable/mute state, and triggers the selected precomputed step.
+- Replaced the BREAK render call in `core2_job` with `darkgen_audio_render`, retaining the existing BREAK scratch buffer, profiling stage, part mixer, FX sends, and meter path.
+- Initialized the generator and audio state in `engine_init`.
+- Added `darkgen.c` and `darkgen_audio.c` to the target firmware's optimized DSP compilation list and linked them into the host engine/MIDI test command.
+- The legacy Breaks object and loop/UI APIs are intentionally still present as temporary compatibility scaffolding. The visible BREAK UI still describes loop/slice controls and is NOT yet migrated; those controls are not a finished interface for this prototype.
+- Tests and firmware build have NOT yet been executed in this environment. The next gate is host compilation/test execution, followed by parameter/storage migration and the BREAK UI replacement. No installable firmware is claimed.
