@@ -80,3 +80,21 @@ The source review found that this prototype must not advance to UI replacement y
 
 The repository's release workflow runs build plus `tests/run_tests.sh` only via manual dispatch or version tags. A push to this feature branch does not run it automatically. No successful CI run or firmware build is currently recorded for this branch.
 
+## Per-pattern runtime bank checkpoint
+
+Implemented on the feature branch:
+
+- Added `darkgen_bank_t`: 32 independent configurations and two generated buffers per pattern.
+- Each pattern receives a deterministic seed derived from the project-level base seed and its pattern index.
+- The BREAK callback latches both the selected pattern ID and its active buffer at step 0. A pattern change during a bar cannot redirect the remaining steps.
+- At step 8, the callback raises a byte-sized request. The main loop copies/evolves only the inactive buffer and publishes it with a byte-sized active index. The audio side sees the new version at the next step 0.
+- Added a host test covering independent seeds, no in-place mutation of the playing buffer, bar-boundary pattern switching, and deterministic replay.
+- Added the new DSP unit to the firmware build list and host test runner.
+
+Current limits (not yet solved):
+
+- The 32 per-pattern configurations are runtime defaults only. Density, Complexity, Groove, Evolution and seed are not yet stored in projects or exposed in the UI.
+- The existing audio synthesizer remains shared across patterns so tails and pending ratchets are not reset by a pattern switch. This behavior still needs explicit audio tests.
+- The bank adds approximately 4.8 KB of static state (exact target layout depends on compiler ABI); verify the AC79 memory map and pool budget in the firmware build.
+- The new host test has been added but has not yet been executed in this environment. No firmware build or hardware test is claimed.
+
