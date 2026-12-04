@@ -44,6 +44,22 @@ void darkgen_audio_init(darkgen_audio_t *a, uint32_t seed)
     a->pending_ratchet = 1;
 }
 
+void darkgen_audio_all_sound_off(darkgen_audio_t *a)
+{
+    int i;
+    if (!a)
+        return;
+    for (i = 0; i < 5; ++i)
+        a->env[i] = 0.0f;
+    a->noise_lp = 0.0f;
+    a->hat_lp = 0.0f;
+    a->delay_left = 0;
+    a->ratchet_left = 0;
+    a->pending_voices = 0;
+    a->pending_velocity = 0;
+    a->pending_ratchet = 1;
+}
+
 void darkgen_audio_trigger(darkgen_audio_t *a, const darkgen_step_t *s, float sp16)
 {
     float delay;
