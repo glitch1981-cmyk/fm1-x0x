@@ -4933,6 +4933,7 @@ void app_restored(void)
     project_flash_changed();
     if (project_load() != 0)
         project_defaults();                      /* (as at power-on: a project that does not load whole) */
+    engine_darkgen_sync();
     engine_apply_sound(&proj.sound);
     seq.bpm = (float)proj.set.bpm_x10 / 10.0f;
     seq.accent_q7 = proj.set.accent_q7;
