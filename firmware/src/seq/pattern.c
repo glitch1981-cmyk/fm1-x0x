@@ -48,6 +48,8 @@ void pattern_darkgen_defaults(pattern_t *p, uint32_t seed)
     if (!p)
         return;
     b = &p->brk;
+    if (!seed)
+        seed = 0xD4A26B19u;
     b->set[BRK_DG_DENSITY] = 62;
     b->set[BRK_DG_COMPLEXITY] = 34;
     b->set[BRK_DG_GROOVE] = 22;
