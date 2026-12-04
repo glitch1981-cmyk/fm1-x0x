@@ -57,7 +57,7 @@ int main(void)
     for (role = 0; role <= CC_ROLE_MIX; role++)
         for (cc = 0; cc < 128; cc++) {
             const x0x_param_t *d;
-            int own, alias;
+            int own, alias, max;
             if (!engine_cc_param(role, cc, &t, &v, &i))
                 continue;
             d = engine_param(t, v, i);
@@ -68,6 +68,7 @@ int main(void)
                 if (!d)
                     continue;
             }
+            max = t == T_BRK && i >= 3 && i <= 6 ? 100 : d->max;
             own = engine_cc_of(t, v, i, &r2);
             alias = (role >= PART_303A && role <= PART_BRK && (cc == 74 || cc == 71 || cc == 75)) ||
                     (role == CC_ROLE_MIX && (cc == 74 || (cc >= 102 && cc < 107)));
@@ -77,7 +78,7 @@ int main(void)
             }
             mapped++;
             CHECK(own == cc && r2 == role, "role %d CC %d: its pot sends CC %d on role %d", role, cc, own, r2);
-            for (x = 0; x <= (t == T_BRK && i >= 3 && i <= 6 ? 100 : d->max); x++) {
+            for (x = 0; x <= max; x++) {
                 int y, back;
                 nsent = 0;
                 engine_cc_send(t, v, i, x);
@@ -85,8 +86,8 @@ int main(void)
                 y = (int)(sent[0] >> 24 & 0x7Fu);
                 CHECK((sent[0] >> 16 & 0x7Fu) == (uint32_t)cc && (sent[0] >> 8 & 0xFFu) == (0xB0u | (uint32_t)engine_cc_chan(role)),
                       "role %d CC %d: sent as %08X", role, cc, sent[0]);
-                back = (y * (t == T_BRK && i >= 3 && i <= 6 ? 100 : d->max) + 63) / 127; /* midicc.c */
-                CHECK(back == x, "role %d CC %d (max %d): %d went out as %d, came back %d", role, cc, d->max, x, y, back);
+                back = (y * max + 63) / 127;       /* midicc.c */
+                CHECK(back == x, "role %d CC %d (max %d): %d went out as %d, came back %d", role, cc, max, x, y, back);
                 if (back != x)
                     break;
             }
