@@ -106,3 +106,22 @@ Current limits (not yet solved):
 - The Dark Generator callback, audio renderer and mixer no longer stop when those legacy loop banks are refreshed. This prevents a loop upload or pattern change from skipping a Dark Generator step-0 latch or interrupting a generated bar.
 - Legacy BREAK loop APIs and UI remain in the tree for compatibility, but they no longer control the new generator's audio path.
 - This is a source-level correction only. Host tests, target build, timing budget and hardware behavior remain unverified.
+
+
+## Dark Generator controls and pattern storage checkpoint
+
+Implemented on the feature branch:
+
+- Replaced the old BREAK loop/slice pages with one `DARK GEN` page exposing Density, Complexity, Groove and Evolution (0–100).
+- Kept the existing 16-step BREAK enable mask; white keys continue to enable/disable steps. Removed the old slice-pad/live-loop key behavior and replaced the old waveform display with five generated voice lanes and a per-step event count.
+- Reused only the existing `brkpart_t` payload bytes: `set[0..3]` store the four controls, `set[4..7]` store a little-endian 32-bit seed, and `rsv[0..1]` store marker/version. The structure footprint remains 36 bytes; no project format bump or size change is made.
+- Added migration for unmarked format-2 patterns and format-1 converted patterns. Older loop-generator settings are replaced by documented Dark Generator defaults; pattern steps and the rest of the project remain in place.
+- Added engine synchronization after boot load, USB restore, factory reset, pattern copy and undo/redo. Parameter edits request a full buffer rebuild; the main loop prepares the inactive buffer and the audio side adopts it only at the next step 0.
+- Added host regression coverage for the fixed storage footprint, migration defaults, deterministic seed storage and priority of config rebuild requests over step-8 evolution requests.
+
+Still unverified:
+
+- The host tests have been added but not executed here.
+- AC79 firmware build, target memory/pool use, audio CPU budget and hardware operation are not verified.
+- MIDI CC mapping for the retired loop-specific T_BRK controls is retained for compatibility but has not yet been redesigned for the four Dark Generator controls.
+- The shared audio synth and actual microtiming behavior still need audio-path tests.
