@@ -77,13 +77,13 @@ void darkgen_generate(const darkgen_cfg_t *cfg, darkgen_pattern_t *out,
 
         /* Low tom / sub impact: a sparse counter-rhythm, not a second bass melody. */
         if (beat == 2u) {
-            p = 18u + density * 55u / 100u;
+            p = density * (18u + complexity * 35u / 100u) / 100u;
             if (dg_roll(&rng, p))
                 dg_add(s, DG_LOW, 58u + dg_rand(&rng) % 43u);
         }
 
         /* Hats establish pulse; complexity opens gaps and offbeat accents. */
-        p = 8u + density * (offbeat ? 62u : 38u) / 100u;
+        p = density * (offbeat ? 70u : 46u) / 100u;
         if (dg_roll(&rng, p))
             dg_add(s, DG_HAT, 35u + dg_rand(&rng) % 42u);
 
