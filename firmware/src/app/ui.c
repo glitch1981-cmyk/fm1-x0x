@@ -3402,7 +3402,6 @@ static void draw_303(int band, int gen)
 static void draw_break(int band)
 {
     const brkpart_t *bp = &cur_pat()->brk;
-    static const char *const voice_name[5] = {"KICK", "LOW", "HAT", "METAL", "NOISE"};
     static const uint8_t voice_bit[5] = {DG_KICK, DG_LOW, DG_HAT, DG_METAL, DG_NOISE};
     int c, v, ph = seq.playing ? eng_step[TRK_BRK] : -1;
     uint16_t col = part_col();
