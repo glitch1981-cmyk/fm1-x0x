@@ -14,8 +14,14 @@ void darkgen_bank_init(darkgen_bank_t *bank, uint32_t seed)
         bank->active[p] = 0;
         bank->prepare_req[p] = 0;
     }
-    bank->playing_pattern = 0;
+    bank->playing_pattern = 0xFFu; /* no audio buffer is latched until the first step zero */
     bank->playing_buffer = 0;
+}
+
+void darkgen_bank_stop(darkgen_bank_t *bank)
+{
+    if (bank)
+        bank->playing_pattern = 0xFFu; /* stopped transport releases the bar-latched buffer */
 }
 
 /* Called from the sequencer callback. Step zero latches both the pattern ID
