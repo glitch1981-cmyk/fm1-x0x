@@ -6,6 +6,8 @@
 #include "../dsp/drum808.h"
 #include "../dsp/bass303.h"
 #include "../dsp/breaks.h"
+#include "../dsp/darkgen.h"
+#include "../dsp/darkgen_audio.h"
 #include "../dsp/fxbus.h"
 #include "../dsp/master.h"
 #include "../dsp/fastmath.h"
@@ -29,7 +31,10 @@ volatile uint32_t eng_scope_w;
 static drum909_t d909 POOL;
 static drum808_t d808 POOL;
 static bass303_t b303[NBASS] POOL;
-static breaks_t brk POOL;
+static breaks_t brk POOL;                 /* retained temporarily for legacy project/UI compatibility */
+static darkgen_cfg_t dg_cfg;
+static darkgen_pattern_t dg_pattern;
+static darkgen_audio_t dg_audio;
 static fxbus_t fx POOL;
 static master_t mst;
 #define DLY_LEN 88200
@@ -385,26 +390,28 @@ static void s_bon(void *x, int p, int note, int acc, int sl)
         bass303_note_on(&b303[p], note, acc, sl);
 }
 static void s_boff(void *x, int p) { (void)x; bass303_note_off(&b303[p]); }
-static uint8_t brk_applied[BRK_NSET];  /* the pattern settings the break was last given */
+/* Dark Generator uses the existing BREAK sequencer clock and 16-step enable mask.
+ * Pattern generation happens only at step zero; the audio callback only triggers a
+ * precomputed event. No allocation, file access, or blocking work occurs here. */
 static void s_brk(void *x, int s16, int bar, float spb, int en)
 {
-    const brkpart_t *bp = &seq.pat[seq.ppat[TRK_BRK]].brk;
-    int i;
-    if (en && prob_skip(PART_BRK, 0))
-        en = 0;
+    const darkgen_step_t *step;
     (void)x;
+    (void)bar;
     if (brk_hold)
         return;
-    breaks_set_quiet(&brk, bp->steps == 0 || (seq.mute & (1u << MUTE_BRK)));   /* unheard: stop decoding */
-    for (i = 0; i < BRK_NSET; i++)       /* follow the playing pattern's settings (12 compares) */
-        if (bp->set[i] != brk_applied[i]) {
-            brk_applied[i] = bp->set[i];
-            breaks_set(&brk, i, bp->set[i]);
-        }
-    breaks_pin(&brk, (int)bp->slice[s16 & 15] - 1);   /* the step's own slice, if it has one */
-    breaks_step(&brk, s16, bar, spb, en);
+    if ((s16 & 15) == 0) {
+        if (!dg_pattern.generation)
+            darkgen_generate(&dg_cfg, &dg_pattern, 0, 0);
+        else
+            darkgen_evolve(&dg_cfg, &dg_pattern, 0);
+    }
+    if (!en || prob_skip(PART_BRK, 0))
+        return;
+    step = &dg_pattern.step[s16 & 15];
+    darkgen_audio_trigger(&dg_audio, step, spb);
 }
-static void s_brkstop(void *x) { (void)x; breaks_stop(&brk); }
+static void s_brkstop(void *x) { (void)x; }
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 {
     uint32_t cin = st >= 0xF0 ? 0x0Fu : (uint32_t)(st >> 4);
@@ -876,8 +883,8 @@ static void core2_job(uint32_t arg)
         pt = plat_cycles();
     }
     if (!brk_hold) {
-        brk_silent_now = breaks_silent(&brk);             /* the render writes zeros: nothing to mix */
-        breaks_render(&brk, kbuf, (int)n);
+        brk_silent_now = !darkgen_audio_active(&dg_audio);
+        darkgen_audio_render(&dg_audio, kbuf, (int)n);
     }
     if (timed)
         PROF_ADD(PR_BRK, pt);
@@ -1209,7 +1216,9 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     drum808_init(&d808);
     bass303_init(&b303[0]);
     bass303_init(&b303[1]);
-    breaks_init(&brk);
+    breaks_init(&brk);                 /* legacy state retained until UI/storage migration */
+    darkgen_defaults(&dg_cfg, 0xD4A26B19u);
+    darkgen_audio_init(&dg_audio, dg_cfg.seed);
     fxbus_init(&fx, dly_buf, DLY_LEN);
     master_init(&mst);
     seq_init(&seq, patterns);
