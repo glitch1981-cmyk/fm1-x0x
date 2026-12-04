@@ -8,6 +8,7 @@
 #include "../dsp/breaks.h"
 #include "../dsp/darkgen.h"
 #include "../dsp/darkgen_audio.h"
+#include "../dsp/darkgen_bank.h"
 #include "../dsp/fxbus.h"
 #include "../dsp/master.h"
 #include "../dsp/fastmath.h"
@@ -32,9 +33,7 @@ static drum909_t d909 POOL;
 static drum808_t d808 POOL;
 static bass303_t b303[NBASS] POOL;
 static breaks_t brk POOL;                 /* retained temporarily for legacy project/UI compatibility */
-static darkgen_cfg_t dg_cfg;
-static darkgen_pattern_t dg_pattern[2];
-static volatile uint8_t dg_active, dg_playing, dg_prepare_req;
+static darkgen_bank_t dg_bank POOL;
 static darkgen_audio_t dg_audio;
 static fxbus_t fx POOL;
 static master_t mst;
@@ -392,8 +391,8 @@ static void s_bon(void *x, int p, int note, int acc, int sl)
 }
 static void s_boff(void *x, int p) { (void)x; bass303_note_off(&b303[p]); }
 /* Dark Generator uses the existing BREAK sequencer clock and 16-step enable mask.
- * The callback only latches a prepared pattern and triggers a precomputed event.
- * Pattern evolution is serviced from the main loop, outside the audio ISR. */
+ * Each of the 32 patterns has independent deterministic state and two render-safe buffers.
+ * The callback only latches a pattern/buffer and triggers an event; evolution stays in main. */
 static void s_brk(void *x, int s16, int bar, float spb, int en)
 {
     const darkgen_step_t *step;
@@ -401,29 +400,17 @@ static void s_brk(void *x, int s16, int bar, float spb, int en)
     (void)bar;
     if (brk_hold)
         return;
-    if ((s16 & 15) == 0)
-        dg_playing = dg_active;       /* latch one immutable pattern for this whole bar */
-    else if ((s16 & 15) == 8)
-        dg_prepare_req = 1;           /* main loop prepares the next bar, never the audio ISR */
+    step = darkgen_bank_step(&dg_bank, seq.ppat[TRK_BRK], (uint8_t)(s16 & 15));
     if (!en || prob_skip(PART_BRK, 0))
         return;
-    step = &dg_pattern[dg_playing].step[s16 & 15];
     darkgen_audio_trigger(&dg_audio, step, spb);
 }
 static void s_brkstop(void *x) { (void)x; }
 
-/* Main-loop work only. Build the next bar in the inactive buffer, then publish it
- * with one byte-sized index change. The ISR keeps reading dg_playing until bar wrap. */
+/* Main-loop only: evolve pending patterns in their inactive per-pattern buffers. */
 void engine_darkgen_service(void)
 {
-    uint8_t next;
-    if (!dg_prepare_req)
-        return;
-    dg_prepare_req = 0;
-    next = (uint8_t)(dg_active ^ 1u);
-    dg_pattern[next] = dg_pattern[dg_active];
-    darkgen_evolve(&dg_cfg, &dg_pattern[next], 0);
-    dg_active = next;
+    darkgen_bank_service(&dg_bank);
 }
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 {
@@ -1230,11 +1217,8 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     bass303_init(&b303[0]);
     bass303_init(&b303[1]);
     breaks_init(&brk);                 /* legacy state retained until UI/storage migration */
-    darkgen_defaults(&dg_cfg, 0xD4A26B19u);
-    darkgen_generate(&dg_cfg, &dg_pattern[0], 0, 0);
-    dg_pattern[1] = dg_pattern[0];
-    dg_active = dg_playing = dg_prepare_req = 0;
-    darkgen_audio_init(&dg_audio, dg_cfg.seed);
+    darkgen_bank_init(&dg_bank, 0xD4A26B19u);
+    darkgen_audio_init(&dg_audio, 0xD4A26B19u);
     fxbus_init(&fx, dly_buf, DLY_LEN);
     master_init(&mst);
     seq_init(&seq, patterns);
