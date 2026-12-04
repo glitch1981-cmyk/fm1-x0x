@@ -129,12 +129,19 @@ int main(void)
         assert(memcmp(&a.pattern[5][1], &expected, sizeof expected) == 0);
     }
 
-    /* Replaying the same event stream from the same seed yields the same bank. */
-    (void)darkgen_bank_step(&b, 3, 0);
-    (void)darkgen_bank_step(&b, 3, 8);
-    darkgen_bank_service(&b);
-    assert(b.pattern[3][1].generation == a.pattern[3][1].generation);
-    assert(b.pattern[3][1].seed == a.pattern[3][1].seed);
+    /* The same seed and configuration produce the same initial pattern and
+     * the same first evolution, independent of unrelated edits in bank a. */
+    {
+        darkgen_pattern_t expected;
+        darkgen_generate(&b.cfg[3], &expected, 0, 0);
+        darkgen_evolve(&b.cfg[3], &expected, 0);
+        (void)darkgen_bank_step(&b, 3, 0);
+        (void)darkgen_bank_step(&b, 3, 8);
+        darkgen_bank_service(&b);
+        assert(b.pattern[3][1].generation == expected.generation);
+        assert(b.pattern[3][1].seed == expected.seed);
+        assert(memcmp(&b.pattern[3][1], &expected, sizeof expected) == 0);
+    }
 
     puts("darkgen bank: ok");
     return 0;
