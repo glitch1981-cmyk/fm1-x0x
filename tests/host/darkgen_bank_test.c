@@ -50,6 +50,26 @@ int main(void)
     assert(a.playing_pattern == 3 && a.playing_buffer == a.active[3]);
     assert(darkgen_bank_step(&a, 3, 1) == &a.pattern[3][a.active[3]].step[1]);
 
+    /* Regression: after an evolution is published mid-bar, the old buffer
+     * remains latched by audio. A second config change must wait until the
+     * next bar instead of overwriting that still-playing buffer. */
+    {
+        darkgen_cfg_t cfg = a.cfg[3];
+        uint32_t latched_generation = a.pattern[3][a.playing_buffer].generation;
+        cfg.density = (uint8_t)((cfg.density + 17u) % 101u);
+        darkgen_bank_configure(&a, 3, &cfg);
+        assert(a.prepare_req[3] == 2u);
+        darkgen_bank_service(&a);
+        assert(a.prepare_req[3] == 2u);
+        assert(a.pattern[3][a.playing_buffer].generation == latched_generation);
+        (void)darkgen_bank_step(&a, 3, 0);
+        assert(a.playing_buffer == a.active[3]);
+        darkgen_bank_service(&a);
+        assert(a.prepare_req[3] == 0u);
+        assert(a.active[3] != a.playing_buffer);
+        assert(a.pattern[3][a.playing_buffer].generation == latched_generation + 1u);
+    }
+
     /* A config rebuild has priority over a step-8 evolution request and publishes
      * a complete deterministic replacement into the inactive buffer. */
     {
