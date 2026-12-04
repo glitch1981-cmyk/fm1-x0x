@@ -412,6 +412,73 @@ void engine_darkgen_service(void)
 {
     darkgen_bank_service(&dg_bank);
 }
+
+static void darkgen_cfg_read(int pattern, darkgen_cfg_t *cfg)
+{
+    const brkpart_t *b;
+    if (!cfg || pattern < 0 || pattern >= NPAT)
+        return;
+    b = &seq.pat[pattern].brk;
+    cfg->density = b->set[BRK_DG_DENSITY];
+    cfg->complexity = b->set[BRK_DG_COMPLEXITY];
+    cfg->groove = b->set[BRK_DG_GROOVE];
+    cfg->evolution = b->set[BRK_DG_EVOLUTION];
+    cfg->seed = pattern_darkgen_seed(b);
+}
+
+void engine_darkgen_sync_pattern(int pattern)
+{
+    darkgen_cfg_t cfg;
+    if (pattern < 0 || pattern >= NPAT)
+        return;
+    darkgen_cfg_read(pattern, &cfg);
+    darkgen_bank_configure(&dg_bank, (uint8_t)pattern, &cfg);
+    darkgen_bank_service(&dg_bank);
+}
+
+void engine_darkgen_sync(void)
+{
+    int p;
+    for (p = 0; p < NPAT; ++p) {
+        darkgen_cfg_t cfg;
+        darkgen_cfg_read(p, &cfg);
+        darkgen_bank_configure(&dg_bank, (uint8_t)p, &cfg);
+    }
+    darkgen_bank_service(&dg_bank);
+}
+
+int engine_darkgen_get(int pattern, int param)
+{
+    const darkgen_cfg_t *cfg;
+    if (pattern < 0 || pattern >= NPAT)
+        return 0;
+    cfg = &dg_bank.cfg[pattern];
+    switch (param) {
+    case BRK_DG_DENSITY: return cfg->density;
+    case BRK_DG_COMPLEXITY: return cfg->complexity;
+    case BRK_DG_GROOVE: return cfg->groove;
+    case BRK_DG_EVOLUTION: return cfg->evolution;
+    default: return 0;
+    }
+}
+
+void engine_darkgen_set(int pattern, int param, int value)
+{
+    darkgen_cfg_t cfg;
+    brkpart_t *b;
+    if (pattern < 0 || pattern >= NPAT || value < 0 || value > 100)
+        return;
+    b = &seq.pat[pattern].brk;
+    switch (param) {
+    case BRK_DG_DENSITY: b->set[BRK_DG_DENSITY] = (uint8_t)value; break;
+    case BRK_DG_COMPLEXITY: b->set[BRK_DG_COMPLEXITY] = (uint8_t)value; break;
+    case BRK_DG_GROOVE: b->set[BRK_DG_GROOVE] = (uint8_t)value; break;
+    case BRK_DG_EVOLUTION: b->set[BRK_DG_EVOLUTION] = (uint8_t)value; break;
+    default: return;
+    }
+    darkgen_cfg_read(pattern, &cfg);
+    darkgen_bank_configure(&dg_bank, (uint8_t)pattern, &cfg);
+}
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 {
     uint32_t cin = st >= 0xF0 ? 0x0Fu : (uint32_t)(st >> 4);
