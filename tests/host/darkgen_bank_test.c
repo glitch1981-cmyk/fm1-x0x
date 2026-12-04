@@ -28,6 +28,24 @@ int main(void)
         assert(a.active[0] == 0u && a.prepare_req[0] == 0u);
     }
 
+    /* Stopping during a bar releases the old buffer so a pending full rebuild
+     * can finish even though no further step-zero callback will occur. */
+    {
+        darkgen_cfg_t cfg = a.cfg[0];
+        (void)darkgen_bank_step(&a, 0, 0);
+        (void)darkgen_bank_step(&a, 0, 8);
+        darkgen_bank_service(&a);
+        assert(a.active[0] != a.playing_buffer);
+        cfg.complexity = 77;
+        darkgen_bank_configure(&a, 0, &cfg);
+        darkgen_bank_service(&a);
+        assert(a.prepare_req[0] == 2u);
+        darkgen_bank_stop(&a);
+        darkgen_bank_service(&a);
+        assert(a.prepare_req[0] == 0u);
+        assert(a.playing_pattern == 0xFFu);
+    }
+
     /* All 32 pattern streams are deterministic and independently seeded. */
     for (p = 0; p < NPAT; ++p) {
         assert(a.pattern[p][0].seed == b.pattern[p][0].seed);
