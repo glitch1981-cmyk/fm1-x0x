@@ -1152,10 +1152,6 @@ void engine_render(int32_t *out_lr, uint32_t n)
 float engine_gr_db(void) { return mst.gr_view; }
 void engine_master_format(int i, char *buf) { master_format(&mst, i, buf); }
 
-void engine_brk_loops(void)
-{
-    /* Retired sample-loop loader; Dark Generator uses no sample banks. */
-}
 
 void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t *base)
 {
