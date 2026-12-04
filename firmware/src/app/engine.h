@@ -83,10 +83,6 @@ void engine_darkgen_sync_pattern(int pattern);     /* reload one copied/restored
 int engine_darkgen_get(int pattern, int param);    /* Density, Complexity, Groove, Evolution */
 void engine_darkgen_set(int pattern, int param, int value);
 uint8_t engine_darkgen_voices(int pattern, int step);
-void engine_brk_loops(void);                                /* (re)read the A / B loops of the current pattern */
-int engine_brk_slice(void);                                 /* slice sounding now, -1 none (UI) */
-void engine_brk_state(int *slice, int *bank, int *div, int *running);
-int engine_brk_outline(int which, uint8_t *peaks, int n);   /* the loop's peaks for the screen (main loop) */
 /* motion (seq/motion.h): lanes play into the engine, never into the sound_t mirror */
 int engine_motion_part(int target, int voice);              /* the part a parameter's lane follows */
 int engine_motion_value(int lane);                          /* what the lane plays now, -1 none */
@@ -106,5 +102,3 @@ int engine_cc_send(int t, int v, int i, int val);           /* main loop: the po
                                                              * left for the notes): packets sent */
 int engine_cc_take(uint32_t *pkt);                          /* main loop: a CC that came in (USB-MIDI), 0 none */
 int engine_cc_echo(uint32_t pkt);                           /* 1: a CC the lanes just sent (ALL), come back */
-int engine_brk_nslots(void);                                /* built-in loops + user slots */
-const char *const *engine_brk_slot_names(void);
