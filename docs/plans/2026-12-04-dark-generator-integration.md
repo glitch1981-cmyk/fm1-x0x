@@ -63,16 +63,16 @@ Replace the BREAK part's sample-loop playback with the in-house Dark Generator: 
 
 ## Pattern-switching review
 
-- The current prototype owns one global generated pattern and one global configuration. It therefore does not yet provide independent generator settings or deterministic starting seeds per sequencer pattern.
-- Pattern cues/song transitions update `seq.ppat[TRK_BRK]` at the bar boundary in the audio callback. A future main-loop service must detect that pattern change and prepare the matching generator state without generating inside the audio callback.
-- The transition policy must be explicit and tested: keep the current immutable bar buffer until a newly selected pattern has been prepared, then publish the new pattern at a safe bar boundary. Do not let the main loop overwrite the buffer currently read by the audio core.
-- This is part of the storage/UI migration gate; the current global-default prototype is not yet complete for pattern/song use.
+- The runtime bank now owns 32 independently seeded pattern states, each with two generated buffers.
+- Pattern cues, chain and Song Mode update `seq.ppat[TRK_BRK]` at the bar boundary. The BREAK callback latches the selected pattern and active buffer at step 0, so the remainder of a bar cannot jump to another pattern.
+- At step 8 the callback requests evolution; the main loop evolves the inactive buffer and publishes its index. The audio side sees that buffer only at the next step 0.
+- The per-pattern runtime transition is implemented, but its host tests remain unexecuted and the configuration is not yet persisted or exposed in the UI.
 
 ## Whole-instrument integration gate
 
 The source review found that this prototype must not advance to UI replacement yet:
 
-1. **Pattern identity:** the BREAK callback currently ignores its `bar` argument and reads one global generated pattern. The sequencer has 32 patterns and can change `seq.ppat[TRK_BRK]` at bar boundaries (cues, chain, Song Mode). The generator must maintain independent deterministic state for each pattern, and switching must publish the selected pattern only when its prepared buffer is ready.
+1. **Pattern identity:** the 32-pattern runtime bank and step-0 buffer latch are implemented. Add sequencer-level regression coverage for cues, chain, Song Mode, repeated pattern switches, stop/restart and bar boundaries; do not treat the current bank unit test as full transport coverage.
 2. **Legacy BREAK controls:** `ui.c` still exposes the old loop/slice editor and `engine_brk_*` APIs. Those controls currently address the retained `breaks_t` object, while the render path is already using Dark Generator. This is a known incomplete transition, not a finished UI.
 3. **Audio-state continuity:** the audio synthesizer is currently one shared `darkgen_audio_t`. Pattern changes should not unexpectedly reset tails or stomp pending ratchets; define and test the intended continuity before changing it.
 4. **Storage migration:** keep the packed `pattern_t` footprint fixed. Any reuse of the BREAK bytes needs a marker/default migration for old projects, including format-1 conversion.
@@ -98,3 +98,11 @@ Current limits (not yet solved):
 - The bank adds approximately 4.8 KB of static state (exact target layout depends on compiler ABI); verify the AC79 memory map and pool budget in the firmware build.
 - The new host test has been added but has not yet been executed in this environment. No firmware build or hardware test is claimed.
 
+
+
+## Legacy BREAK hold decoupling checkpoint
+
+- The old `brk_hold` flag exists only to protect the retired sample-loop banks while the main loop rebuilds them.
+- The Dark Generator callback, audio renderer and mixer no longer stop when those legacy loop banks are refreshed. This prevents a loop upload or pattern change from skipping a Dark Generator step-0 latch or interrupting a generated bar.
+- Legacy BREAK loop APIs and UI remain in the tree for compatibility, but they no longer control the new generator's audio path.
+- This is a source-level correction only. Host tests, target build, timing budget and hardware behavior remain unverified.
