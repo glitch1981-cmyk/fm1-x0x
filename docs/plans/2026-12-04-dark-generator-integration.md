@@ -125,3 +125,11 @@ Still unverified:
 - AC79 firmware build, target memory/pool use, audio CPU budget and hardware operation are not verified.
 - MIDI CC mapping for the retired loop-specific T_BRK controls is retained for compatibility but has not yet been redesigned for the four Dark Generator controls.
 - The shared audio synth and actual microtiming behavior still need audio-path tests.
+
+
+## Memory-map review
+
+- `firmware/src/app/plat.h` places `X0X_POOL` objects in the linker `.pool` section.
+- `firmware/app.ld` reserves `0x54000` bytes (336 KiB) for that pool.
+- The Dark Generator bank is estimated at 4,930 bytes with the current C field layout (32 configs, 64 generated patterns, and byte-sized indices/requests).
+- This estimate is not a substitute for the AC79 linker map: total pool occupancy and target build fit remain unverified.
