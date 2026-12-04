@@ -146,3 +146,8 @@ Still unverified:
 - `tests/host/midicc_test.c` now checks the four mappings and round-trip scaling; expected mapped count is 129.
 - `tests/host/darkgen_bank_test.c` now explicitly checks that the active pattern/buffer remains latched through a bar even if a different pattern ID is passed, and that the next bar picks the newly published buffer.
 - Host tests and AC79 build remain unrun in this environment. Dark Generator motion-lane recording is not yet implemented; CC input changes the pattern value directly.
+
+## Static audit checkpoint (2026-12-05)
+
+- Corrected a false-negative in `darkgen_bank_test.c`: its final determinism assertion compared a buffer after a full configuration rebuild against another buffer after only one evolution. The test now compares the independently generated expected pattern for the same seed/configuration, including the first evolution.
+- This is a test correction based on source inspection only. The corrected test, the complete host suite, host firmware build, and AC79 target build have not yet been executed.
