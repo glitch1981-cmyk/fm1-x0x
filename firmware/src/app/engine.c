@@ -612,7 +612,12 @@ int engine_cc_param(int role, int cc, int *t, int *v, int *i)
         return p >= 0;
     case PART_BRK:
         *t = T_BRK;
-        *i = cc == 16 || cc == 74 ? 2 : cc == 17 ? 0 : cc == 18 ? 1 : -1;   /* Filter, Level, Pitch */
+        /* Dark Generator controls: Density, Complexity, Groove, Evolution (0..100). */
+        if (cc >= 19 && cc <= 22) {
+            *i = 3 + cc - 19;
+            return 1;
+        }
+        *i = cc == 16 || cc == 74 ? 2 : cc == 17 ? 0 : cc == 18 ? 1 : -1;   /* legacy Filter, Level, Pitch */
         return *i >= 0;
     default:
         if (cc >= MIX_LEVEL_CC && cc < MIX_LEVEL_CC + NPARTS) {
@@ -657,6 +662,7 @@ int engine_cc_of(int t, int v, int i, int *role)
     }
     case T_BRK:
         *role = PART_BRK;
+        if (i >= 3 && i <= 6) return 19 + i - 3;   /* Dark Generator: Density..Evolution */
         return i == 0 ? 17 : i == 1 ? 18 : i == 2 ? 16 : -1;
     default:
         *role = NPARTS;
@@ -670,7 +676,7 @@ int engine_cc_of(int t, int v, int i, int *role)
 static int cc_scaled(int t, int v, int i, int val)       /* a pot's value as 0..127 */
 {
     const x0x_param_t *d = engine_param(t, v, i);
-    int max = d && d->max ? d->max : 127;
+    int max = t == T_BRK && i >= 3 && i <= 6 ? 100 : (d && d->max ? d->max : 127);
     return (val * 127 + max / 2) / max;
 }
 static void cc_put(int ch, int cc, int val, int isr)
