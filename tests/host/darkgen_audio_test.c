@@ -38,6 +38,22 @@ static void test_audio_output(void)
     CHECK(nonzero > 200, "trigger should produce an audible buffer");
 }
 
+static void test_all_sound_off(void)
+{
+    darkgen_audio_t a;
+    darkgen_step_t s = {DG_KICK | DG_HAT | DG_NOISE, 127, 4, 0};
+    float x[256];
+    darkgen_audio_init(&a, 7);
+    darkgen_audio_trigger(&a, &s, 5512.5f);
+    darkgen_audio_render(&a, x, 32);
+    CHECK(darkgen_audio_active(&a), "triggered voices should be active");
+    darkgen_audio_all_sound_off(&a);
+    CHECK(!darkgen_audio_active(&a), "all sound off must clear active and pending voices");
+    darkgen_audio_render(&a, x, 64);
+    for (int i = 0; i < 64; ++i)
+        CHECK(x[i] == 0.0f, "all sound off must leave the output silent");
+}
+
 static void test_micro_delay(void)
 {
     darkgen_audio_t a;
@@ -58,6 +74,7 @@ int main(void)
 {
     test_audio_is_deterministic();
     test_audio_output();
+    test_all_sound_off();
     test_micro_delay();
     if (fails) {
         printf("Dark Generator audio: %d test(s) failed\n", fails);
