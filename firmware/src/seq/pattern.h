@@ -60,6 +60,11 @@ typedef struct {
 /* BREAK: the generator's settings (dsp/breaks.h) and the steps it may play on */
 enum { BRK_COMPLEX, BRK_ANCHOR, BRK_ROLL, BRK_FILL, BRK_R2, BRK_R3, BRK_R4, BRK_R8,
        BRK_PHRASE, BRK_BCHANCE, BRK_ALEN, BRK_BLEN, BRK_NSET };
+/* Dark Generator settings share the old BREAK payload without changing its size.
+ * set[0..3] = controls, set[4..7] = little-endian seed, rsv[0..1] = marker/version. */
+#define BRK_DG_MAGIC 0xD6u
+#define BRK_DG_VERSION 1u
+enum { BRK_DG_DENSITY, BRK_DG_COMPLEXITY, BRK_DG_GROOVE, BRK_DG_EVOLUTION };
 typedef struct {
     uint32_t steps;                   /* bit s = the break may sound on 16th s of the bar */
     uint8_t set[BRK_NSET];            /* breaks.h param values, in BRK_* order */
@@ -93,3 +98,6 @@ static inline int sm_any(const uint32_t *m)
 
 /* default empty pattern: 16 steps, straight, 303 lines empty with TB-3PO defaults */
 void pattern_init(pattern_t *p, uint32_t seed_a, uint32_t seed_b);
+void pattern_darkgen_defaults(pattern_t *p, uint32_t seed);
+int pattern_darkgen_migrate(pattern_t *p, uint32_t seed);
+uint32_t pattern_darkgen_seed(const brkpart_t *brk);
