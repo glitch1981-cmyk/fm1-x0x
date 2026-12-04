@@ -36,6 +36,44 @@ void pattern_init(pattern_t *p, uint32_t seed_a, uint32_t seed_b)
     p->brk.steps = 0;                 /* the break is silent until switched on */
     for (i = 0; i < BRK_NSET; i++)
         p->brk.set[i] = BRK_DEFAULTS[i];
-    p->brk.slot_a = 0;                /* the built-in bank's first two: the groove, and the fill for B */
+    p->brk.slot_a = 0;                /* retained legacy bytes; old projects still load */
     p->brk.slot_b = 1;
+    pattern_darkgen_defaults(p, seed_a ^ (seed_b * 0x9E3779B9u) ^ 0xD4A26B19u);
+}
+
+void pattern_darkgen_defaults(pattern_t *p, uint32_t seed)
+{
+    brkpart_t *b;
+    int i;
+    if (!p)
+        return;
+    b = &p->brk;
+    b->set[BRK_DG_DENSITY] = 62;
+    b->set[BRK_DG_COMPLEXITY] = 34;
+    b->set[BRK_DG_GROOVE] = 22;
+    b->set[BRK_DG_EVOLUTION] = 28;
+    for (i = 0; i < 4; ++i)
+        b->set[4 + i] = (uint8_t)(seed >> (8 * i));
+    for (i = 8; i < BRK_NSET; ++i)
+        b->set[i] = 0;
+    b->rsv[0] = BRK_DG_MAGIC;
+    b->rsv[1] = BRK_DG_VERSION;
+}
+
+int pattern_darkgen_migrate(pattern_t *p, uint32_t seed)
+{
+    if (!p)
+        return 0;
+    if (p->brk.rsv[0] == BRK_DG_MAGIC && p->brk.rsv[1] == BRK_DG_VERSION)
+        return 0;
+    pattern_darkgen_defaults(p, seed);
+    return 1;
+}
+
+uint32_t pattern_darkgen_seed(const brkpart_t *b)
+{
+    if (!b)
+        return 0xD4A26B19u;
+    return (uint32_t)b->set[4] | ((uint32_t)b->set[5] << 8) |
+           ((uint32_t)b->set[6] << 16) | ((uint32_t)b->set[7] << 24);
 }
