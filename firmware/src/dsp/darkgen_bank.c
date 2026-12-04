@@ -59,6 +59,13 @@ void darkgen_bank_service(darkgen_bank_t *bank)
         request = bank->prepare_req[p];
         if (!request)
             continue;
+        /* With two buffers, a mid-bar publish can make the old, bar-latched
+         * buffer the inactive one. Do not overwrite it until step zero has
+         * latched the newly active buffer for the next bar. Keep the request
+         * pending; the main loop will service it after that boundary. */
+        if (bank->playing_pattern == (uint8_t)p &&
+            bank->playing_buffer != bank->active[p])
+            continue;
         bank->prepare_req[p] = 0;
         next = (uint8_t)(bank->active[p] ^ 1u);
         if (request == 2u)
