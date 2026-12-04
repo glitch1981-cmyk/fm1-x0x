@@ -17,7 +17,7 @@ run() {
         echo "  ok   $name"
     else
         echo "  FAIL $name (see $OUT/$name.log)"
-        tail -15 "$OUT/$name.log" | sed 's/^/       /'
+        tail -60 "$OUT/$name.log" | sed 's/^/       /'
         FAIL=1
     fi
 }
