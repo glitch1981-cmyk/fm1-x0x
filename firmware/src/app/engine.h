@@ -78,6 +78,10 @@ void engine_bass_on(int part, int note, int accent, int slide);
 void engine_bass_off(int part);
 void engine_brk_live(int key, int down);
 void engine_darkgen_service(void);                 /* main loop: prepare next bar outside audio ISR */
+void engine_darkgen_sync(void);                    /* reload all per-pattern settings after load/reset/undo */
+void engine_darkgen_sync_pattern(int pattern);     /* reload one copied/restored pattern */
+int engine_darkgen_get(int pattern, int param);    /* Density, Complexity, Groove, Evolution */
+void engine_darkgen_set(int pattern, int param, int value);
 void engine_brk_loops(void);                                /* (re)read the A / B loops of the current pattern */
 int engine_brk_slice(void);                                 /* slice sounding now, -1 none (UI) */
 void engine_brk_state(int *slice, int *bank, int *div, int *running);
