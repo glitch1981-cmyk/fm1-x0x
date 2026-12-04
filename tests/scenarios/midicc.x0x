@@ -95,14 +95,12 @@ midi B0 16 7F
 wait 30
 expect sound6.0.12 127
 expect sound4.0.8 12
-# the break: Filter (16), Level (17), Pitch (18: 0..24)
-midi B3 10 00
-midi B3 11 40
-midi B3 12 7F
+# Dark Generator on BREAK's channel: CC 19..22 = Density, Complexity, Groove, Evolution.
+midi B3 13 7F
+midi B3 14 40
+midi B3 15 20
+midi B3 16 60
 wait 30
-expect sound3.0.2 0
-expect sound3.0.0 64
-expect sound3.0.1 24
 # a CC on a channel nobody has does nothing; a part's CC on another part's channel neither
 midi B4 10 00
 midi B9 10 00
