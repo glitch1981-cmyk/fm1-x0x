@@ -52,3 +52,12 @@ Replace the BREAK part's sample-loop playback with the in-house Dark Generator: 
 - Added `darkgen.c` and `darkgen_audio.c` to the target firmware's optimized DSP compilation list and linked them into the host engine/MIDI test command.
 - The legacy Breaks object and loop/UI APIs are intentionally still present as temporary compatibility scaffolding. The visible BREAK UI still describes loop/slice controls and is NOT yet migrated; those controls are not a finished interface for this prototype.
 - Tests and firmware build have NOT yet been executed in this environment. The next gate is host compilation/test execution, followed by parameter/storage migration and the BREAK UI replacement. No installable firmware is claimed.
+
+## Storage audit (2026-12-04)
+
+- `pattern_t` is serialized as a raw contiguous region of `project_t` in the packed project stream. Changing `brkpart_t` size would change the stream's raw layout and is not safe as a casual field addition.
+- The current `brkpart_t` footprint is fixed at: `steps`, `set[BRK_NSET]` (12 bytes), `slot_a/slot_b`, `rsv[2]`, and `slice[16]`. The older format-1 converter explicitly copies the legacy BREAK fields and leaves the new tail at defaults.
+- Existing BREAK UI still reads/writes `set[]`, loop slots, and per-step slices. Reusing those bytes for Dark Generator settings before replacing those controls would cause live UI edits to overwrite generator state.
+- Safe migration direction: keep `brkpart_t` size unchanged; replace the BREAK UI/API use first; then assign a version marker in `rsv[2]` and a documented byte layout for Density, Complexity, Groove, Evolution, and the per-pattern seed. Add a migration pass for old format-2 patterns (marker absent) and explicitly mark format-1 converted patterns as legacy before migration.
+- Do not repurpose storage fields or alter the serialized layout until the migration and pattern-switch behavior are implemented and tested.
+
