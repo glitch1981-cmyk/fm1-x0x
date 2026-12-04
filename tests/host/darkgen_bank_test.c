@@ -14,6 +14,20 @@ int main(void)
     darkgen_bank_init(&a, 0x12345678u);
     darkgen_bank_init(&b, 0x12345678u);
 
+    /* While stopped, repeated edits must rebuild both buffers without waiting
+     * for a step-zero callback that cannot occur. */
+    {
+        darkgen_cfg_t cfg = a.cfg[0];
+        cfg.density = 71;
+        darkgen_bank_configure(&a, 0, &cfg);
+        darkgen_bank_service(&a);
+        assert(a.active[0] == 1u && a.prepare_req[0] == 0u);
+        cfg.density = 83;
+        darkgen_bank_configure(&a, 0, &cfg);
+        darkgen_bank_service(&a);
+        assert(a.active[0] == 0u && a.prepare_req[0] == 0u);
+    }
+
     /* All 32 pattern streams are deterministic and independently seeded. */
     for (p = 0; p < NPAT; ++p) {
         assert(a.pattern[p][0].seed == b.pattern[p][0].seed);
