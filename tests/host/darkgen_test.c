@@ -73,12 +73,31 @@ static void test_shape_and_bounds(void)
     CHECK(active >= 8, "maximum density should produce an active pattern");
 }
 
+
+static void test_density_zero(void)
+{
+    darkgen_cfg_t c;
+    darkgen_pattern_t p;
+    int i;
+    darkgen_defaults(&c, 0x11223344u);
+    c.density = 0;
+    c.complexity = 100;
+    darkgen_generate(&c, &p, 0, 0);
+    for (i = 0; i < DARKGEN_STEPS; ++i) {
+        if (i == 0 || i == 8)
+            CHECK(p.step[i].voices == DG_KICK, "Density=0 must retain only the two pulse anchors");
+        else
+            CHECK(p.step[i].voices == 0, "Density=0 generated an extra event");
+    }
+}
+
 int main(void)
 {
     test_repeatable();
     test_locks();
     test_evolution_off();
     test_shape_and_bounds();
+    test_density_zero();
     if (fails) {
         printf("Dark Generator: %d test(s) failed\n", fails);
         return 1;
