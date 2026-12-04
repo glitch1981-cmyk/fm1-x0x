@@ -29,7 +29,7 @@ Replace the BREAK part's sample-loop playback with the in-house Dark Generator: 
 3. **FM-1 controls**
    - Replace loop/slice controls with Density, Complexity, Groove, Evolution and sound-shaping controls.
    - Keep the 16 white keys as step enable/disable.
-   - Reassign the eight black keys as direct audition pads for generator voices.
+   - Keep the four generator controls on the DARK GEN page and the white keys as the 16-step enable mask. The retired BREAK slice/live-loop black-key behavior is not part of the new generator.
 
 4. **Validation**
    - Run the two Dark Generator host tests and the full host test suite.
@@ -65,7 +65,8 @@ Replace the BREAK part's sample-loop playback with the in-house Dark Generator: 
 
 - The runtime bank now owns 32 independently seeded pattern states, each with two generated buffers.
 - Pattern cues, chain and Song Mode update `seq.ppat[TRK_BRK]` at the bar boundary. The BREAK callback latches the selected pattern and active buffer at step 0, so the remainder of a bar cannot jump to another pattern.
-- At step 8 the callback requests evolution; the main loop evolves the inactive buffer and publishes its index. The audio side sees that buffer only at the next step 0.
+- At step 8 the callback requests evolution; the main loop evolves a buffer that is not being read by audio and publishes its index. The audio side sees that buffer only at the next step 0.
+- A second-buffer race was found during static review: after a mid-bar publish, the previously latched buffer can become the inactive buffer while audio still reads it. The service now defers any further rebuild for that playing pattern until step 0 has latched the newly active buffer. A host regression test covers this sequence; it has not yet been run.
 - The per-pattern runtime transition is implemented, but its host tests remain unexecuted and the configuration is not yet persisted or exposed in the UI.
 
 ## Whole-instrument integration gate
@@ -78,7 +79,7 @@ Source-level integration is progressing, but it is not yet a release candidate:
 4. **Target resources:** verify `X0X_POOL` capacity, exact AC79 memory layout, audio CPU budget and two-core behavior in the real firmware build.
 5. **Regression coverage:** expand tests for cues/chain/song transitions, BREAK mute/step mask, MIDI, FX, mixer, 909/808/303, undo, save/load and backup/restore.
 
-The repository's release workflow runs build plus `tests/run_tests.sh` only via manual dispatch or version tags. A push to this feature branch does not run it automatically. No successful CI run or firmware build is currently recorded for this branch.
+The release workflow has been edited to include pushes to `dark-generator-integration` as a trigger, in addition to version tags and manual dispatch. GitHub currently reports zero workflow runs for this branch, so the trigger is not yet verified and no successful CI run or firmware build is recorded.
 
 ## Per-pattern runtime bank checkpoint
 
@@ -88,7 +89,7 @@ Implemented on the feature branch:
 - Each pattern receives a deterministic seed derived from the project-level base seed and its pattern index.
 - The BREAK callback latches both the selected pattern ID and its active buffer at step 0. A pattern change during a bar cannot redirect the remaining steps.
 - At step 8, the callback raises a byte-sized request. The main loop copies/evolves only the inactive buffer and publishes it with a byte-sized active index. The audio side sees the new version at the next step 0.
-- Added a host test covering independent seeds, no in-place mutation of the playing buffer, bar-boundary pattern switching, and deterministic replay.
+- Added a host test covering independent seeds, no in-place mutation of the playing buffer, bar-boundary pattern switching, deterministic replay, and deferral of a second rebuild while the previous buffer is still latched by audio.
 - Added the new DSP unit to the firmware build list and host test runner.
 
 Current limits (not yet solved):
