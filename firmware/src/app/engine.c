@@ -33,7 +33,8 @@ static drum808_t d808 POOL;
 static bass303_t b303[NBASS] POOL;
 static breaks_t brk POOL;                 /* retained temporarily for legacy project/UI compatibility */
 static darkgen_cfg_t dg_cfg;
-static darkgen_pattern_t dg_pattern;
+static darkgen_pattern_t dg_pattern[2];
+static volatile uint8_t dg_active, dg_playing, dg_prepare_req;
 static darkgen_audio_t dg_audio;
 static fxbus_t fx POOL;
 static master_t mst;
@@ -400,18 +401,30 @@ static void s_brk(void *x, int s16, int bar, float spb, int en)
     (void)bar;
     if (brk_hold)
         return;
-    if ((s16 & 15) == 0) {
-        if (!dg_pattern.generation)
-            darkgen_generate(&dg_cfg, &dg_pattern, 0, 0);
-        else
-            darkgen_evolve(&dg_cfg, &dg_pattern, 0);
-    }
+    if ((s16 & 15) == 0)
+        dg_playing = dg_active;       /* latch one immutable pattern for this whole bar */
+    else if ((s16 & 15) == 8)
+        dg_prepare_req = 1;           /* main loop prepares the next bar, never the audio ISR */
     if (!en || prob_skip(PART_BRK, 0))
         return;
-    step = &dg_pattern.step[s16 & 15];
+    step = &dg_pattern[dg_playing].step[s16 & 15];
     darkgen_audio_trigger(&dg_audio, step, spb);
 }
 static void s_brkstop(void *x) { (void)x; }
+
+/* Main-loop work only. Build the next bar in the inactive buffer, then publish it
+ * with one byte-sized index change. The ISR keeps reading dg_playing until bar wrap. */
+void engine_darkgen_service(void)
+{
+    uint8_t next;
+    if (!dg_prepare_req)
+        return;
+    dg_prepare_req = 0;
+    next = (uint8_t)(dg_active ^ 1u);
+    dg_pattern[next] = dg_pattern[dg_active];
+    darkgen_evolve(&dg_cfg, &dg_pattern[next], 0);
+    dg_active = next;
+}
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 {
     uint32_t cin = st >= 0xF0 ? 0x0Fu : (uint32_t)(st >> 4);
@@ -1218,6 +1231,9 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     bass303_init(&b303[1]);
     breaks_init(&brk);                 /* legacy state retained until UI/storage migration */
     darkgen_defaults(&dg_cfg, 0xD4A26B19u);
+    darkgen_generate(&dg_cfg, &dg_pattern[0], 0, 0);
+    dg_pattern[1] = dg_pattern[0];
+    dg_active = dg_playing = dg_prepare_req = 0;
     darkgen_audio_init(&dg_audio, dg_cfg.seed);
     fxbus_init(&fx, dly_buf, DLY_LEN);
     master_init(&mst);
