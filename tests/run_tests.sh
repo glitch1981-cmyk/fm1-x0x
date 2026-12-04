@@ -105,7 +105,8 @@ run host-build sh host/build_host.sh
 # the MIDI CC map (engine.c): the drum voices' pots by name, every CC its pot's own (or an alias), a value out and
 # back in unchanged (after the host build: the engine needs its generated tables)
 ENG_U="$(echo firmware/src/dsp/drum909.c firmware/src/dsp/drum808.c firmware/src/dsp/bass303.c firmware/src/dsp/breaks.c \
-    firmware/src/dsp/fxbus.c firmware/src/dsp/master.c firmware/src/seq/sequencer.c firmware/src/seq/tb3po.c \
+    firmware/src/dsp/darkgen.c firmware/src/dsp/darkgen_audio.c firmware/src/dsp/fxbus.c firmware/src/dsp/master.c \
+    firmware/src/seq/sequencer.c firmware/src/seq/tb3po.c \
     firmware/src/seq/pattern.c firmware/src/seq/motion.c firmware/src/app/engine.c)"
 run midicc sh -c "$CC -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -DX0X_HOST \
     -Ifirmware/src -Ifirmware/src/dsp -Ibuild/gen -o $OUT/midicc_test tests/host/midicc_test.c $ENG_U -lm && $OUT/midicc_test"
