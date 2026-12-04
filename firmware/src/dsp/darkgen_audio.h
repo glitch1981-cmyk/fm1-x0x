@@ -8,6 +8,7 @@ typedef struct {
     float env[5];
     float phase[5];
     float noise_lp;
+    float hat_lp;
     uint32_t rng;
     float step_samples;
     float ratchet_samples;
