@@ -759,8 +759,9 @@ so it doesn't flicker with every clock.
 A controller can turn X0X's knobs with MIDI CCs. Each part takes its CCs on its own channel, the
 same one as its notes. MIX MIDI CH (channel 1 by default) takes the mixer, the effects and the
 master. A CC sets its knob just as turning it would, whatever page is showing. If REC is on while
-it plays, the CC records knob motion. Otherwise it sets the knob, and if the knob has motion in
-the pattern, the CC wins over it for one pass. A sweep of CCs is one undo step. The map is fixed,
+it plays, supported sound knobs record motion. Dark Generator CCs update the current pattern's
+stored generator settings directly; they are not motion lanes. Otherwise a sound CC sets the knob,
+and if the knob has motion in the pattern, the CC wins over it for one pass. A sweep of CCs is one undo step. The map is fixed,
 with no MIDI learn. Its first banks match CTL-1's, so CTL-1 plays these knobs as it comes.
 
 On a part's channel (909 on 10, 808 on 11, 303A on 2, 303B on 3, the break on 4):
