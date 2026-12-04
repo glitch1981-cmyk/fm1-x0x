@@ -515,6 +515,7 @@ static void fm1_main(void)
                 ota_frame_done();
         }
         ed_service();                               /* sample upload SysEx */
+        engine_darkgen_service();                    /* prepare the next BREAK bar outside the audio ISR */
         backup_service(ota_service());              /* M-UPGRADE handshake; backup and restore */
         if (usb.ota_req) {
             usb.ota_req = 0;
