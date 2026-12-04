@@ -329,6 +329,7 @@ static void pattern_from1(pattern_t *p, const pattern1_t *o)
         p->brk.set[k] = o->brk.set[k];
     p->brk.slot_a = o->brk.slot_a;
     p->brk.slot_b = o->brk.slot_b;
+    p->brk.rsv[0] = p->brk.rsv[1] = 0;   /* force migration of the legacy BREAK settings */
     p->swing = o->swing;
 }
 
