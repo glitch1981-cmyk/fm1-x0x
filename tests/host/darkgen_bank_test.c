@@ -56,6 +56,10 @@ int main(void)
     {
         darkgen_cfg_t cfg = a.cfg[3];
         uint32_t latched_generation = a.pattern[3][a.playing_buffer].generation;
+        (void)darkgen_bank_step(&a, 3, 8);
+        darkgen_bank_service(&a); /* publishes the evolved peer mid-bar */
+        assert(a.active[3] != a.playing_buffer);
+        latched_generation = a.pattern[3][a.playing_buffer].generation;
         cfg.density = (uint8_t)((cfg.density + 17u) % 101u);
         darkgen_bank_configure(&a, 3, &cfg);
         assert(a.prepare_req[3] == 2u);
