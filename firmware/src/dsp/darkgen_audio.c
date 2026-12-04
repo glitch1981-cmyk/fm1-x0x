@@ -88,16 +88,15 @@ void darkgen_audio_render(darkgen_audio_t *a, float *out, int n)
         float x, hp, sum;
         uint32_t r;
         if (a->pending_voices) {
-            if (a->delay_left > 0)
-                --a->delay_left;
-            if (a->delay_left <= 0) {
-                fire(a, a->pending_voices, a->pending_velocity);
-                if (a->pending_ratchet > 1u)
-                    a->ratchet_left = (int32_t)(a->ratchet_samples + 0.5f);
-                } else
-                    a->pending_voices = 0;
-            }
-            if (a->pending_voices && a->pending_ratchet > 1u) {
+            if (a->delay_left > 0) {
+                if (--a->delay_left == 0) {
+                    fire(a, a->pending_voices, a->pending_velocity);
+                    if (a->pending_ratchet > 1u)
+                        a->ratchet_left = (int32_t)(a->ratchet_samples + 0.5f);
+                    else
+                        a->pending_voices = 0;
+                }
+            } else if (a->pending_ratchet > 1u) {
                 if (--a->ratchet_left <= 0) {
                     --a->pending_ratchet;
                     if (a->pending_ratchet) {
