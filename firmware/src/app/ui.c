@@ -14,6 +14,7 @@
 #include "../dsp/fastmath.h"
 #include "../dsp/master.h"
 #include "../dsp/bass303.h"                    /* BASS303_* (the 303's pages) */
+#include "../dsp/darkgen.h"
 #include "undo.c"
 
 /* ================================================================ model === */
