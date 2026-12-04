@@ -33,7 +33,8 @@ const darkgen_step_t *darkgen_bank_step(darkgen_bank_t *bank, uint8_t pattern, u
         return 0;
     if (pattern >= NPAT)
         pattern = 0;
-    if (step == 0) {
+    /* Continue can resume on a nonzero step after Stop released the old latch. */
+    if (step == 0 || bank->playing_pattern >= NPAT) {
         bank->playing_pattern = pattern;
         bank->playing_buffer = bank->active[pattern];
     }
