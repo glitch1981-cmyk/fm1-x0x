@@ -398,8 +398,8 @@ static void s_brk(void *x, int s16, int bar, float spb, int en)
     const darkgen_step_t *step;
     (void)x;
     (void)bar;
-    if (brk_hold)
-        return;
+    /* brk_hold protects only the retired sample-loop banks. Dark Generator owns
+     * independent state, so loop uploads must not interrupt its clock or bar latch. */
     step = darkgen_bank_step(&dg_bank, seq.ppat[TRK_BRK], (uint8_t)(s16 & 15));
     if (!en || prob_skip(PART_BRK, 0))
         return;
@@ -882,10 +882,8 @@ static void core2_job(uint32_t arg)
         PROF_ADD(PR_808, pt);
         pt = plat_cycles();
     }
-    if (!brk_hold) {
-        brk_silent_now = !darkgen_audio_active(&dg_audio);
-        darkgen_audio_render(&dg_audio, kbuf, (int)n);
-    }
+    brk_silent_now = !darkgen_audio_active(&dg_audio);
+    darkgen_audio_render(&dg_audio, kbuf, (int)n);
     if (timed)
         PROF_ADD(PR_BRK, pt);
 }
@@ -971,7 +969,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         add_glide(dly, bb[b], &mix_glide[p][GL_DLY], n);
         meter(p, bb[b], mix_level[p], n);
     }
-    if (!brk_hold && !brk_silent_now) {
+    if (!brk_silent_now) {
         float g = mix_level[PART_BRK];
         mix_targets(PART_BRK, g);
         add_glide(dry_l, kbuf, &mix_glide[PART_BRK][GL_L], n);
