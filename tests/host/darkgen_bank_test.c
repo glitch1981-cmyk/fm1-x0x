@@ -49,12 +49,14 @@ int main(void)
         assert(a.playing_pattern == 5);
     }
 
-    /* All 32 pattern streams are deterministic and independently seeded. */
+    /* All 32 patterns retain deterministic, independent configured seeds.
+     * Compare cfg seeds rather than generated RNG tails: pattern 0 above has
+     * intentionally been rebuilt with different Density settings. */
     for (p = 0; p < NPAT; ++p) {
-        assert(a.pattern[p][0].seed == b.pattern[p][0].seed);
+        assert(a.cfg[p].seed == b.cfg[p].seed);
         assert(a.pattern[p][0].generation == 1);
         if (p)
-            assert(a.pattern[p][0].seed != a.pattern[p - 1][0].seed);
+            assert(a.cfg[p].seed != a.cfg[p - 1].seed);
     }
 
     /* Latch pattern 3. Request/evolve at step 8 without touching the buffer
