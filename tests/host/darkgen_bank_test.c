@@ -1,0 +1,54 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#include <assert.h>
+#include <stdio.h>
+#include "darkgen_bank.h"
+
+int main(void)
+{
+    darkgen_bank_t a, b;
+    const darkgen_step_t *playing;
+    uint32_t before;
+    int p;
+
+    darkgen_bank_init(&a, 0x12345678u);
+    darkgen_bank_init(&b, 0x12345678u);
+
+    /* All 32 pattern streams are deterministic and independently seeded. */
+    for (p = 0; p < NPAT; ++p) {
+        assert(a.pattern[p][0].seed == b.pattern[p][0].seed);
+        assert(a.pattern[p][0].generation == 0);
+        if (p)
+            assert(a.pattern[p][0].seed != a.pattern[p - 1][0].seed);
+    }
+
+    /* Latch pattern 3. Request/evolve at step 8 without touching the buffer
+     * currently read by audio; publication is visible only next bar. */
+    playing = darkgen_bank_step(&a, 3, 0);
+    assert(playing == &a.pattern[3][0].step[0]);
+    before = a.pattern[3][0].generation;
+    (void)darkgen_bank_step(&a, 3, 8);
+    darkgen_bank_service(&a);
+    assert(a.active[3] == 1);
+    assert(a.pattern[3][0].generation == before);
+    assert(a.pattern[3][1].generation == before + 1);
+    assert(darkgen_bank_step(&a, 3, 9) == &a.pattern[3][0].step[9]);
+
+    /* A bar-boundary pattern switch latches that pattern's own current buffer. */
+    (void)darkgen_bank_step(&a, 11, 0);
+    assert(a.playing_pattern == 11);
+    assert(a.playing_buffer == a.active[11]);
+    assert(darkgen_bank_step(&a, 11, 8) == &a.pattern[11][a.playing_buffer].step[8]);
+    darkgen_bank_service(&a);
+    assert(a.active[11] == 1);
+    assert(a.active[3] == 1);
+
+    /* Replaying the same event stream from the same seed yields the same bank. */
+    (void)darkgen_bank_step(&b, 3, 0);
+    (void)darkgen_bank_step(&b, 3, 8);
+    darkgen_bank_service(&b);
+    assert(b.pattern[3][1].generation == a.pattern[3][1].generation);
+    assert(b.pattern[3][1].seed == a.pattern[3][1].seed);
+
+    puts("darkgen bank: ok");
+    return 0;
+}
