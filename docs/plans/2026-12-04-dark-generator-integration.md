@@ -133,3 +133,13 @@ Still unverified:
 - `firmware/app.ld` reserves `0x54000` bytes (336 KiB) for that pool.
 - The Dark Generator bank is estimated at 4,930 bytes with the current C field layout (32 configs, 64 generated patterns, and byte-sized indices/requests).
 - This estimate is not a substitute for the AC79 linker map: total pool occupancy and target build fit remain unverified.
+
+
+## MIDI checkpoint (2026-12-05)
+
+- BREAK-part CC 19–22 now map to Dark Generator Density, Complexity, Groove and Evolution (0–100).
+- Incoming values update the BREAK pattern currently playing, not whichever pattern the UI happens to have selected.
+- CC OUT and the controller snapshot send those four values back on the BREAK MIDI channel; values are scaled to/from 0–127.
+- `tests/host/midicc_test.c` now checks the four mappings and round-trip scaling; expected mapped count is 129.
+- `tests/host/darkgen_bank_test.c` now explicitly checks that the active pattern/buffer remains latched through a bar even if a different pattern ID is passed, and that the next bar picks the newly published buffer.
+- Host tests and AC79 build remain unrun in this environment. Dark Generator motion-lane recording is not yet implemented; CC input changes the pattern value directly.
