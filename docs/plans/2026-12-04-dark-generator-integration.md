@@ -68,3 +68,15 @@ Replace the BREAK part's sample-loop playback with the in-house Dark Generator: 
 - The transition policy must be explicit and tested: keep the current immutable bar buffer until a newly selected pattern has been prepared, then publish the new pattern at a safe bar boundary. Do not let the main loop overwrite the buffer currently read by the audio core.
 - This is part of the storage/UI migration gate; the current global-default prototype is not yet complete for pattern/song use.
 
+## Whole-instrument integration gate
+
+The source review found that this prototype must not advance to UI replacement yet:
+
+1. **Pattern identity:** the BREAK callback currently ignores its `bar` argument and reads one global generated pattern. The sequencer has 32 patterns and can change `seq.ppat[TRK_BRK]` at bar boundaries (cues, chain, Song Mode). The generator must maintain independent deterministic state for each pattern, and switching must publish the selected pattern only when its prepared buffer is ready.
+2. **Legacy BREAK controls:** `ui.c` still exposes the old loop/slice editor and `engine_brk_*` APIs. Those controls currently address the retained `breaks_t` object, while the render path is already using Dark Generator. This is a known incomplete transition, not a finished UI.
+3. **Audio-state continuity:** the audio synthesizer is currently one shared `darkgen_audio_t`. Pattern changes should not unexpectedly reset tails or stomp pending ratchets; define and test the intended continuity before changing it.
+4. **Storage migration:** keep the packed `pattern_t` footprint fixed. Any reuse of the BREAK bytes needs a marker/default migration for old projects, including format-1 conversion.
+5. **Regression coverage:** add host tests for 32-pattern selection, cue/chain/song transitions, repeatable seeds, buffer publication at bar boundaries, BREAK mute/step mask, and preservation of 909/808/303, MIDI, FX, mixer, undo, save/load, and backup/restore scenarios.
+
+The repository's release workflow runs build plus `tests/run_tests.sh` only via manual dispatch or version tags. A push to this feature branch does not run it automatically. No successful CI run or firmware build is currently recorded for this branch.
+
