@@ -61,3 +61,10 @@ Replace the BREAK part's sample-loop playback with the in-house Dark Generator: 
 - Safe migration direction: keep `brkpart_t` size unchanged; replace the BREAK UI/API use first; then assign a version marker in `rsv[2]` and a documented byte layout for Density, Complexity, Groove, Evolution, and the per-pattern seed. Add a migration pass for old format-2 patterns (marker absent) and explicitly mark format-1 converted patterns as legacy before migration.
 - Do not repurpose storage fields or alter the serialized layout until the migration and pattern-switch behavior are implemented and tested.
 
+## Pattern-switching review
+
+- The current prototype owns one global generated pattern and one global configuration. It therefore does not yet provide independent generator settings or deterministic starting seeds per sequencer pattern.
+- Pattern cues/song transitions update `seq.ppat[TRK_BRK]` at the bar boundary in the audio callback. A future main-loop service must detect that pattern change and prepare the matching generator state without generating inside the audio callback.
+- The transition policy must be explicit and tested: keep the current immutable bar buffer until a newly selected pattern has been prepared, then publish the new pattern at a safe bar boundary. Do not let the main loop overwrite the buffer currently read by the audio core.
+- This is part of the storage/UI migration gate; the current global-default prototype is not yet complete for pattern/song use.
+
