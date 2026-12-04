@@ -1467,7 +1467,6 @@ static void perf_restore(void)
     engine_apply_sound(&proj.sound);
     engine_motion_enable(1);
     engine_guard_enable(1);
-    engine_brk_loops();
 }
 
 static void perf_test_start(void)
@@ -1524,7 +1523,6 @@ static void perf_test_tick(void)
         engine_apply_sound(&perf_snd);
         engine_motion_enable(0);
         engine_guard_enable(0);
-        engine_brk_loops();
         seq_start(&seq);
         perf.phase = 1;
         perf.test_t0 = now;
@@ -1646,7 +1644,6 @@ static void run_action(int act, int arg)
         project_defaults();
         engine_apply_sound(&proj.sound);
         engine_darkgen_sync();
-        engine_brk_loops();
         palette_set(proj.set.palette);
         mark_dirty();
         ui.outline_ok = 0;
@@ -4894,7 +4891,6 @@ void app_restored(void)
     seq.accent_q7 = proj.set.accent_q7;
     project_apply_io();
     engine_motion_reset();
-    engine_brk_loops();
     save_wait = 0;
     ui.dirty = 0;
     ui.song_sel = 0;
