@@ -30,7 +30,7 @@ void darkgen_audio_init(darkgen_audio_t *a, uint32_t seed)
         return;
     for (i = 0; i < 5; ++i)
         a->env[i] = 0.0f;
-    for (i = 0; i < 4; ++i)
+    for (i = 0; i < 5; ++i)
         a->phase[i] = 0.0f;
     a->noise_lp = 0.0f;
     a->rng = seed ? seed : 0xA341316Cu;
@@ -55,7 +55,7 @@ void darkgen_audio_trigger(darkgen_audio_t *a, const darkgen_step_t *s, float sp
     a->ratchet_samples = sp16 / (float)a->pending_ratchet;
     delay = sp16 * (float)(s->micro < 0 ? 0 : s->micro > 12 ? 12 : s->micro) * (1.0f / 96.0f);
     a->delay_left = (int32_t)(delay + 0.5f);
-    a->ratchet_left = (int32_t)(a->ratchet_samples + 0.5f);
+    a->ratchet_left = 0;
     if (a->delay_left == 0) {
         fire(a, a->pending_voices, a->pending_velocity);
         if (a->pending_ratchet > 1u)
@@ -92,9 +92,8 @@ void darkgen_audio_render(darkgen_audio_t *a, float *out, int n)
                 --a->delay_left;
             if (a->delay_left <= 0) {
                 fire(a, a->pending_voices, a->pending_velocity);
-                if (a->pending_ratchet > 1u) {
-                    if (a->ratchet_left <= 0)
-                        a->ratchet_left = (int32_t)(a->ratchet_samples + 0.5f);
+                if (a->pending_ratchet > 1u)
+                    a->ratchet_left = (int32_t)(a->ratchet_samples + 0.5f);
                 } else
                     a->pending_voices = 0;
             }
@@ -127,7 +126,7 @@ void darkgen_audio_render(darkgen_audio_t *a, float *out, int n)
         } else a->env[1] = 0.0f;
 
         r = noise_u32(&a->rng);
-        x = (float)(int32_t)(r >> 8) * (1.0f / 8388608.0f);
+        x = ((float)(int32_t)(r >> 8) - 8388608.0f) * (1.0f / 8388608.0f);
         if (a->env[2] > 0.0001f) {
             hp = x - a->noise_lp;
             a->noise_lp += (x - a->noise_lp) * 0.035f;
@@ -137,15 +136,15 @@ void darkgen_audio_render(darkgen_audio_t *a, float *out, int n)
 
         if (a->env[3] > 0.0001f) {
             float e = a->env[3];
-            float m = fm_sin_turns(a->phase[1]) + 0.65f * fm_sin_turns(a->phase[2]) +
-                      0.4f * fm_sin_turns(a->phase[3]);
+            float m = fm_sin_turns(a->phase[2]) + 0.65f * fm_sin_turns(a->phase[3]) +
+                      0.4f * fm_sin_turns(a->phase[4]);
             metal = m * (e * 0.22f);
-            a->phase[1] += 317.0f * (1.0f / DARKGEN_AUDIO_FS);
-            a->phase[2] += 479.0f * (1.0f / DARKGEN_AUDIO_FS);
-            a->phase[3] += 733.0f * (1.0f / DARKGEN_AUDIO_FS);
-            if (a->phase[1] >= 1.0f) a->phase[1] -= 1.0f;
+            a->phase[2] += 317.0f * (1.0f / DARKGEN_AUDIO_FS);
+            a->phase[3] += 479.0f * (1.0f / DARKGEN_AUDIO_FS);
+            a->phase[4] += 733.0f * (1.0f / DARKGEN_AUDIO_FS);
             if (a->phase[2] >= 1.0f) a->phase[2] -= 1.0f;
             if (a->phase[3] >= 1.0f) a->phase[3] -= 1.0f;
+            if (a->phase[4] >= 1.0f) a->phase[4] -= 1.0f;
             a->env[3] = e * 0.9985f;
         } else a->env[3] = 0.0f;
 
