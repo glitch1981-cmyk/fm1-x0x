@@ -9,7 +9,7 @@ To see what changed in this version, read [What's new](https://charlesvestal.git
 
 This manual is also in Japanese: [日本語版](https://charlesvestal.github.io/fm1-x0x/manual-ja/).
 
-![A drawing of the FM-1 running X0X. On the left the knobs MASTER (volume), SELECT (page), PRESETS (pattern) and ALGORITHM (part), with OCT- and OCT+ below them (16 steps back and forward); the screen in the middle; on the right KNOB1 to KNOB4 (the page's four values) above two rows of buttons: FX (effects), SEL (list all), ENV (hold: accent), LFO (mixer), EDIT (sound), GLO (settings), then HOME (pattern, song), SAVE (save; hold: copy), ARP (TB-3PO), SEQ (steps), PLAY/STOP and REC (record). Below, the black keys (drum tracks, break slices, part mutes, mixer channels) and the white keys (steps; on HOME, patterns). Section 3 lists each control.](img/fm1-panel.svg "The FM-1 (a drawing), running X0X, each control labeled")
+![A drawing of the FM-1 running X0X. On the left the knobs MASTER (volume), SELECT (page), PRESETS (pattern) and ALGORITHM (part), with OCT- and OCT+ below them (16 steps back and forward); the screen in the middle; on the right KNOB1 to KNOB4 (the page's four values) above two rows of buttons: FX (effects), SEL (list all), ENV (hold: accent), LFO (mixer), EDIT (sound), GLO (settings), then HOME (pattern, song), SAVE (save; hold: copy), ARP (TB-3PO), SEQ (steps), PLAY/STOP and REC (record). Below, the black keys (drum tracks, part mutes, mixer channels) and the white keys (steps; on HOME, patterns). Section 3 lists each control.](img/fm1-panel.svg "The FM-1 (a drawing), running X0X, each control labeled")
 
 ---
 
@@ -135,7 +135,7 @@ page. SEQ, EDIT and ARP show the part you choose with ALGORITHM.
 | PLAY | Starts and stops. |
 | REC | Turns recording on and off. It records drum hits, 303 notes, knob moves, and on the SONG screen the song. On a 303, the keys become a keyboard while it's on. |
 | White keys | Pick steps. On HOME, they pick patterns. On MASTER and FX, they do nothing. |
-| Black keys | Pick drum tracks, or play the break's slices. On HOME they mute parts, and on the mixer they pick a channel. |
+| Black keys | Pick drum tracks. On HOME they mute parts, and on the mixer they pick a channel. BREAK uses the white keys for its steps. |
 
 **Hold HOME** for these shortcuts:
 
@@ -146,7 +146,7 @@ page. SEQ, EDIT and ARP show the part you choose with ALGORITHM.
 - Hold HOME and press a black key to mute a drum track (on the 909 or 808 screen) or a channel
   (on the mixer).
 
-![The keys: white keys 1 to 16 are steps 1 to 16 (on HOME, patterns). Black keys 1 to 11 are the 909's tracks BD, SD, LT, MT, HT, RS, CP, CH, OH, CR and RD (the 808's on the 808, the break's slices on BREAK, part mutes on HOME).](img/fm1-keys.svg "What the keys do")
+![The keys: white keys 1 to 16 are steps 1 to 16 (on HOME, patterns). Black keys 1 to 11 are the 909's tracks BD, SD, LT, MT, HT, RS, CP, CH, OH, CR and RD (the 808's on the 808, part mutes on HOME).](img/fm1-keys.svg "What the keys do")
 
 In Felucca, the SEL button is labeled SCL.
 
@@ -349,67 +349,26 @@ To edit the line by hand, press SEQ. To shape its sound, press EDIT.
 
 ---
 
-## 8. Break
+## 8. Dark Generator
 
-The break is a drum loop cut into eight slices, and X0X rearranges them as it plays.
+BREAK is now a five-voice synthetic rhythm generator. It creates a new industrial pattern for each sequencer pattern, rather than rearranging slices from an audio loop.
 
-![The BREAK screen: the loop's waveform cut into 8 slices, the one playing highlighted, all 8 ON; A 909 GR, B 909 FL, PLAYING A. The P1 LOOPS knobs: LOOP A 909 GR, LOOP B 909 FL, B CHANCE 0%, PITCH 0.](img/screen-break.png "The break, slice 5 playing")
+**Steps.** The 16 white keys enable or disable the corresponding 16th-note steps. A disabled step stays silent even if the generator creates an event there. Press a step to enable it; tap it again to disable it.
 
-**Steps.** The white keys are the bar's 16 steps. Press one to let the break play there, and tap
-it again to stop it.
+**The DARK GEN page.** Press EDIT while BREAK is selected. The four knobs control:
 
-**Playing slices.** Hold black keys 1–8 to play those slices yourself. Let go, and the generator
-takes over again. Hold key 9 to play backwards, key 10 for half speed and key 11 to stutter.
+- **DENSITY** sets how active the generated rhythm is.
+- **COMPLEX** adds syncopation, extra hits and ratchets.
+- **GROOVE** shifts eligible offbeat events later for a looser feel.
+- **EVOLVE** sets how strongly the pattern changes from bar to bar. The next version is prepared outside the audio interrupt and becomes active at the next bar.
 
-**A step's own slice.** Hold a white key and press black key 1–8. That step now always plays that
-slice of loop A, from its start, and its box shows the slice's number. To give the step back to
-the generator, hold it and press the same black key again. This way you can put the kick and
-snare where you want them and let the generator play with the rest.
+The five generated voices are KICK, LOW, HAT, METAL and NOISE. The upper screen shows their events across the bar; the lower row shows how many voices are assigned to each step. Dim events are generated but disabled by the step mask.
 
-**The generator.** Its settings are on SEQ's two pages, GROOVE and RETRIG:
+Each of the 32 patterns keeps its own four settings and deterministic seed. Copying a pattern copies its generator settings too. The settings are saved with the project.
 
-- COMPLEXITY sets how often it jumps to a different slice instead of playing the next one. It's
-  the main amount. At 0 the loop plays straight. ROLL and FILL come in with it and reach full
-  effect at 25%, so low settings stay close to the loop.
-- ANCHOR sets how strongly it keeps the kick and snare slices on beats 1 and 3.
-- ROLL sets how often it repeats a slice or moves to the one next to it.
-- FILL sets how much the last bar of a phrase breaks these rules.
-- RETRIG 2X, 3X, 4X and 8X set the chance in each bar of stuttering a beat at that rate.
+**Level and effects.** Use the mixer's PARTS page (LFO, black key 5) to set the generator's level, reverb send, delay send and pan.
 
-SEL's list has three more. PHRASE sets the length of a phrase (2, 4, 8 or 16 bars, or off). A
-LENGTH and B LENGTH set how often a new slice is chosen, from every 1/4 bar to every 8 bars.
-
-**The loops.** EDIT has LOOP A, LOOP B, B CHANCE and PITCH. B CHANCE is the chance of switching to
-loop B in the last bar of a phrase, or in any bar with PHRASE off. Press EDIT again for FILTER and
-LEVEL. FILTER is one knob: it's OFF in the middle, turn it left for a low-pass and right for a
-high-pass. A high-pass keeps a loop's hats and lets the 909 or 808 play the kick and snare. Loops
-follow the tempo by playing faster or slower, so their pitch follows it too, as on a sampler.
-PITCH shifts it on top of that. X0X comes with two loops of its own, 909 GR and 909 FL, played by
-its 909. Loops you upload come after them.
-
-The steps, slices and loops are all saved with the pattern. The break's level, pan and sends are
-on the mixer's PARTS page (LFO, black key 5).
-
-### Your own breaks
-
-To load your own loops, open the [break loops page](https://charlesvestal.github.io/fm1-x0x/breaks/)
-in Chrome or Edge with your FM-1 connected. They appear after X0X's own loops as BR1, BR2 and so
-on. There's room for about 21 seconds in all, which is around nine one-bar loops.
-
-<details><summary>From the command line</summary>
-
-With the FM-1 connected, run:
-
-```
-python3 tools/upload_breaks.py --bars amen.wav think.wav funky.wav ...
-```
-
-`--bars` keeps one bar of each file. Without it, each file is sent whole. Uploading replaces all
-your loops. `--dry-run FOLDER` shows what would fit, without the FM-1. If you have
-schwung-breakbeat next to X0X, `--bbgen` sends BB Gen's classic breaks. To build loops into the
-firmware itself, see BUILDING.md.
-
-</details>
+Legacy loop-upload files and old slice assignments are not used by the Dark Generator audio engine. Existing projects are migrated to generator defaults while keeping their other pattern data.
 
 ---
 
