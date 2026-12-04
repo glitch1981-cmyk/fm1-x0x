@@ -479,6 +479,15 @@ void engine_darkgen_set(int pattern, int param, int value)
     darkgen_cfg_read(pattern, &cfg);
     darkgen_bank_configure(&dg_bank, (uint8_t)pattern, &cfg);
 }
+
+uint8_t engine_darkgen_voices(int pattern, int step)
+{
+    uint8_t b;
+    if (pattern < 0 || pattern >= NPAT || step < 0 || step >= DARKGEN_STEPS)
+        return 0;
+    b = dg_bank.active[pattern];
+    return dg_bank.pattern[pattern][b].step[step].voices;
+}
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 {
     uint32_t cin = st >= 0xF0 ? 0x0Fu : (uint32_t)(st >> 4);
