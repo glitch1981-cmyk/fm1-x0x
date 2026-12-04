@@ -188,7 +188,7 @@ choose.
 | 909 / 808 | the track's hits; the track | the other tracks with hits |
 | 303 | notes | ties |
 | 303 with REC on | the keys you hold | the Cs, to find your place |
-| BREAK | the steps it plays | the slice pads 1–8 |
+| BREAK | the step-enable mask | — |
 | Mixer (PARTS, 909 MIX, 808 MIX) | the channel the knobs set (blinking while muted) | the other channels |
 
 </details>
@@ -710,9 +710,9 @@ To restore, stop X0X, choose a backup and press Restore. X0X checks the whole fi
 changes. Then its screen asks RESTORE FROM USB? Press SEL to restore, or HOME to keep what you
 have. The backup replaces the project on the FM-1, and X0X loads it at once.
 
-A backup doesn't hold your break loops. Keep their WAV files, and load them again on the
-[break loops page](https://charlesvestal.github.io/fm1-x0x/breaks/). A backup made with an earlier
-version of X0X restores in a later one.
+Project backups include the Dark Generator settings and seeds stored with each pattern. Legacy
+uploaded loop audio is not used by the Dark Generator. A backup made with an earlier version of
+X0X still restores through the project migration path.
 
 <details><summary>From the command line</summary>
 
@@ -743,7 +743,7 @@ part listens on its own channel. These are the defaults:
 | Channel 11 | The 808, with the same notes, plus 56 for the cowbell and 49 for the cymbal. |
 | Channel 2 | 303A. Overlapping notes slide, and a velocity of 100 or more plays an accent. |
 | Channel 3 | 303B, in the same way. |
-| Channel 4 | Notes 36–43 play break slices 1–8. |
+| Channel 4 | Legacy BREAK slice-note mapping; not used by the Dark Generator. |
 | Clock | X0X follows an incoming MIDI clock automatically, and goes back to its own tempo half a second after the clock stops. Start, Stop and Continue start and stop the patterns. |
 
 Use GLO to set each part's channel (909 MIDI CH and so on), or OFF to ignore its notes. That's
