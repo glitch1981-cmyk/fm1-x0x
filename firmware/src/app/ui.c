@@ -8,8 +8,8 @@
  * The screen is four bands (header, main top, main bottom, knob strip), each drawn into
  * Felucca's canvas and blitted only when its pixels changed: SPI time is the scarce thing.
  *
- * Keys: F3..G5; the 16 white keys are steps (HOME: patterns), the 11 black keys a drum
- * machine's tracks or the break's slice pads (HOME: part mutes). */
+ * Keys: F3..G5; the 16 white keys are steps (HOME: patterns), the 11 black keys select drum
+ * tracks (HOME: part mutes). BREAK's former slice pads are retired. */
 #include "x0x.h"
 #include "../dsp/fastmath.h"
 #include "../dsp/master.h"
@@ -50,8 +50,7 @@ typedef struct {
     uint8_t step_created;              /* the press turned the held step on (its release keeps it) */
     int8_t brk_held;                   /* BREAK: the white key (16th) held, -1 none */
     int8_t hold_step;                  /* a drum machine: the step (white key) held, -1 none */
-    uint8_t hold_created, hold_used;   /* drums / BREAK: the press turned the step on; a knob or a slice used it */
-    uint16_t brk_pinkeys;              /* BREAK: black keys used to give a held step its slice (their release is not live) */
+    uint8_t hold_created, hold_used;   /* drums / BREAK: the press turned the step on; a knob used it */
     uint8_t gen_stale[NBASS];          /* TB-3PO's knobs changed since the line was written */
     uint32_t btn, keys, btn_used;
     int8_t chain_first;
@@ -3402,58 +3401,39 @@ static void draw_303(int band, int gen)
 static void draw_break(int band)
 {
     const brkpart_t *bp = &cur_pat()->brk;
-    int c, ph = seq.playing ? eng_step[TRK_BRK] : -1, slice, bank, div, running;
+    static const char *const voice_name[5] = {"KICK", "LOW", "HAT", "METAL", "NOISE"};
+    static const uint8_t voice_bit[5] = {DG_KICK, DG_LOW, DG_HAT, DG_METAL, DG_NOISE};
+    int c, v, ph = seq.playing ? eng_step[TRK_BRK] : -1;
     uint16_t col = part_col();
-    uint32_t lmarks = lock_marks(-1, -1, 0);           /* (the break: its 16 steps) */
-    engine_brk_state(&slice, &bank, &div, &running);
-    if (!ui.outline_ok || ui.outline_slot != bp->slot_a) {
-        ui.outline_ok = (uint8_t)engine_brk_outline(0, ui.outline, 232);
-        ui.outline_slot = bp->slot_a;
-    }
-    if (band == 0) {                                   /* loop A, its 8 slices, the one sounding */
-        int x;
-        for (c = 0; c < 8; c++) {
-            int x0 = 4 + c * 29;
-            char t[2] = {(char)('1' + c), 0};
-            if (running && c == slice && bank == 0)
-                box(x0, 1, 28, 56, dim(col, 5));
-            text_c(x0 + 14, 59, &FONT_XS, t, running && c == slice && bank == 0 ? C_WHITE : C_DIM);
-        }
-        for (x = 0; x < 232 && ui.outline_ok; x++) {
-            int h = ui.outline[x] * 26 / 255, sl = x / 29;
-            if (h)
-                cv_rect(4 + x, 29 - h, 1, 2 * h, running && sl == slice && bank == 0 ? C_WHITE : col);
-        }
-        for (c = 1; c < 8; c++)
-            cv_rect(4 + c * 29, 1, 1, 56, C_LINE);
-    } else {
-        const char *const *sn = engine_brk_slot_names();
-        int ns = engine_brk_nslots();
-        char t[40], *q = t;
-        for (c = 0; c < 16; c++) {
-            int x = col_x(c), on = (bp->steps >> c) & 1u;
-            box(x, 2, 12, 10, on ? (c == ph ? C_WHITE : col) : (c == ph ? C_DIM : C_LINE));
-            if (on && ((lmarks >> c) & 1u))            /* the step's own values (p-locks): a notch */
-                cv_rect(x + 8, 3, 3, 3, C_BLACK);
-            if (bp->slice[c]) {                        /* the step's own slice */
-                char d[2] = {(char)('0' + bp->slice[c]), 0};
-                text_c(x + 6, vc(&FONT_XS, 2, 10), &FONT_XS, d, on ? C_BLACK : C_GRAY);
+    if (band == 0) {
+        /* Five generated lanes: an enabled step is bright; a generated but disabled
+         * event is dim. The active pattern buffer is read-only from the UI. */
+        for (v = 0; v < 5; ++v) {
+            for (c = 0; c < DARKGEN_STEPS; ++c) {
+                int x = col_x(c);
+                int generated = (engine_darkgen_voices(seq.ppat[PART_BRK], c) & voice_bit[v]) != 0;
+                int enabled = (bp->steps & (1u << c)) != 0;
+                uint16_t fc = generated ? (enabled ? col : dim(col, 2)) : C_LINE;
+                if (seq.playing && c == ph)
+                    fc = generated && enabled ? C_WHITE : C_DIM;
+                box(x, 2 + v * 10, 12, 8, fc);
             }
         }
-        cv_text(3, 1, &FONT_XS, "ON", C_GRAY);
-        {
-            char ta[16], tb[16];
-            put_s(put_s(ta, "A  "), sn[bp->slot_a % ns]);
-            put_s(put_s(tb, "B  "), sn[bp->slot_b % ns]);
-            segs(4, 18, &FONT_S, C_HI, 18, ta, tb, 0, 0);
-            (void)q;
+        cv_text(4, 54, &FONT_XS, "KICK  LOW  HAT  METAL  NOISE", C_GRAY);
+    } else {
+        for (c = 0; c < DARKGEN_STEPS; ++c) {
+            int x = col_x(c), on = (bp->steps >> c) & 1u;
+            uint8_t voices = engine_darkgen_voices(seq.ppat[PART_BRK], c);
+            int count = !!(voices & DG_KICK) + !!(voices & DG_LOW) + !!(voices & DG_HAT) +
+                        !!(voices & DG_METAL) + !!(voices & DG_NOISE);
+            char n[2] = {(char)('0' + count), 0};
+            box(x, 2, 12, 12, on ? (c == ph ? C_WHITE : col) : (c == ph ? C_DIM : C_LINE));
+            if (count)
+                text_c(x + 6, vc(&FONT_XS, 3, 10), &FONT_XS, n, on ? C_BLACK : C_GRAY);
         }
-        if (running) {
-            q = put_s(t, bank ? "PLAYING B" : "PLAYING A");
-            if (div > 1)
-                put_i(put_s(q, "   RETRIG X"), div);
-            cv_text(4, 36, &FONT_S, t, bank ? C_AMB : C_GRAY);
-        }
+        cv_text(3, 20, &FONT_XS, "STEP ENABLE", C_GRAY);
+        cv_text(3, 38, &FONT_S, "DARK GENERATOR", C_HI);
+        cv_text(3, 54, &FONT_XS, "KNOBS: DENSITY / COMPLEXITY / GROOVE / EVOLVE", C_GRAY);
     }
 }
 
@@ -4062,8 +4042,8 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         *b = "TAP: OFF";
         *c = "HOLD + KNOBS: EDIT";
     } else {
-        *a = "STEP + 1-8: PIN A SLICE";                /* (1-8 play the slices numbered above) */
-        *b = "9 REV 10 HALF 11 STUT";
+        *a = "WHITE: STEP ON / OFF";
+        *b = "KNOBS: DARK GEN";
     }
     return C_DIM;
 }
@@ -4396,8 +4376,7 @@ static void leds(void)
                 if (on)
                     k |= 1u << WHITE_KEY[i];
             }
-            for (i = 0; i < 8; i++)                   /* the slice pads */
-                d |= 1u << BLACK_KEY[i];
+
         }
     }
     k |= ui.keys;
