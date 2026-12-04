@@ -30,6 +30,21 @@ static void cc_in(uint32_t pkt)
         const x0x_param_t *d;
         if (engine_cc_chan(role) != ch || !engine_cc_param(role, cc, &t, &v, &i))
             continue;
+        if (t == T_BRK && i >= 3 && i <= 6) {
+            /* The generator belongs to the pattern currently playing, not the UI's selected pattern. */
+            int pat = seq.ppat[PART_BRK], param = i - 3;
+            d = pref_desc(PR(R_DARKGEN, 0, 0, param));
+            if (!d)
+                continue;
+            nv = (val * d->max + 63) / 127;
+            if (nv == engine_darkgen_get(pat, param))
+                continue;
+            ui.act_t = plat_ms();
+            mark_dirty();
+            seq.pat[pat].brk.set[param] = (uint8_t)nv;
+            engine_darkgen_set(pat, param, nv);
+            continue;
+        }
         r = t == T_FX && v == 1 && i == 0 ? PR(R_TAPE, 0, 0, 0) : PR(R_ENG, t, v, i);
         d = pref_desc(r);
         if (!d)
@@ -70,6 +85,8 @@ static void cc_out_pref(pref_t r)              /* pref_set: a pot changed (sent 
         engine_cc_send(T_FX, 1, 0, proj.sound.v[T_FX][1][0]);
     else if (r.kind == R_ENG)
         engine_cc_send(r.a, r.b, r.c, proj.sound.v[r.a][r.b][r.c]);
+    else if (r.kind == R_DARKGEN)
+        engine_cc_send(T_BRK, 0, 3 + (r.c & 3u), pref_get(r));
 }
 
 /* the snapshot: every role's mapped CCs in turn, CC_SNAP_FRAME a frame, while the out queue has room for them
@@ -94,7 +111,8 @@ static void cc_snap_tick(void)
         if (engine_cc_param(role, cc, &t, &v, &i) && engine_cc_of(t, v, i, &r2) == cc && r2 == role) {
             if (plat_midi_out_room() < 24)
                 break;                          /* the queue is busy: the rest at the next frame */
-            sent += engine_cc_send(t, v, i, proj.sound.v[t][v][i]);
+            sent += engine_cc_send(t, v, i, t == T_BRK && i >= 3 && i <= 6 ?
+                                   engine_darkgen_get(seq.ppat[PART_BRK], i - 3) : proj.sound.v[t][v][i]);
         }
         cc_snap++;
     }
