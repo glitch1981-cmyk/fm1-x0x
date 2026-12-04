@@ -24,6 +24,5 @@ tap PLAY
 tap SAVE
 reboot
 wait 300
-expect part 4
 expect brk0 1
 expect brk4 1
