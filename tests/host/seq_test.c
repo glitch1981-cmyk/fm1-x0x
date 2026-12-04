@@ -800,7 +800,7 @@ static void test_break_pattern_cue(void)
         int j = find(E_BRK, -1, i + 1);
         CHECK(j >= 0 && evs[j].c == 1, "BREAK stays on the new pattern for the rest of the bar");
     }
-    printf("  BREAK part cue: pattern identity changes on the bar: checked\\n");
+    printf("  BREAK part cue: pattern identity changes on the bar: checked\n");
 }
 
 static void test_break_clock(void)
