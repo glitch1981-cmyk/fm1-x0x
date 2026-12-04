@@ -102,7 +102,7 @@ void darkgen_generate(const darkgen_cfg_t *cfg, darkgen_pattern_t *out,
             if (complexity > 48u && dg_roll(&rng, (complexity - 40u) / 5u))
                 s->ratchet = (uint8_t)(2u + dg_rand(&rng) % 3u);
             if (offbeat && groove)
-                s->micro = (int8_t)(dg_roll(&rng, 50u) ? (int)(groove * 12u / 100u) : -(int)(groove * 6u / 100u));
+                s->micro = (int8_t)(dg_roll(&rng, 50u) ? (int)(groove * 12u / 100u) : 0);
         }
     }
     out->seed = rng;
