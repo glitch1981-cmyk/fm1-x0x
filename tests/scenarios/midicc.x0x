@@ -2,8 +2,8 @@
 # MIDI CH (1) sets its pot as the knob would. CC OUT starts OFF: nothing goes out.
 wait 300
 expect ccoutset 0
-# CC 123 (all notes off) on 303 A's channel ends the note MIDI holds there; CC 120 (all sound off) on the
-# break's lets go of its slices (their sends off, so no tail is left)
+# CC 123 (all notes off) on 303 A's channel ends the note MIDI holds there; CC 120 on BREAK's channel
+# immediately silences every generated voice, including pending microtimed and ratcheted hits.
 param 5 2 1 0
 param 5 2 2 0
 param 5 4 1 0
