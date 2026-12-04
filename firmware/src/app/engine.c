@@ -485,7 +485,10 @@ uint8_t engine_darkgen_voices(int pattern, int step)
     uint8_t b;
     if (pattern < 0 || pattern >= NPAT || step < 0 || step >= DARKGEN_STEPS)
         return 0;
-    b = dg_bank.active[pattern];
+    /* The UI should show what audio is actually using during a bar. A newer
+     * buffer may already be published, but the playing pattern remains latched
+     * until the next step zero. Other patterns show their latest active buffer. */
+    b = pattern == dg_bank.playing_pattern ? dg_bank.playing_buffer : dg_bank.active[pattern];
     return dg_bank.pattern[pattern][b].step[step].voices;
 }
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
