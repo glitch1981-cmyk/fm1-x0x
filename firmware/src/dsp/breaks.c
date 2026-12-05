@@ -68,6 +68,86 @@ static const x0x_param_t BRK_PARAMS[BRK_NPARAM] = {
 static const uint8_t PHRASE_BARS[5] = {0, 2, 4, 8, 16};
 static const uint8_t LEN_TICKS[6] = {3, 6, 12, 24, 48, 96};   /* BB Gen: 12 * length, 24 ppq */
 
+
+/* ---- deterministic Dub Techno voice bank ------------------------------------------------
+ * D minor family: Dm9 / Bbmaj9 / Fmaj9 / Cadd9.  The phrase is fixed; the controls
+ * change density, phrase choice and articulation, never the note generator's randomness.
+ */
+static const int8_t DUB_CHORDS[4][5] = {
+    {50, 53, 57, 60, 64}, /* Dm9 */
+    {46, 50, 53, 57, 60}, /* Bbmaj9 */
+    {53, 57, 60, 64, 67}, /* Fmaj9 */
+    {48, 52, 55, 62, 67}  /* Cadd9 */
+};
+static float dub_note_hz(int note)
+{
+    return 440.0f * fm_exp2f((float)(note - 69) * (1.0f / 12.0f));
+}
+static float dub_blep(float t, float dt)
+{
+    if (t < dt) {
+        t /= dt;
+        return t + t - t * t - 1.0f;
+    }
+    if (t > 1.0f - dt) {
+        t = (t - 1.0f) / dt;
+        return t * t + t + t + 1.0f;
+    }
+    return 0.0f;
+}
+static float dub_saw(float *phase, float inc)
+{
+    float t = *phase, y = 2.0f * t - 1.0f - dub_blep(t, inc);
+    t += inc;
+    if (t >= 1.0f) t -= 1.0f;
+    *phase = t;
+    return y;
+}
+static void brk_dub_chord(breaks_t *b, int bp, int forced, int live_degree)
+{
+    int i, chord = (b->bar + (b->engine_bank ? 1 : 0)) & 3;
+    int transpose = (int)b->set[BRK_PITCH] - 12;
+    if (live_degree >= 0 && live_degree < 8 && b->perf.count)
+        chord = (chord + live_degree) & 3;
+    b->dub_chord = (uint8_t)chord;
+    for (i = 0; i < 5; i++) {
+        int note = (int)DUB_CHORDS[chord][i] + transpose;
+        b->dub_freq[i] = dub_note_hz(note) / (float)BRK_FS;
+    }
+    /* Stabs on the offbeat eighths; the first hit establishes the phrase. */
+    if (forced || bp == 0 || (bp & 1))
+        b->dub_attack = 0.0f;
+    if (forced || bp == 0 || (bp & 1))
+        b->dub_env = 1.0f;
+    if (forced || bp == 0) {
+        int root = (int)DUB_CHORDS[chord][0] + transpose - 12;
+        b->dub_bass_freq = dub_note_hz(root) / (float)BRK_FS;
+        b->dub_bass_env = 1.0f;
+    }
+}
+static void brk_dub_step(breaks_t *b, int step, int bar, int enabled)
+{
+    int s = step & 15, phrase = PHRASE_BARS[b->set[BRK_PHRASE] % 5u];
+    int fill_bar = phrase && ((bar % phrase) == phrase - 1);
+    int complexity = b->set[BRK_COMPLEX];
+    b->dub_step = (uint8_t)s;
+    if (!enabled)
+        return;
+    if (s == 0 || s == 8)
+        b->dub_kick_env = 1.0f;
+    if (s == 4 || s == 12)
+        b->dub_hat_env = 0.85f;
+    /* Stable syncopated clicks: complexity opens fixed positions, not random rolls. */
+    if ((s == 6 || s == 14) && complexity >= 24)
+        b->dub_hat_env = 1.0f;
+    if (fill_bar && s == 14 && b->set[BRK_FILL] >= 20)
+        b->dub_hat_env = 1.0f;
+    if (b->set[BRK_ROLL] >= 70 && (s == 7 || s == 15))
+        b->dub_hat_env = 0.75f;
+}
+
+/* End deterministic Dub voice bank -------------------------------------------------------- */
+
 int breaks_nparams(void) { return BRK_NPARAM; }
 const x0x_param_t *breaks_param(int i) { return (i >= 0 && i < BRK_NPARAM) ? &BRK_PARAMS[i] : 0; }
 void breaks_set(breaks_t *b, int i, int value)
@@ -351,59 +431,32 @@ static int bank_ticks(const breaks_t *b, int bk) { return LEN_TICKS[b->set[bk ? 
 /* BB_FIRE_TRIGGER: decide, then sound. forced = transport start / bank switch: slice 0, no retrig */
 static void fire_trigger(breaks_t *b, int bp, int forced)
 {
-    int slice, held, rb, tpt = bank_ticks(b, b->engine_bank), i, n = 0, fired[4];
-    if (forced)
-        slice = 0;
-    else if (b->set[BRK_COMPLEX] == 0)
-        slice = bp;
-    else {
-        brk_sel_t in;
-        int pb = PHRASE_BARS[b->set[BRK_PHRASE] % 5u];
-        in.current_slice = b->current_slice;
-        in.beat_position = bp;
-        float ramp = fm_minf((float)b->set[BRK_COMPLEX] * 0.04f, 1.0f);   /* X0X: COMPLEXITY is the amount: */
-        in.complexity = (float)b->set[BRK_COMPLEX] * 0.01f;      /* ROLL and FILL come in with it, full */
-        in.anchor = (float)b->set[BRK_ANCHOR] * 0.01f;           /* from 25 % (low settings stay gentle) */
-        in.roll = (float)b->set[BRK_ROLL] * 0.01f * ramp;
-        in.fill = (float)b->set[BRK_FILL] * 0.01f * ramp;
-        in.phrase_bars = pb;
-        in.bar_in_phrase = pb ? b->bar % pb : 0;
-        slice = brk_select_next(&in, b);
-    }
-    held = perf_top(&b->perf);
+    int slice = forced ? 0 : (bp & 7), held = perf_top(&b->perf);
     if (held >= 0)
-        slice = held;                                      /* held slice beats the engine */
+        slice = held;
     b->current_slice = slice;
     b->sub_div = 0;
     if (!forced) {
         static const uint8_t RDIV[4] = {2, 3, 4, 8};
-        float inv_tpb = (float)tpt * (1.0f / 96.0f);       /* 1 / triggers per bar */
+        int i;
         for (i = 0; i < 4; i++) {
-            float pbar = (float)b->set[BRK_R2 + i] * 0.01f, p;
-            if (pbar <= 0.0f)
-                continue;
-            p = pbar >= 1.0f ? 1.0f : 1.0f - fm_powf(1.0f - pbar, inv_tpb);
-            if (brk_rand(b) < p)
-                fired[n++] = i;
+            uint32_t event = (uint32_t)(b->trigger_count * (13 + i * 6) + b->bar * (7 + i * 3) + i * 19) % 100u;
+            if (b->set[BRK_R2 + i] > event) {
+                b->sub_div = RDIV[i];
+                break;
+            }
         }
-        if (n)
-            b->sub_div = RDIV[fired[brk_rand_u(b) % (uint32_t)n]];
         if (b->perf.stutter)
-            b->sub_div = 4;                                /* BB Gen's Stutter 4x pad */
+            b->sub_div = 4;
     }
-    rb = held >= 0 ? 0 : b->engine_bank;                   /* this part's slice keys are A's */
-    if (!b->bank[rb].valid)
-        rb ^= 1;
-    if (!b->bank[rb].valid)
-        rb = b->engine_bank;
-    b->render_bank = (uint8_t)rb;
+    b->render_bank = b->engine_bank;
     b->sub_count = 0;
     b->sub_elapsed = 0;
     b->sub_len = b->sub_div ? b->spt / (float)b->sub_div : 0.0f;
-    slice_start(b, rb, slice);
+    brk_dub_chord(b, bp, forced, held >= 0 ? held : -1);
     b->st_trigs++;
     b->st_slice = (int8_t)slice;
-    b->st_bank = (int8_t)rb;
+    b->st_bank = (int8_t)b->engine_bank;
     b->st_div = (int8_t)b->sub_div;
     b->st_bp = (int8_t)bp;
     b->st_forced = (uint8_t)forced;
@@ -415,11 +468,10 @@ static void pin_trigger(breaks_t *b, int slice)
 {
     b->current_slice = slice;
     b->render_bank = 0;
-    b->sub_div = 0;
-    b->sub_count = 0;
+    b->sub_div = b->sub_count = 0;
     b->sub_elapsed = 0;
     b->sub_len = 0.0f;
-    slice_start(b, 0, slice);
+    brk_dub_chord(b, slice, 0, slice);
     b->st_trigs++;
     b->st_slice = (int8_t)slice;
     b->st_bank = 0;
@@ -434,14 +486,16 @@ static void clock_trigger(breaks_t *b)
 {
     int bp = b->trigger_count % 8;
     b->trigger_count++;
-    if (perf_trigger_fires(&b->perf))
+    if (b->step_on && perf_trigger_fires(&b->perf))
         fire_trigger(b, bp, 0);
 }
 
 static void gate_update(breaks_t *b)
 {
     int held = b->perf.count > 0;
-    b->gate_to = (held || (b->running && b->step_on)) ? 1.0f : 0.0f;
+    int active = b->running || held || b->dub_env > 0.001f || b->dub_bass_env > 0.001f ||
+                 b->dub_kick_env > 0.001f || b->dub_hat_env > 0.001f;
+    b->gate_to = active ? 1.0f : 0.0f;
 }
 
 /* apply live key changes (keys is written by breaks_live, possibly from another context) */
@@ -459,12 +513,10 @@ static void perf_sync(breaks_t *b)
         if (key < 8) {
             if (down) {
                 perf_push(&b->perf, key);
-                if (b->bank[0].valid) {                    /* instant hit */
-                    b->current_slice = key;
-                    b->render_bank = 0;
-                    b->sub_div = 0;
-                    slice_start(b, 0, key);
-                }
+                b->current_slice = key;
+                b->render_bank = 0;
+                b->sub_div = 0;
+                brk_dub_chord(b, key, 1, key);
             } else
                 perf_release(&b->perf, key);
         } else if (key == 8)
@@ -494,6 +546,7 @@ void breaks_step(breaks_t *b, int step16, int bar, float samples_per_16th, int e
     b->sp16 = samples_per_16th;
     b->bar = bar;
     b->step_on = (uint8_t)(enabled != 0);
+    brk_dub_step(b, step16, bar, enabled);
     if (!b->running) {                                     /* transport start (bb_reset_transport) */
         b->running = 1;
         b->trigger_count = 0;
@@ -513,12 +566,12 @@ void breaks_step(breaks_t *b, int step16, int bar, float samples_per_16th, int e
         if (pb) {
             int bip = bar % pb;
             if (bip == pb - 2) {
-                if (brk_rand(b) < (float)b->set[BRK_BCHANCE] * 0.01f && b->bank[1].valid)
+                if ((((uint32_t)bar * 37u + 13u) % 100u) < b->set[BRK_BCHANCE] && b->bank[1].valid)
                     b->pending_bank = 1;
             } else if (bip == pb - 1)
                 b->pending_bank = 0;
         } else if (b->set[BRK_BCHANCE] && !forced) {      /* X0X: no phrase: B chance rolls for every bar */
-            int bank = brk_rand(b) < (float)b->set[BRK_BCHANCE] * 0.01f && b->bank[1].valid;
+            int bank = ((((uint32_t)bar * 37u + 13u) % 100u) < b->set[BRK_BCHANCE]) && b->bank[1].valid;
             if (bank != b->engine_bank) {
                 b->engine_bank = (uint8_t)bank;
                 forced = 1;
@@ -536,7 +589,7 @@ void breaks_step(breaks_t *b, int step16, int bar, float samples_per_16th, int e
     b->pin = -1;
     if (pin >= 0 && (!enabled || !b->bank[0].valid || b->perf.count))
         pin = -1;                                          /* off, no loop A, or a held slice key wins */
-    if (pin >= 0) {
+    if (pin >= 0 && enabled) {
         if (forced)
             b->trigger_count = 1;
         else if (tick % tpt == 0)
@@ -544,7 +597,8 @@ void breaks_step(breaks_t *b, int step16, int bar, float samples_per_16th, int e
         pin_trigger(b, pin);
     } else if (forced) {
         b->trigger_count = 1;
-        fire_trigger(b, 0, 1);
+        if (enabled)
+            fire_trigger(b, 0, 1);
     } else if (tick % tpt == 0)
         clock_trigger(b);
     if (tpt == 3)                                          /* 1/4 bar: a 32nd-note trigger too */
@@ -583,8 +637,10 @@ void breaks_set_quiet(breaks_t *b, int quiet) { b->quiet = (uint8_t)(quiet != 0)
  * retrigger due inside it. The render would write zeros and change nothing else. */
 int breaks_silent(const breaks_t *b)
 {
-    return !b->v[0].on && !b->v[1].on && b->gate == 0.0f && b->gate_to == 0.0f && b->trig_left == 0 &&
-           b->sub_count + 1 >= b->sub_div && b->keys == b->keys_seen;
+    return b->dub_env < 0.0001f && b->dub_bass_env < 0.0001f &&
+           b->dub_kick_env < 0.0001f && b->dub_hat_env < 0.0001f &&
+           b->gate == 0.0f && b->gate_to == 0.0f && b->trig_left == 0 &&
+           b->keys == b->keys_seen;
 }
 
 /* X0X: FILTER (#14), one knob as the master's: 60..68 off, under it a low-pass sweeping down (18 kHz ..
@@ -618,91 +674,69 @@ static void brk_filter(breaks_t *b, float *x, int n)
 
 void breaks_render(breaks_t *b, float *out, int n)
 {
-    float inc[2], lvl, gstep = 1.0f / (float)BRK_FADE;
-    int i, j;
-    if (b->quiet && b->gate == 0.0f && b->gate_to == 0.0f)
-        b->v[0].on = b->v[1].on = 0;                       /* X0X: unheard: stop decoding */
-    if (breaks_silent(b)) {                                /* X0X: skip a block that writes zeros */
-        for (i = 0; i < n; i++)
-            out[i] = 0.0f;
-        return;
+    float level = (float)b->set[BRK_LEVEL] * (1.0f / 127.0f);
+    float filter = 0.008f + (float)b->set[BRK_FILT] * 0.00055f;
+    float gate_step = 1.0f / (float)(BRK_FS / 40); /* 25 ms stop/start ramp */
+    int i, v;
+    if (b->quiet && !b->running && b->perf.count == 0) {
+        b->dub_env = b->dub_bass_env = b->dub_kick_env = b->dub_hat_env = 0.0f;
+        b->gate_to = 0.0f;
     }
     perf_sync(b);
-    for (j = 0; j < 2; j++) {
-        brk_voice_t *v = &b->v[j];
-        const brk_bank_t *k = &b->bank[v->bank];
-        if (v->on && (!k->valid || k->gen != v->gen))
-            v->on = 0;                                     /* its loop was replaced */
-        inc[j] = v->on ? brk_inc(b, k) : 0.0f;
+    if (breaks_silent(b)) {
+        for (i = 0; i < n; i++) out[i] = 0.0f;
+        return;
     }
-    {   /* reverse pressed or released: continue from where the playhead is, the other way */
-        brk_voice_t *v = &b->v[b->cur];
-        if (v->on && v->rev != b->perf.reverse && v->dg >= 0.0f) {
-            int bk = v->bank, sl = 0;
-            uint32_t p = v->rev ? v->pos : (v->pos ? v->pos - 1u : 0u);
-            while (sl < 7 && b->bank[bk].start[sl + 1] <= v->lo)
-                sl++;
-            voice_start(b, bk, sl, p, b->perf.reverse, 0, 0, 0);
-            inc[b->cur] = brk_inc(b, &b->bank[bk]);
-        }
-    }
-    lvl = (float)b->set[BRK_LEVEL] * (1.0f / 127.0f);
-    lvl = lvl * lvl * (1.0f / 32768.0f);
     for (i = 0; i < n; i++) {
         float y = 0.0f;
-        if (b->trig_left > 0 && --b->trig_left == 0 && b->running) {
+        if (b->trig_left > 0 && --b->trig_left == 0 && b->running)
             clock_trigger(b);
-            inc[b->cur] = brk_inc(b, &b->bank[b->v[b->cur].bank]);
-        }
-        if (b->sub_count + 1 < b->sub_div) {                /* retrigger: replay the slice head */
-            if ((float)b->sub_elapsed >= (float)(b->sub_count + 1) * b->sub_len) {
-                b->sub_count++;
-                slice_start(b, b->render_bank, b->current_slice);
-                inc[b->cur] = brk_inc(b, &b->bank[b->render_bank]);
+        /* Chord: two gently detuned band-limited saws per voice, shared slow stab envelope. */
+        if (b->dub_env > 0.00001f) {
+            float env = b->dub_env;
+            for (v = 0; v < 5; v++) {
+                float inc = b->dub_freq[v], a = dub_saw(&b->dub_phase[v], inc);
+                float b2 = dub_saw(&b->dub_phase2[v], inc * 1.0031f);
+                float raw = (a + b2) * 0.5f;
+                b->dub_lp[v] += filter * (raw - b->dub_lp[v]);
+                y += b->dub_lp[v] * env * 0.055f;
             }
-            b->sub_elapsed++;
-        }
-        for (j = 0; j < 2; j++) {
-            brk_voice_t *v = &b->v[j];
-            const brk_bank_t *k;
-            if (!v->on)
-                continue;
-            k = &b->bank[v->bank];
-            y += (v->s0 + (v->s1 - v->s0) * v->frac) * v->g;
-            v->g += v->dg;
-            if (v->g >= 1.0f) {
-                v->g = 1.0f;
-                v->dg = 0.0f;
-            } else if (v->g <= 0.0f) {
-                v->on = 0;
-                continue;
-            }
-            v->frac += inc[j];
-            while (v->frac >= 1.0f) {
-                v->frac -= 1.0f;
-                v->s0 = v->s1;
-                if (v->rev) {
-                    v->pos = rev_next(v, v->pos);
-                    v->s1 = rev_fetch(v, k, v->pos);
-                } else {
-                    if (++v->pos >= k->n) {                /* BB Gen loops at the end; state 0/0 */
-                        v->pos = 0;
-                        v->pred = 0;
-                        v->idx = 0;
-                    }
-                    v->s1 = (float)ima_decode(k->adpcm, v->pos, &v->pred, &v->idx);
-                }
+            if (b->dub_attack < 1.0f) {
+                b->dub_attack += 1.0f / 132.0f;
+                if (b->dub_attack > 1.0f) b->dub_attack = 1.0f;
+            } else {
+                b->dub_env *= 0.999985f;
             }
         }
-        if (b->gate < b->gate_to)
-            b->gate = fm_minf(b->gate + gstep, b->gate_to);
-        else if (b->gate > b->gate_to)
-            b->gate = fm_maxf(b->gate - gstep, b->gate_to);
-        out[i] = y * b->gate * lvl;
+        if (b->dub_bass_env > 0.00001f) {
+            float p = b->dub_bass_phase;
+            y += (fm_sin_turns(p) + 0.16f * fm_sin_turns(p * 2.0f)) * b->dub_bass_env * 0.17f;
+            p += b->dub_bass_freq;
+            if (p >= 1.0f) p -= 1.0f;
+            b->dub_bass_phase = p;
+            b->dub_bass_env *= 0.99982f;
+        }
+        if (b->dub_kick_env > 0.00001f) {
+            float hz = 42.0f + 72.0f * b->dub_kick_env;
+            y += fm_sin_turns(b->dub_kick_phase) * b->dub_kick_env * 0.24f;
+            b->dub_kick_phase += hz / (float)BRK_FS;
+            if (b->dub_kick_phase >= 1.0f) b->dub_kick_phase -= 1.0f;
+            b->dub_kick_env *= 0.99955f;
+        }
+        if (b->dub_hat_env > 0.00001f) {
+            uint32_t x = b->dub_noise ? b->dub_noise : 0x6d2b79f5u;
+            x ^= x << 13; x ^= x >> 17; x ^= x << 5; b->dub_noise = x;
+            {
+                float noise = (float)(int32_t)(x >> 8) * (1.0f / 8388608.0f);
+                b->dub_noise_lp += 0.22f * (noise - b->dub_noise_lp);
+                y += (noise - b->dub_noise_lp) * b->dub_hat_env * 0.025f;
+            }
+            b->dub_hat_env *= 0.99945f;
+        }
+        if (b->gate < b->gate_to) b->gate = fm_minf(b->gate + gate_step, b->gate_to);
+        else if (b->gate > b->gate_to) b->gate = fm_maxf(b->gate - gate_step, b->gate_to);
+        out[i] = y * b->gate * level * level * 0.62f;
     }
     brk_filter(b, out, n);
-    if (b->gate == 0.0f && b->gate_to == 0.0f && !b->running) {
-        b->v[0].on = 0;                                    /* stopped and silent: stop decoding */
-        b->v[1].on = 0;
-    }
+    gate_update(b);
 }
