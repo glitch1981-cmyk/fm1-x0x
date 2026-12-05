@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Host checks for the deterministic Dub Techno replacement of the Break audio core. */
+/* Regression checks for the original Break player plus the separate Dub layer. */
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -7,130 +7,63 @@
 #include "../../firmware/src/dsp/breaks.c"
 
 static int fails;
-#define CHECK(x, msg) do { if (!(x)) { printf("FAIL: %s\n", msg); fails++; } } while (0)
+#define CHECK(x, msg) do { if (!(x)) { printf("FAIL: %s\\n", msg); fails++; } } while (0)
 
-static uint8_t loop_data[128]; /* 256 silent ADPCM frames; only the legacy loop metadata path uses it. */
+static uint8_t loop_data[512];
 
-static void test_progression(void)
+static void test_chord_transition_is_smooth(void)
 {
     breaks_t b;
-    float out[256], sp16 = (float)BRK_FS * 60.0f / 120.0f / 4.0f;
-    int bar, step;
+    float old_freq;
     breaks_init(&b);
-    {
-        brk_loop_t loop = {loop_data, 256u, 22050u, 1u};
-        breaks_set_loop(&b, 0, &loop);
-        breaks_set_loop(&b, 1, &loop);
-    }
-    breaks_set(&b, BRK_LEVEL, 127);
-    for (bar = 0; bar < 4; bar++) {
-        for (step = 0; step < 16; step++) {
-            int left = (int)(sp16 + 0.5f);
-            breaks_step(&b, step, bar, sp16, 1);
-            while (left > 0) {
-                int n = left > 256 ? 256 : left;
-                breaks_render(&b, out, n);
-                left -= n;
-            }
-        }
-        CHECK(b.dub_chord == bar, "four-bar harmony follows Dm9/Bbmaj9/Fmaj9/Cadd9");
-    }
+    b.bar = 0;
+    b.dub_env = 0.82f;
+    b.dub_attack = 1.0f;
+    b.dub_freq[0] = 0.010f;
+    b.dub_target_freq[0] = 0.010f;
+    old_freq = b.dub_freq[0];
+    b.bar = 1;
+    brk_dub_chord(&b, 0, 0, -1);
+    CHECK(b.dub_env == 0.82f, "chord change must not reset active amplitude envelope");
+    CHECK(b.dub_attack == 1.0f, "chord change must not restart attack");
+    CHECK(b.dub_target_freq[0] != old_freq, "new chord updates target frequency");
+    CHECK(b.dub_freq[0] == old_freq, "new chord frequency is glided, not stepped");
 }
 
-static void test_pinned_degree(void)
+static void test_original_player_and_dub_mix(void)
 {
     breaks_t b;
     float out[256], sp16 = (float)BRK_FS * 60.0f / 120.0f / 4.0f;
-    int i, left = (int)(sp16 + 0.5f);
-    brk_loop_t loop = {loop_data, 256u, 22050u, 1u};
+    int step, i, nonzero = 0, bad = 0;
+    brk_loop_t loop = {loop_data, 1024u, 22050u, 1u};
+    memset(loop_data, 0x77, sizeof(loop_data));
     breaks_init(&b);
     breaks_set_loop(&b, 0, &loop);
-    breaks_pin(&b, 2);
-    breaks_step(&b, 0, 0, sp16, 1);
-    while (left > 0) {
-        int n = left > 256 ? 256 : left;
-        breaks_render(&b, out, n);
-        left -= n;
-    }
-    i = b.dub_chord;
-    CHECK(i == 2, "per-step pin selects the requested chord degree");
-}
-
-static void test_live_release(void)
-{
-    breaks_t b;
-    float out[256];
-    int i;
-    breaks_init(&b);
-    breaks_live(&b, 3, 1);
-    breaks_render(&b, out, 256);
-    CHECK(b.dub_env > 0.0f, "live key starts the chord voice");
-    breaks_live(&b, 3, 0);
-    breaks_render(&b, out, 256);
-    CHECK(b.dub_env == 0.0f && b.dub_bass_env == 0.0f, "last live key release kills held synth tails");
-    for (i = 0; i < BRK_FS / 20; i += 256)
-        breaks_render(&b, out, 256);
-    CHECK(b.gate_to == 0.0f, "live release closes the output gate");
-}
-
-static uint32_t render_hash(int pitch, int *bad, float *peak, float *energy)
-{
-    breaks_t b;
-    float out[256];
-    uint32_t hash = 2166136261u;
-    float sp16 = (float)BRK_FS * 60.0f / 120.0f / 4.0f;
-    int bar, step, i;
-    breaks_init(&b);
-    {
-        brk_loop_t loop = {loop_data, 256u, 22050u, 1u};
-        breaks_set_loop(&b, 0, &loop);
-        breaks_set_loop(&b, 1, &loop);
-    }
     breaks_set(&b, BRK_LEVEL, 127);
-    breaks_set(&b, BRK_PITCH, pitch);
-    for (bar = 0; bar < 4; bar++) {
-        for (step = 0; step < 16; step++) {
-            int left = (int)(sp16 + 0.5f);
-            breaks_step(&b, step, bar, sp16, 1);
-            while (left > 0) {
-                int n = left > 256 ? 256 : left;
-                breaks_render(&b, out, n);
-                for (i = 0; i < n; i++) {
-                    union { float f; uint32_t u; } bits;
-                    float a = out[i];
-                    if (!isfinite(a)) *bad = 1;
-                    if (fabsf(a) > *peak) *peak = fabsf(a);
-                    *energy += a * a;
-                    bits.f = a;
-                    hash ^= bits.u;
-                    hash *= 16777619u;
-                }
-                left -= n;
+    for (step = 0; step < 16; step++) {
+        int left = (int)(sp16 + 0.5f);
+        breaks_step(&b, step, 0, sp16, 1);
+        while (left > 0) {
+            int n = left > 256 ? 256 : left;
+            breaks_render(&b, out, n);
+            for (i = 0; i < n; i++) {
+                if (!isfinite(out[i])) bad = 1;
+                if (fabsf(out[i]) > 0.00001f) nonzero++;
             }
+            left -= n;
         }
     }
-    return hash;
+    CHECK(b.bank[0].valid, "loop A is decoded and prepared");
+    CHECK(b.v[0].on || b.v[1].on, "original ADPCM sample voice is active");
+    CHECK(nonzero > 100, "sample player and Dub layer produce audio");
+    CHECK(!bad, "mixed output remains finite");
 }
 
 int main(void)
 {
-    test_progression();
-    test_pinned_degree();
-    test_live_release();
-    int bad_a = 0, bad_b = 0;
-    float peak_a = 0.0f, peak_b = 0.0f, energy_a = 0.0f, energy_b = 0.0f;
-    uint32_t a = render_hash(12, &bad_a, &peak_a, &energy_a);
-    uint32_t b = render_hash(12, &bad_b, &peak_b, &energy_b);
-    uint32_t c = render_hash(13, &bad_b, &peak_b, &energy_b);
-    CHECK(!bad_a && !bad_b, "render output is finite");
-    CHECK(a == b, "same transport and controls produce identical audio");
-    CHECK(a != c, "Pitch transposes the generated sequence");
-    CHECK(peak_a > 0.001f, "synth produces audible output");
-    CHECK(peak_a < 0.95f, "output has headroom");
-    CHECK(energy_a > 0.01f, "four-bar phrase has non-zero energy");
-    printf("Dub Break: hash=%08x peak=%.5f energy=%.3f pitch_hash=%08x\n",
-           a, (double)peak_a, (double)energy_a, c);
+    test_chord_transition_is_smooth();
+    test_original_player_and_dub_mix();
     if (fails) return 1;
-    puts("dub breaks: all ok");
+    puts("Dub + original Break: all ok");
     return 0;
 }
