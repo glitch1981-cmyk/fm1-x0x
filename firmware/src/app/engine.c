@@ -5,7 +5,6 @@
 #include "../dsp/drum909.h"
 #include "../dsp/drum808.h"
 #include "../dsp/bass303.h"
-#include "../dsp/breaks.h"
 #include "../dsp/darkgen.h"
 #include "../dsp/darkgen_audio.h"
 #include "../dsp/darkgen_bank.h"
@@ -141,6 +140,11 @@ int engine_nvoices(int t)
     }
 }
 
+/* Legacy project/MIDI slots: metadata only; no BREAK sample engine uses them. */
+static const x0x_param_t BRK_COMPAT_PARAMS[3] = {
+    {"Level", 127, 100, 0}, {"Pitch", 24, 12, 0}, {"Filter", 127, 64, 0}
+};
+
 int engine_nparams(int t, int v)
 {
     switch (t) {
@@ -164,7 +168,7 @@ const x0x_param_t *engine_param(int t, int v, int i)
     case T_909: return drum909_param(v, i);
     case T_808: return drum808_param(v, i);
     case T_303: return bass303_param(i);
-    case T_BRK: return breaks_param(BRK_NSET + i);
+    case T_BRK: return (i >= 0 && i < 3) ? &BRK_COMPAT_PARAMS[i] : 0;
     case T_FX: return fxbus_param(fx_param_at(v, i));
     case T_MIX: return (i >= 0 && i < MX_NPARAMS) ? &MIX_P[i] : 0;
     case T_MST: return master_param(i);
