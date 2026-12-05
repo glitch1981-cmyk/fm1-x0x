@@ -74,7 +74,7 @@ static void brk_dub_chord(breaks_t *b, int bp, int forced, int live_degree)
     int transpose = (int)b->set[BRK_PITCH] - 12;
     if (b->perf.reverse)
         chord = (4 - chord) & 3;
-    if (live_degree >= 0 && live_degree < 8 && b->perf.count)
+    if (live_degree >= 0 && live_degree < 8)
         chord = (chord + live_degree) & 3;
     b->dub_chord = (uint8_t)chord;
     for (i = 0; i < 5; i++) {
@@ -97,7 +97,7 @@ static void brk_dub_chord(breaks_t *b, int bp, int forced, int live_degree)
 static void brk_dub_step(breaks_t *b, int step, int bar, int enabled)
 {
     int s = step & 15, phrase = PHRASE_BARS[b->set[BRK_PHRASE] % 5u];
-    int fill_bar = phrase && ((bar % phrase) == phrase - 1);
+    int fill_bar = phrase ? ((bar % phrase) == phrase - 1) : ((bar & 3) == 3);
     int complexity = b->set[BRK_COMPLEX];
     b->dub_step = (uint8_t)s;
     if (!enabled || (b->perf.half && (s & 1)))
@@ -109,6 +109,8 @@ static void brk_dub_step(breaks_t *b, int step, int bar, int enabled)
     /* Stable syncopated clicks: complexity opens fixed positions, not random rolls. */
     if ((s == 6 || s == 14) && complexity >= 24)
         b->dub_hat_env = 1.0f;
+    if ((s == 2 || s == 10) && complexity >= 68)
+        b->dub_hat_env = 0.85f;
     if (fill_bar && s == 14 && b->set[BRK_FILL] >= 20)
         b->dub_hat_env = 1.0f;
     if ((s == 7 || s == 15) && (((uint32_t)bar * 13u + (uint32_t)s * 17u) % 100u) < b->set[BRK_ROLL])
@@ -412,6 +414,8 @@ void breaks_set_quiet(breaks_t *b, int quiet)
     b->quiet = (uint8_t)(quiet != 0);
     if (b->quiet) {
         b->dub_env = b->dub_bass_env = b->dub_kick_env = b->dub_hat_env = 0.0f;
+        b->sub_div = b->sub_count = 0;
+        b->sub_elapsed = 0;
         b->gate_to = 0.0f;
     }
 }
@@ -420,10 +424,11 @@ void breaks_set_quiet(breaks_t *b, int quiet)
  * retrigger due inside it. The render would write zeros and change nothing else. */
 int breaks_silent(const breaks_t *b)
 {
-    return b->dub_env < 0.0001f && b->dub_bass_env < 0.0001f &&
-           b->dub_kick_env < 0.0001f && b->dub_hat_env < 0.0001f &&
-           b->gate == 0.0f && b->gate_to == 0.0f && b->trig_left == 0 &&
-           b->keys == b->keys_seen;
+    int sub_done = b->sub_div <= 1 || b->sub_count + 1 >= b->sub_div;
+    int voices_done = b->dub_env < 0.0001f && b->dub_bass_env < 0.0001f &&
+                      b->dub_kick_env < 0.0001f && b->dub_hat_env < 0.0001f;
+    return voices_done && sub_done && b->trig_left == 0 && b->keys == b->keys_seen &&
+           (b->running || (b->gate == 0.0f && b->gate_to == 0.0f));
 }
 
 /* X0X: FILTER (#14), one knob as the master's: 60..68 off, under it a low-pass sweeping down (18 kHz ..
@@ -463,6 +468,8 @@ void breaks_render(breaks_t *b, float *out, int n)
     int i, v;
     if (b->quiet && b->perf.count == 0) {
         b->dub_env = b->dub_bass_env = b->dub_kick_env = b->dub_hat_env = 0.0f;
+        b->sub_div = b->sub_count = 0;
+        b->sub_elapsed = 0;
         b->gate_to = 0.0f;
     }
     perf_sync(b);
