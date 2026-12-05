@@ -63,7 +63,9 @@ def build(kind):
             vals.append(y)
         rms=math.sqrt(sum(v*v for v in vals)/count)
         slices.append(vals); raw_rms.append(rms); raw_peaks.append(max(abs(v) for v in vals))
-    target=sorted(raw_rms)[4]
+    # Keep every slice at the same RMS while respecting the per-slice peak ceiling.
+    # A single loud transient can otherwise cap one slice's gain and leave it quieter.
+    target=min(sorted(raw_rms)[4], min(rms*0.78/max(peak,1e-12) for rms,peak in zip(raw_rms,raw_peaks)))
     pcm=[]; final_rms=[]
     for vals,rms,peak in zip(slices,raw_rms,raw_peaks):
         gain=min(target/max(rms,1e-12),0.78/max(peak,1e-12))
