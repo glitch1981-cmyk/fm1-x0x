@@ -1,0 +1,17 @@
+name: Dub Break host tests
+
+on:
+  push:
+    branches: [fomni-break-clean]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Break DSP host checks
+        run: tests/host/run_breaks.sh
