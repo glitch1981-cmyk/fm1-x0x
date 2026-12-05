@@ -1,0 +1,26 @@
+name: Dub Break MIDI CC scenario diagnostic
+
+on:
+  push:
+    branches: [fomni-break-clean]
+
+permissions:
+  contents: read
+
+jobs:
+  scenario:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host generator dependency
+        run: sudo apt-get update && sudo apt-get install -y python3-pil
+      - name: Build host simulator
+        run: sh host/build_host.sh
+      - name: Reproduce and print the MIDI CC scenario
+        shell: bash
+        run: |
+          set +e
+          build/host/x0x_host tests/scenarios/midicc.x0x build/host/midicc > build/host/midicc.log 2>&1
+          rc=$?
+          cat build/host/midicc.log
+          exit "$rc"
