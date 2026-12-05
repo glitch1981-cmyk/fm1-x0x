@@ -568,8 +568,16 @@ static void perf_sync(breaks_t *b)
                     slice_start(b, 0, key);
                     brk_dub_chord(b, key, 1, key);
                 }
-            } else
+            } else {
                 perf_release(&b->perf, key);
+                /* A live MIDI chord is held, not sequenced: release all Dub tails
+                   when the last key lifts and transport is stopped. */
+                if (!b->running && b->perf.count == 0) {
+                    b->dub_env = b->dub_bass_env = b->dub_kick_env = b->dub_hat_env = 0.0f;
+                    b->sub_div = b->sub_count = 0;
+                    b->sub_elapsed = 0;
+                }
+            }
         } else if (key == 8)
             b->perf.reverse = (uint8_t)down;
         else if (key == 9)
