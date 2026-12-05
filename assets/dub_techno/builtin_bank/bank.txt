@@ -1,2 +1,3 @@
 # name  bars  source-bpm  source
-DUBDM 1 120 DUBDM.wav
+DUBGR 1 120 DUBGR.wav
+DUBFL 1 120 DUBFL.wav
