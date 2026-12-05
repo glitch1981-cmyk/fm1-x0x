@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* BREAK part: an 8-slice breakbeat player plus the BB Gen generator.
+/* BREAK part: original 8-slice BB Gen player plus an independent Dub Techno layer.
  *
  * Generator ported from schwung-breakbeat (BB Gen) by mestela, used with the
  * author's permission. See breaks.c for what was kept and what was adapted.
