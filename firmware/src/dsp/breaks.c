@@ -166,72 +166,6 @@ float breaks_send(const breaks_t *b, int which)
     return (float)b->set[which ? BRK_DLY : BRK_REV] * (1.0f / 127.0f);
 }
 
-/* ---- randomness ------------------------------------------------------------------------- */
-
-static uint32_t brk_rand_u(breaks_t *b)
-{
-    uint32_t x = b->rng;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    b->rng = x;
-    return x;
-}
-static float brk_rand(breaks_t *b) { return (float)(brk_rand_u(b) >> 8) * (1.0f / 16777216.0f); }
-
-/* ---- BB Gen's slice selection (slice_select.c) ------------------------------------------ */
-
-typedef struct {
-    int current_slice, beat_position;
-    float complexity, anchor, roll, fill;     /* 0..1 */
-    int phrase_bars, bar_in_phrase;
-} brk_sel_t;
-
-#define BRK_ESCAPE_P 0.05f
-
-static float brk_weight_at(int slice, float anchor)
-{
-    static const float locked[8] = {0.0f, 0.5f, 1.0f, 0.7f, 0.0f, 0.5f, 1.0f, 1.2f};
-    slice = slice < 0 ? 0 : slice > 7 ? 7 : slice;
-    anchor = fm_clampf(anchor, 0.0f, 1.0f);
-    return (1.0f - anchor) + locked[slice] * anchor;
-}
-
-static void brk_apply_phrase(const brk_sel_t *in, float *c, float *a, float *r)
-{
-    float f;
-    *c = in->complexity;
-    *a = in->anchor;
-    *r = in->roll;
-    if (in->phrase_bars <= 0 || in->bar_in_phrase != in->phrase_bars - 1)
-        return;
-    f = fm_clampf(in->fill, 0.0f, 1.0f);
-    *c = in->complexity + (1.0f - in->complexity) * f;
-    *a = in->anchor * (1.0f - f);
-    *r = in->roll * (1.0f - f);
-}
-
-static int brk_select_next(const brk_sel_t *in, breaks_t *b)
-{
-    float c, a, r;
-    brk_apply_phrase(in, &c, &a, &r);
-    if (brk_rand(b) < 1.0f - r) {                          /* MOVE */
-        if (brk_rand(b) < c * brk_weight_at(in->beat_position, a)) {
-            int j = (int)(brk_rand(b) * 8.0f);
-            return j < 0 ? 0 : j > 7 ? 7 : j;
-        }
-        return in->beat_position;                          /* no swap: the beat's own slice */
-    }
-    if (brk_rand(b) < BRK_ESCAPE_P) {                      /* STAY: escape 2..4 forward */
-        int j = 2 + (int)(brk_rand(b) * 3.0f);
-        j = j < 2 ? 2 : j > 4 ? 4 : j;
-        return (in->current_slice + j) & 7;
-    }
-    if (brk_rand(b) < 1.0f - brk_weight_at(in->current_slice, a))
-        return in->current_slice;                          /* repeat */
-    return (in->current_slice + (brk_rand(b) < 0.5f ? 1 : 7)) & 7;   /* walk +-1 */
-}
-
 /* ---- BB Gen's live layer (perf.c), this part's subset ------------------------------------ */
 
 static void perf_release(brk_perf_t *p, int slice)
@@ -299,16 +233,6 @@ static inline int32_t ima_decode(const uint8_t *d, uint32_t i, int32_t *pred, in
     return *pred;
 }
 
-/* decoder state before nibble p (p < n) */
-static void bank_seek(const brk_bank_t *k, uint32_t p, int32_t *pred, int32_t *idx)
-{
-    uint32_t c = p >> k->ck_shift, i = c << k->ck_shift;
-    *pred = k->ck[c].pred;
-    *idx = k->ck[c].idx;
-    while (i < p)
-        ima_decode(k->adpcm, i++, pred, idx);
-}
-
 void breaks_set_loop(breaks_t *b, int which, const brk_loop_t *loop)
 {
     brk_bank_t *k;
@@ -343,85 +267,6 @@ void breaks_set_loop(breaks_t *b, int which, const brk_loop_t *loop)
         ima_decode(k->adpcm, i, &pred, &idx);
     }
     k->valid = 1;
-}
-
-/* ---- voices ----------------------------------------------------------------------------- */
-
-static float brk_inc(const breaks_t *b, const brk_bank_t *k)
-{
-    float sp16 = b->sp16 > 1.0f ? b->sp16 : (float)BRK_FS * 0.125f;   /* 120 BPM until told */
-    float semi = (float)((int)b->set[BRK_PITCH] - 12);
-    return k->sp16 / sp16 * fm_exp2f(semi * (1.0f / 12.0f)) * b->perf.rate_mult;
-}
-
-static float rev_fetch(brk_voice_t *v, const brk_bank_t *k, uint32_t q)
-{
-    if (!v->rvalid || q < v->rbase || q >= v->rbase + BRK_RCH) {
-        uint32_t base = q & ~(uint32_t)(BRK_RCH - 1), m = k->n - base, i;
-        int32_t pred, idx;
-        if (m > BRK_RCH)
-            m = BRK_RCH;
-        bank_seek(k, base, &pred, &idx);
-        for (i = 0; i < m; i++)
-            v->rbuf[i] = (int16_t)ima_decode(k->adpcm, base + i, &pred, &idx);
-        v->rbase = base;
-        v->rvalid = 1;
-    }
-    return (float)v->rbuf[q - v->rbase];
-}
-static inline uint32_t rev_next(const brk_voice_t *v, uint32_t q) { return q > v->lo ? q - 1u : v->hi - 1u; }
-
-/* start a new voice at sample p of bank bk, slice sl, crossfading out the current one.
- * have_state: (pred, idx) is the decoder state before nibble p; otherwise it is sought. */
-static void voice_start(breaks_t *b, int bk, int sl, uint32_t p, int rev, int have_state, int32_t pred,
-                        int32_t idx)
-{
-    const brk_bank_t *k = &b->bank[bk];
-    brk_voice_t *o = &b->v[b->cur], *v;
-    if (!k->valid)
-        return;
-    if (o->on)
-        o->dg = -1.0f / (float)BRK_FADE;                   /* fade the old one out from where it is */
-    b->cur ^= 1u;
-    v = &b->v[b->cur];
-    v->on = 1;
-    v->bank = (uint8_t)bk;
-    v->gen = k->gen;
-    v->rev = (uint8_t)rev;
-    v->lo = k->start[sl];
-    v->hi = k->start[sl + 1];
-    v->frac = 0.0f;
-    v->g = 0.0f;
-    v->dg = 1.0f / (float)BRK_FADE;
-    if (p >= k->n)
-        p = 0;
-    if (rev) {
-        v->rvalid = 0;
-        v->s0 = rev_fetch(v, k, p);
-        v->pos = rev_next(v, p);
-        v->s1 = rev_fetch(v, k, v->pos);
-    } else {
-        if (!have_state)
-            bank_seek(k, p, &pred, &idx);
-        v->s0 = (float)ima_decode(k->adpcm, p, &pred, &idx);
-        if (++p >= k->n) {
-            p = 0;
-            pred = 0;
-            idx = 0;
-        }
-        v->s1 = (float)ima_decode(k->adpcm, p, &pred, &idx);
-        v->pos = p;
-        v->pred = pred;
-        v->idx = idx;
-    }
-}
-
-/* (re)start slice sl of bank bk from its beginning: forward from its first sample, reverse
- * from its first sample then wrapping to its end (BB Gen's reverse) */
-static void slice_start(breaks_t *b, int bk, int sl)
-{
-    const brk_bank_t *k = &b->bank[bk];
-    voice_start(b, bk, sl, k->start[sl], b->perf.reverse, 1, k->at_start[sl].pred, k->at_start[sl].idx);
 }
 
 /* ---- the generator ---------------------------------------------------------------------- */
@@ -699,7 +544,7 @@ void breaks_render(breaks_t *b, float *out, int n)
                 float b2 = dub_saw(&b->dub_phase2[v], inc * 1.0031f);
                 float raw = (a + b2) * 0.5f;
                 b->dub_lp[v] += filter * (raw - b->dub_lp[v]);
-                y += b->dub_lp[v] * env * 0.055f;
+                y += b->dub_lp[v] * env * b->dub_attack * 0.055f;
             }
             if (b->dub_attack < 1.0f) {
                 b->dub_attack += 1.0f / 132.0f;
