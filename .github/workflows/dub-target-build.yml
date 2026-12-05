@@ -24,6 +24,9 @@ jobs:
         python3 -c "from PIL import features; assert features.check('raqm'), 'Pillow without raqm'"
         test "$(git -C "$AC79_SDK" rev-parse HEAD)" = d179b4484759423312073f5fbb232501aa491047
         mkdir -p build/release-assets
+        test -f assets/dub_techno/DUBDMIN.wav
+        test -f assets/dub_techno/bank.txt
+        export X0X_BREAK_BANK="$PWD/assets/dub_techno"
         ./build.sh
         cp build/x0x.fwsc build/release-assets/
         cp build/x0x.bin build/release-assets/x0x-app.bin

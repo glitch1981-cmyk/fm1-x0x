@@ -115,18 +115,9 @@ typedef struct breaks {
     int8_t pin;                       /* X0X: the next step's own slice of loop A (breaks_pin), -1 = the generator's */
     uint8_t rsv[2];
     float f_g, f_ic1, f_ic2;          /* X0X: FILTER's state-variable filter (breaks_render): g, its two integrators */
-    /* Dub Techno voices mixed over the original ADPCM player. */
-    float dub_phase[5], dub_phase2[5], dub_freq[5], dub_target_freq[5], dub_lp[5];
-    float dub_env, dub_attack;
-    float dub_bass_phase, dub_bass_freq, dub_bass_env;
-    float dub_kick_phase, dub_kick_env, dub_hat_env, dub_noise_lp;
-    uint32_t dub_noise;
-    uint8_t dub_step, dub_chord, dub_phrase, dub_rsv;
-    uint8_t dub_enabled;             /* independent overlay enable; default on */
 } breaks_t;
 
 void breaks_init(breaks_t *b);
-void breaks_set_dub(breaks_t *b, int enabled);
 void breaks_set_loop(breaks_t *b, int which /*0 = A, 1 = B*/, const brk_loop_t *loop);   /* NULL = empty (silent) */
 void breaks_step(breaks_t *b, int step16, int bar, float samples_per_16th, int enabled);
 void breaks_pin(breaks_t *b, int slice);           /* X0X: the next breaks_step plays loop A's slice (0-7), -1 = none */

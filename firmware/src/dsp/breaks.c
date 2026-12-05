@@ -69,108 +69,6 @@ static const uint8_t PHRASE_BARS[5] = {0, 2, 4, 8, 16};
 static const uint8_t LEN_TICKS[6] = {3, 6, 12, 24, 48, 96};   /* BB Gen: 12 * length, 24 ppq */
 
 
-/* ---- independent Dub Techno layer: mixed alongside the original sample voices --------- */
-static const int8_t DUB_CHORDS[4][5] = {
-    {50, 53, 57, 60, 64}, {46, 50, 53, 57, 60},
-    {53, 57, 60, 64, 67}, {48, 52, 55, 62, 67}
-};
-static float dub_note_hz(int note) { return 440.0f * fm_exp2f((float)(note - 69) / 12.0f); }
-static float dub_blep(float t, float dt)
-{
-    if (dt <= 0.0f) return 0.0f;
-    if (t < dt) { t /= dt; return t + t - t * t - 1.0f; }
-    if (t > 1.0f - dt) { t = (t - 1.0f) / dt; return t * t + t + t + 1.0f; }
-    return 0.0f;
-}
-static float dub_saw(float *phase, float inc)
-{
-    float t = *phase, y = 2.0f * t - 1.0f - dub_blep(t, inc);
-    t += inc; if (t >= 1.0f) t -= 1.0f; *phase = t; return y;
-}
-static void brk_dub_chord(breaks_t *b, int bp, int forced, int live_degree)
-{
-    int i, chord = (b->bar + (b->engine_bank ? 1 : 0)) & 3;
-    if (!b->dub_enabled || b->quiet) return;
-    int transpose = (int)b->set[BRK_PITCH] - 12;
-    if (b->perf.reverse) chord = (4 - chord) & 3;
-    if (live_degree >= 0 && live_degree < 8) chord = (chord + live_degree) & 3;
-    b->dub_chord = (uint8_t)chord;
-    for (i = 0; i < 5; i++) {
-        float target = dub_note_hz((int)DUB_CHORDS[chord][i] + transpose) / (float)BRK_FS;
-        if (b->dub_freq[i] <= 0.0f) b->dub_freq[i] = target;
-        b->dub_target_freq[i] = target;
-    }
-    /* Preserve active phase, level and attack at chord changes to prevent clicks. */
-    if (b->dub_env < 0.001f) { b->dub_env = 1.0f; b->dub_attack = 0.0f; }
-    if (forced || bp == 0) {
-        int root = (int)DUB_CHORDS[chord][0] + transpose - 12;
-        if (b->set[BRK_ANCHOR] < 50 && (b->bar & 1)) root += 7;
-        b->dub_bass_freq = dub_note_hz(root) / (float)BRK_FS;
-        if (b->dub_bass_env < 0.001f) b->dub_bass_env = 1.0f;
-    }
-}
-static void brk_dub_step(breaks_t *b, int step, int bar, int enabled)
-{
-    int s = step & 15, phrase = PHRASE_BARS[b->set[BRK_PHRASE] % 5u];
-    if (!b->dub_enabled || b->quiet) return;
-    int fill_bar = phrase ? ((bar % phrase) == phrase - 1) : ((bar & 3) == 3);
-    int complexity = b->set[BRK_COMPLEX];
-    b->dub_step = (uint8_t)s;
-    if (!enabled || (b->perf.half && (s & 1))) return;
-    if (s == 0 || s == 8) b->dub_kick_env = 1.0f;
-    if (s == 4 || s == 12) b->dub_hat_env = 0.85f;
-    if ((s == 6 || s == 14) && complexity >= 24) b->dub_hat_env = 1.0f;
-    if ((s == 2 || s == 10) && complexity >= 68) b->dub_hat_env = 0.85f;
-    if (fill_bar && s == 14 && b->set[BRK_FILL] >= 20) b->dub_hat_env = 1.0f;
-    if ((s == 7 || s == 15) && (((uint32_t)bar * 13u + (uint32_t)s * 17u) % 100u) < b->set[BRK_ROLL])
-        b->dub_hat_env = 0.75f;
-}
-static float brk_dub_sample(breaks_t *b, float filter)
-{
-    float y = 0.0f;
-    int v;
-    if (!b->dub_enabled || b->quiet) return 0.0f;
-    if (b->dub_env > 0.00001f) {
-        for (v = 0; v < 5; v++) {
-            float a, b2, raw;
-            b->dub_freq[v] += (b->dub_target_freq[v] - b->dub_freq[v]) * 0.0020f;
-            a = dub_saw(&b->dub_phase[v], b->dub_freq[v]);
-            b2 = dub_saw(&b->dub_phase2[v], b->dub_freq[v] * 1.0031f);
-            raw = (a + b2) * 0.5f;
-            b->dub_lp[v] += filter * (raw - b->dub_lp[v]);
-            y += b->dub_lp[v] * b->dub_env * b->dub_attack * 0.055f;
-        }
-        if (b->dub_attack < 1.0f) {
-            b->dub_attack += 1.0f / 220.0f;
-            if (b->dub_attack > 1.0f) b->dub_attack = 1.0f;
-        } else b->dub_env *= 0.999985f;
-    }
-    if (b->dub_bass_env > 0.00001f) {
-        float p = b->dub_bass_phase;
-        y += (fm_sin_turns(p) + 0.16f * fm_sin_turns(p * 2.0f)) * b->dub_bass_env * 0.17f;
-        p += b->dub_bass_freq; if (p >= 1.0f) p -= 1.0f; b->dub_bass_phase = p;
-        b->dub_bass_env *= 0.99992f;
-    }
-    if (b->dub_kick_env > 0.00001f) {
-        float hz = 42.0f + 72.0f * b->dub_kick_env;
-        y += fm_sin_turns(b->dub_kick_phase) * b->dub_kick_env * 0.24f;
-        b->dub_kick_phase += hz / (float)BRK_FS;
-        if (b->dub_kick_phase >= 1.0f) b->dub_kick_phase -= 1.0f;
-        b->dub_kick_env *= 0.99955f;
-    }
-    if (b->dub_hat_env > 0.00001f) {
-        uint32_t x = b->dub_noise ? b->dub_noise : 0x6d2b79f5u;
-        x ^= x << 13; x ^= x >> 17; x ^= x << 5; b->dub_noise = x;
-        {
-            float noise = (float)(int32_t)x * (1.0f / 2147483648.0f);
-            b->dub_noise_lp += 0.22f * (noise - b->dub_noise_lp);
-            y += (noise - b->dub_noise_lp) * b->dub_hat_env * 0.025f;
-        }
-        b->dub_hat_env *= 0.99945f;
-    }
-    return y;
-}
-
 int breaks_nparams(void) { return BRK_NPARAM; }
 const x0x_param_t *breaks_param(int i) { return (i >= 0 && i < BRK_NPARAM) ? &BRK_PARAMS[i] : 0; }
 void breaks_set(breaks_t *b, int i, int value)
@@ -504,7 +402,6 @@ static void fire_trigger(breaks_t *b, int bp, int forced)
     b->sub_elapsed = 0;
     b->sub_len = b->sub_div ? b->spt / (float)b->sub_div : 0.0f;
     slice_start(b, rb, slice);
-    brk_dub_chord(b, bp, forced, held >= 0 ? held : -1);
     b->st_trigs++;
     b->st_slice = (int8_t)slice;
     b->st_bank = (int8_t)rb;
@@ -524,7 +421,6 @@ static void pin_trigger(breaks_t *b, int slice)
     b->sub_elapsed = 0;
     b->sub_len = 0.0f;
     slice_start(b, 0, slice);
-    brk_dub_chord(b, slice, 0, slice);
     b->st_trigs++;
     b->st_slice = (int8_t)slice;
     b->st_bank = 0;
@@ -546,9 +442,7 @@ static void clock_trigger(breaks_t *b)
 static void gate_update(breaks_t *b)
 {
     int held = b->perf.count > 0;
-    b->gate_to = (!b->quiet && (held || (b->running && b->step_on) ||
-                  (b->dub_enabled && (b->dub_env > 0.001f || b->dub_bass_env > 0.001f ||
-                   b->dub_kick_env > 0.001f || b->dub_hat_env > 0.001f)))) ? 1.0f : 0.0f;
+    b->gate_to = (!b->quiet && (held || (b->running && b->step_on))) ? 1.0f : 0.0f;
 }
 
 /* apply live key changes (keys is written by breaks_live, possibly from another context) */
@@ -571,14 +465,10 @@ static void perf_sync(breaks_t *b)
                     b->render_bank = 0;
                     b->sub_div = 0;
                     slice_start(b, 0, key);
-                    brk_dub_chord(b, key, 1, key);
                 }
             } else {
                 perf_release(&b->perf, key);
-                /* A live MIDI chord is held, not sequenced: release all Dub tails
-                   when the last key lifts and transport is stopped. */
                 if (!b->running && b->perf.count == 0) {
-                    b->dub_env = b->dub_bass_env = b->dub_kick_env = b->dub_hat_env = 0.0f;
                     b->sub_div = b->sub_count = 0;
                     b->sub_elapsed = 0;
                 }
@@ -610,7 +500,6 @@ void breaks_step(breaks_t *b, int step16, int bar, float samples_per_16th, int e
     b->sp16 = samples_per_16th;
     b->bar = bar;
     b->step_on = (uint8_t)(enabled != 0);
-    brk_dub_step(b, step16, bar, enabled);
     if (!b->running) {                                     /* transport start (bb_reset_transport) */
         b->running = 1;
         b->trigger_count = 0;
@@ -688,31 +577,17 @@ void breaks_init(breaks_t *b)
     b->rng = 0x2545F491u;
     b->pending_bank = -1;
     b->perf.rate_mult = 1.0f;
-    b->dub_attack = 1.0f;
-    b->dub_noise = 0x6d2b79f5u;
-    b->dub_enabled = 1;
     b->st_slice = -1;
     b->pin = -1;
 }
 
 /* ---- render ----------------------------------------------------------------------------- */
 
-void breaks_set_dub(breaks_t *b, int enabled)
-{
-    b->dub_enabled = (uint8_t)(enabled != 0);
-    if (!b->dub_enabled) {
-        b->dub_env = b->dub_bass_env = b->dub_kick_env = b->dub_hat_env = 0.0f;
-        if (!b->running && b->perf.count == 0) b->gate_to = 0.0f;
-    }
-}
-
 void breaks_set_quiet(breaks_t *b, int quiet)
 {
     b->quiet = (uint8_t)(quiet != 0);
-    if (b->quiet) {
-        b->dub_env = b->dub_bass_env = b->dub_kick_env = b->dub_hat_env = 0.0f;
+    if (b->quiet)
         b->gate_to = 0.0f;
-    }
 }
 
 /* X0X: nothing can sound this block: no voice, the gate shut and staying shut, no trigger or
@@ -720,8 +595,6 @@ void breaks_set_quiet(breaks_t *b, int quiet)
 int breaks_silent(const breaks_t *b)
 {
     return !b->v[0].on && !b->v[1].on &&
-           (!b->dub_enabled || (b->dub_env < 0.0001f && b->dub_bass_env < 0.0001f &&
-            b->dub_kick_env < 0.0001f && b->dub_hat_env < 0.0001f)) &&
            b->gate == 0.0f && b->gate_to == 0.0f && b->trig_left == 0 &&
            b->sub_count + 1 >= b->sub_div && b->keys == b->keys_seen;
 }
@@ -837,11 +710,7 @@ void breaks_render(breaks_t *b, float *out, int n)
             b->gate = fm_minf(b->gate + gstep, b->gate_to);
         else if (b->gate > b->gate_to)
             b->gate = fm_maxf(b->gate - gstep, b->gate_to);
-        {
-            float dub = brk_dub_sample(b, 0.018f + (float)b->set[BRK_FILT] * 0.0025f);
-            float dl = (float)b->set[BRK_LEVEL] * (1.0f / 127.0f);
-            out[i] = y * b->gate * lvl + dub * b->gate * dl * dl * 0.62f;
-        }
+        out[i] = y * b->gate * lvl;
     }
     brk_filter(b, out, n);
     if (b->gate == 0.0f && b->gate_to == 0.0f && !b->running) {

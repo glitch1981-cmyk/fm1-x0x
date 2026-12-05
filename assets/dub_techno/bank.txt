@@ -1,0 +1,2 @@
+# name  bars  source-bpm  source
+DUBDMIN 1 120.0 original-dub-techno-8slice
