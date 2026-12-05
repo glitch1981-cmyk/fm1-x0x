@@ -18,13 +18,12 @@ wait 1500
 peakreset
 wait 300
 expect peak_db_max -60
-midi 93 24 7F
-wait 300
 peakreset
+midi 93 24 7F
 wait 100
 expect peak_db_min -30
 midi B3 78 00
-wait 1500
+wait 300
 peakreset
 wait 300
 expect peak_db_max -60
