@@ -1,0 +1,16 @@
+name: Dub Break engine integration
+
+on:
+  push:
+    branches: [fomni-break-clean]
+
+permissions:
+  contents: read
+
+jobs:
+  host-engine:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the complete X0X host simulator
+        run: sh host/build_host.sh
