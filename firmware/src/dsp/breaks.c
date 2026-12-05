@@ -42,14 +42,6 @@
 #include "breaks.h"
 #include "fastmath.h"
 
-static const int16_t BRK_IMA_STEP[89] = {
-    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97,
-    107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796,
-    876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428,
-    4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350,
-    22385, 24623, 27086, 29794, 32767};
-static const int8_t BRK_IMA_IDX[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
-
 /* ---- parameters ------------------------------------------------------------------------- */
 
 static const char *const N_PHRASE[] = {"Off", "2", "4", "8", "16"};
@@ -216,58 +208,21 @@ static int perf_trigger_fires(brk_perf_t *p)
     return 0;
 }
 
-/* ---- ADPCM ------------------------------------------------------------------------------ */
-
-static inline int32_t ima_decode(const uint8_t *d, uint32_t i, int32_t *pred, int32_t *idx)
-{
-    uint32_t byte = d[i >> 1], code = (i & 1u) ? (byte >> 4) : (byte & 15u);
-    int32_t step = BRK_IMA_STEP[*idx], vd = step >> 3, p, x;
-    if (code & 4u)
-        vd += step;
-    if (code & 2u)
-        vd += step >> 1;
-    if (code & 1u)
-        vd += step >> 2;
-    p = *pred + ((code & 8u) ? -vd : vd);
-    *pred = p < -32768 ? -32768 : p > 32767 ? 32767 : p;
-    x = *idx + BRK_IMA_IDX[code & 7u];
-    *idx = x < 0 ? 0 : x > 88 ? 88 : x;
-    return *pred;
-}
-
 void breaks_set_loop(breaks_t *b, int which, const brk_loop_t *loop)
 {
     brk_bank_t *k;
-    uint32_t n, i, s, sh;
-    int32_t pred = 0, idx = 0;
     if (which < 0 || which > 1)
         return;
     k = &b->bank[which];
     k->valid = 0;
     k->gen++;
+    k->adpcm = 0;
+    k->n = 0;
     if (!loop || !loop->adpcm || loop->nsamples < 64 || !loop->bars)
         return;
-    n = loop->nsamples;
-    for (sh = 6; ((n + (1u << sh) - 1u) >> sh) > BRK_NCK; sh++)
-        ;
-    k->ck_shift = (uint8_t)sh;
+    /* Keep only the pointer and length for the existing waveform-outline UI. */
     k->adpcm = loop->adpcm;
-    k->n = n;
-    k->sp16 = (float)n / ((float)loop->bars * 16.0f);
-    for (s = 0; s <= 8; s++)
-        k->start[s] = (n >> 3) * s + ((n & 7u) * s >> 3);  /* n * s / 8 without overflow */
-    for (i = 0, s = 0; i < n; i++) {                       /* one pass: record states, decode on */
-        if (!(i & ((1u << sh) - 1u))) {
-            k->ck[i >> sh].pred = (int16_t)pred;
-            k->ck[i >> sh].idx = (uint8_t)idx;
-        }
-        while (s < 8 && k->start[s] == i) {
-            k->at_start[s].pred = (int16_t)pred;
-            k->at_start[s].idx = (uint8_t)idx;
-            s++;
-        }
-        ima_decode(k->adpcm, i, &pred, &idx);
-    }
+    k->n = loop->nsamples;
     k->valid = 1;
 }
 
@@ -469,7 +424,6 @@ void breaks_init(breaks_t *b)
         p[i] = 0;
     for (i = 0; i < BRK_NPARAM; i++)
         b->set[i] = BRK_PARAMS[i].def;
-    b->rng = 0x2545F491u;
     b->pending_bank = -1;
     b->perf.rate_mult = 1.0f;
     b->st_slice = -1;
