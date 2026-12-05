@@ -1,44 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Generator ported from schwung-breakbeat (BB Gen) by mestela, used with the author's permission.
+/* BREAK part: a deterministic, sequencer-driven Dub Techno generator.
  *
- * BREAK part: an 8-slice ADPCM loop player driven by BB Gen's generator.
+ * The original BB Gen controls and X0X timing interface remain in place, but the
+ * audio path is procedural: a four-bar D-minor-family chord progression, root/fifth
+ * bass, kick and filtered noise percussion. A/B loop slots remain as phrase selectors
+ * and waveform-preview metadata; their ADPCM is not decoded by the audio engine.
  *
- * What is BB Gen's, kept as its code has it (src/dsp/slice_select.c, perf.c, breakbeat.c):
- *   - slice choice per trigger: Complexity 0 bypasses the generator and plays the trigger's
- *     beat position; otherwise a MOVE branch (probability 1 - Roll: swap to a uniform random
- *     slice with probability Complexity * weight(beat position, Anchor), else play the beat
- *     position) or a STAY branch (5 % escape jump of 2..4 forward, else repeat with probability
- *     1 - weight(current slice, Anchor), else walk +-1). Same draw order.
- *   - the Anchor weight curve {0, .5, 1, .7, 0, .5, 1, 1.2}, linearly blended from 1.0.
- *   - fill bar = last bar of a phrase: Complexity -> c + (1 - c) * Fill, Anchor and Roll * (1 - Fill).
- *   - trigger cadence: one trigger every Length / 8 bars (BB Gen's 12 * length clock ticks);
- *     beat position = trigger count mod 8, the count restarting at transport start and at a bank
- *     switch, where slice 0 is forced.
- *   - retrigger: each of 2x/3x/4x/8x rolls per trigger with p = 1 - (1 - P)^(1 / triggers per bar),
- *     one of the fired rates is picked at random; the slice's head is replayed div times.
- *   - phrase A/B: B is rolled (B chance) at the start of the bar before the fill bar and switched
- *     in at the fill bar's start; A is always scheduled back for the first bar of the next phrase.
- *     (X0X: with Phrase off, B chance rolls at the start of every bar, for that bar.)
- *   - live layer: held slices on a last-note-priority stack (dedup on re-press), held slice beats
- *     the engine (the engine still draws), reverse wraps within the slice, half speed = rate * 0.5
- *     and only every other trigger fires, stutter forces a 4x retrigger on each trigger.
+ * Complexity, Anchor, Roll, Fill and the retrigger controls shape a fixed rhythmic
+ * pattern. Phrase A/B selects a related harmonic variation. With unchanged controls,
+ * each transport pass produces the same notes and event positions.
  *
- * What is adapted (the reasons are the FM-1's, see the design doc):
- *   - time comes from breaks_step (every 16th) instead of MIDI clock ticks; the 1/4-bar length's
- *     second trigger inside a 16th is scheduled half a 16th later.
- *   - playback rate follows the loop's stated `bars` (source samples per 16th / output samples per
- *     16th) times Pitch, instead of BB Gen's slice length / trigger interval. The two agree when
- *     A Length equals the loop's bars; otherwise Length only sets how often slices are triggered.
- *   - retrigger sub-hits are timed in output samples (interval / div) instead of source samples,
- *     so they stay on the beat whatever Pitch is; in reverse the reversed head repeats.
- *   - every jump (trigger, sub-hit, reverse flip, wrap at the loop end is seamless) crossfades two
- *     voices over 2 ms; BB Gen jumps play_pos and clicks.
- *   - the pattern's step bit gates the output (2 ms ramp); the generator runs underneath, so a
- *     re-enabled step resumes exactly where the break is. A held slice key opens the gate.
- *   - transport start returns the engine to bank A; randomness is one xorshift32 seeded in init.
- *
- * IMA ADPCM tables and decoder step from Felucca's eng_sample.c
- * (Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hugelton Instruments, GPL-3.0). */
+ * The renderer writes mono float audio at BRK_FS. No allocation and no libm.
+ */
 #include "breaks.h"
 #include "fastmath.h"
 
