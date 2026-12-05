@@ -37,6 +37,25 @@ static void test_progression(void)
     }
 }
 
+static void test_pinned_degree(void)
+{
+    breaks_t b;
+    float out[256], sp16 = (float)BRK_FS * 60.0f / 120.0f / 4.0f;
+    int i, left = (int)(sp16 + 0.5f);
+    brk_loop_t loop = {loop_data, 256u, 22050u, 1u};
+    breaks_init(&b);
+    breaks_set_loop(&b, 0, &loop);
+    breaks_pin(&b, 2);
+    breaks_step(&b, 0, 0, sp16, 1);
+    while (left > 0) {
+        int n = left > 256 ? 256 : left;
+        breaks_render(&b, out, n);
+        left -= n;
+    }
+    i = b.dub_chord;
+    CHECK(i == 2, "per-step pin selects the requested chord degree");
+}
+
 static uint32_t render_hash(int pitch, int *bad, float *peak, float *energy)
 {
     breaks_t b;
@@ -79,6 +98,7 @@ static uint32_t render_hash(int pitch, int *bad, float *peak, float *energy)
 int main(void)
 {
     test_progression();
+    test_pinned_degree();
     int bad_a = 0, bad_b = 0;
     float peak_a = 0.0f, peak_b = 0.0f, energy_a = 0.0f, energy_b = 0.0f;
     uint32_t a = render_hash(12, &bad_a, &peak_a, &energy_a);
