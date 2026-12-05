@@ -90,6 +90,7 @@ static float dub_saw(float *phase, float inc)
 static void brk_dub_chord(breaks_t *b, int bp, int forced, int live_degree)
 {
     int i, chord = (b->bar + (b->engine_bank ? 1 : 0)) & 3;
+    if (!b->dub_enabled) return;
     int transpose = (int)b->set[BRK_PITCH] - 12;
     if (b->perf.reverse) chord = (4 - chord) & 3;
     if (live_degree >= 0 && live_degree < 8) chord = (chord + live_degree) & 3;
@@ -111,6 +112,7 @@ static void brk_dub_chord(breaks_t *b, int bp, int forced, int live_degree)
 static void brk_dub_step(breaks_t *b, int step, int bar, int enabled)
 {
     int s = step & 15, phrase = PHRASE_BARS[b->set[BRK_PHRASE] % 5u];
+    if (!b->dub_enabled) return;
     int fill_bar = phrase ? ((bar % phrase) == phrase - 1) : ((bar & 3) == 3);
     int complexity = b->set[BRK_COMPLEX];
     b->dub_step = (uint8_t)s;
@@ -127,6 +129,7 @@ static float brk_dub_sample(breaks_t *b, float filter)
 {
     float y = 0.0f;
     int v;
+    if (!b->dub_enabled) return 0.0f;
     if (b->dub_env > 0.00001f) {
         for (v = 0; v < 5; v++) {
             float a, b2, raw;
@@ -543,7 +546,9 @@ static void clock_trigger(breaks_t *b)
 static void gate_update(breaks_t *b)
 {
     int held = b->perf.count > 0;
-    b->gate_to = (held || (b->running && b->step_on) || b->dub_env > 0.001f || b->dub_bass_env > 0.001f || b->dub_kick_env > 0.001f || b->dub_hat_env > 0.001f) ? 1.0f : 0.0f;
+    b->gate_to = (held || (b->running && b->step_on) ||
+                  (b->dub_enabled && (b->dub_env > 0.001f || b->dub_bass_env > 0.001f ||
+                   b->dub_kick_env > 0.001f || b->dub_hat_env > 0.001f))) ? 1.0f : 0.0f;
 }
 
 /* apply live key changes (keys is written by breaks_live, possibly from another context) */
@@ -685,11 +690,21 @@ void breaks_init(breaks_t *b)
     b->perf.rate_mult = 1.0f;
     b->dub_attack = 1.0f;
     b->dub_noise = 0x6d2b79f5u;
+    b->dub_enabled = 1;
     b->st_slice = -1;
     b->pin = -1;
 }
 
 /* ---- render ----------------------------------------------------------------------------- */
+
+void breaks_set_dub(breaks_t *b, int enabled)
+{
+    b->dub_enabled = (uint8_t)(enabled != 0);
+    if (!b->dub_enabled) {
+        b->dub_env = b->dub_bass_env = b->dub_kick_env = b->dub_hat_env = 0.0f;
+        if (!b->running && b->perf.count == 0) b->gate_to = 0.0f;
+    }
+}
 
 void breaks_set_quiet(breaks_t *b, int quiet)
 {
@@ -705,8 +720,8 @@ void breaks_set_quiet(breaks_t *b, int quiet)
 int breaks_silent(const breaks_t *b)
 {
     return !b->v[0].on && !b->v[1].on &&
-           b->dub_env < 0.0001f && b->dub_bass_env < 0.0001f &&
-           b->dub_kick_env < 0.0001f && b->dub_hat_env < 0.0001f &&
+           (!b->dub_enabled || (b->dub_env < 0.0001f && b->dub_bass_env < 0.0001f &&
+            b->dub_kick_env < 0.0001f && b->dub_hat_env < 0.0001f)) &&
            b->gate == 0.0f && b->gate_to == 0.0f && b->trig_left == 0 &&
            b->sub_count + 1 >= b->sub_div && b->keys == b->keys_seen;
 }
