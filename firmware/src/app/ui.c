@@ -180,7 +180,7 @@ static void say(const char *a, const char *b) { say_as(a, b, ANN_NOW); }
 static void warn(const char *a, const char *b) { say_as(a, b, ANN_NOW | ANN_KEEP); }
 
 /* =============================================================== param refs === */
-enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRANS, R_GEN, R_BRKSET, R_DARKGEN,
+enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRANS, R_GEN, R_DARKGEN,
        R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_SBAR, R_SPAT,
        R_SLEN, R_STALLS, R_HDR, R_TAPE, R_MIDICH, R_OUTLOUD, R_SREP, R_BATT, R_USBFULL, R_FREEPLAY, R_CORES, R_CCOUT,
        R_MIXCH };   /* R_TAPE: FX's one-knob TAPE (DIGI .. worn tape) */          /* R_HDR: a list's section header (a = its group), never selected */
@@ -271,7 +271,6 @@ static const x0x_param_t *pref_desc(pref_t r)
     switch (r.kind) {
     case R_ENG: return engine_param(r.a, r.b, r.c);
     case R_GEN: return &GEN_P[r.c % NGEN];
-    case R_BRKSET: return breaks_param(r.c);
     case R_DARKGEN: return &DARKGEN_P[r.c & 3u];
     case R_SWING: return &SEQ_P[SQ_SWING];
     case R_DLEN: return &SEQ_P[SQ_DLEN];
@@ -339,7 +338,6 @@ static int pref_get(pref_t r)
         default: return g->mutate_bars;
         }
     }
-    case R_BRKSET: return p->brk.set[r.c];
     case R_DARKGEN: return p->brk.set[r.c & 3u];
     case R_TEMPO: return (int)(seq.bpm + 0.5f) - 20;
     case R_ACCENT: return seq.accent_q7;
@@ -412,7 +410,6 @@ static void pref_set(pref_t r, int v)
             ui.gen_stale[r.a] = 1;
         break;
     }
-    case R_BRKSET: p->brk.set[r.c] = (uint8_t)v; break;
     case R_DARKGEN:
         p->brk.set[r.c & 3u] = (uint8_t)v;
         engine_darkgen_set(seq.ppat[PART_BRK], r.c & 3u, v);
@@ -499,7 +496,7 @@ static int in_pattern(pref_t r)
 {
     switch (r.kind) {
     case R_SWING: case R_DLEN: case R_DRATE: case R_BLEN: case R_BRATE: case R_BDIR: case R_BTRANS: case R_GEN:
-    case R_BRKSET: case R_DARKGEN:
+    case R_DARKGEN:
         return 1;
     default:
         return 0;
@@ -542,8 +539,6 @@ static const char *pref_name(pref_t r)
         default: break;
         }
     }
-    if (r.kind == R_BRKSET && r.c == BRK_BCHANCE)
-        return "B CHANCE";
     if (r.kind == R_ENG && (r.a == T_909 || r.a == T_808) && r.b < NDRUM && ui.view == V_MIX && ui.overlay == O_LIST) {
         static char t[24];                             /* MIX's list: whose track ("909 BD LEVEL") */
         put_s(put_s(put_s(put_s(t, r.a == T_909 ? "909 " : "808 "), engine_voice_name(r.a, r.b)), " "), d ? d->name : "");
@@ -669,7 +664,7 @@ static void pref_value_of(pref_t r, int v, char *num, char *unit)
             put_s(unit, "%");
         }
         return;
-    case R_BRKSET: case R_DARKGEN: put_i(num, v); put_s(unit, "%"); return;
+    case R_DARKGEN: put_i(num, v); put_s(unit, "%"); return;
     case R_TEMPO: put_i(num, v + 20); put_s(unit, "bpm"); return;
     case R_SBAR: put_i(num, v + 1); return;
     case R_SPAT: num[0] = 'P'; put_i(num + 1, v + 1); return;
