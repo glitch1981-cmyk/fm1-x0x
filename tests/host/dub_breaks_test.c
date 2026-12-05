@@ -30,6 +30,33 @@ static void test_chord_transition_is_smooth(void)
     CHECK(b.dub_freq[0] == old_freq, "new chord frequency is glided, not stepped");
 }
 
+static void test_quiet_mute_blocks_all_break_audio(void)
+{
+    breaks_t b;
+    float out[64];
+    int i;
+    breaks_init(&b);
+    breaks_set_quiet(&b, 1);
+    brk_dub_chord(&b, 0, 1, 2);
+    brk_dub_step(&b, 0, 0, 1);
+    CHECK(b.dub_env == 0.0f && b.dub_bass_env == 0.0f,
+          "quiet blocks chord and bass retrigger");
+    CHECK(b.dub_kick_env == 0.0f && b.dub_hat_env == 0.0f,
+          "quiet blocks kick and hat retrigger");
+    b.running = 1;
+    b.step_on = 1;
+    b.dub_env = b.dub_bass_env = b.dub_kick_env = b.dub_hat_env = 1.0f;
+    gate_update(&b);
+    CHECK(b.gate_to == 0.0f, "quiet keeps the Break gate closed");
+    for (i = 0; i < 64; i++) out[i] = 1.0f;
+    breaks_render(&b, out, 64);
+    for (i = 0; i < 64; i++)
+        CHECK(out[i] == 0.0f, "quiet renders silence despite active Dub envelopes");
+    breaks_set_quiet(&b, 0);
+    gate_update(&b);
+    CHECK(b.gate_to == 1.0f, "unmute restores the running step gate");
+}
+
 static void test_original_player_and_dub_mix(void)
 {
     breaks_t b;
@@ -62,6 +89,7 @@ static void test_original_player_and_dub_mix(void)
 int main(void)
 {
     test_chord_transition_is_smooth();
+    test_quiet_mute_blocks_all_break_audio();
     test_original_player_and_dub_mix();
     if (fails) return 1;
     puts("Dub + original Break: all ok");
