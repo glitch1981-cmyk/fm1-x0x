@@ -121,6 +121,8 @@ static void brk_dub_chord(breaks_t *b, int bp, int forced, int live_degree)
         b->dub_env = 1.0f;
     if (forced || bp == 0) {
         int root = (int)DUB_CHORDS[chord][0] + transpose - 12;
+        /* Anchor favours the chord root; lower settings alternate to its fifth. */
+        if (b->set[BRK_ANCHOR] < 50 && (b->bar & 1)) root += 7;
         b->dub_bass_freq = dub_note_hz(root) / (float)BRK_FS;
         b->dub_bass_env = 1.0f;
     }
@@ -142,7 +144,7 @@ static void brk_dub_step(breaks_t *b, int step, int bar, int enabled)
         b->dub_hat_env = 1.0f;
     if (fill_bar && s == 14 && b->set[BRK_FILL] >= 20)
         b->dub_hat_env = 1.0f;
-    if (b->set[BRK_ROLL] >= 70 && (s == 7 || s == 15))
+    if ((s == 7 || s == 15) && (((uint32_t)bar * 13u + (uint32_t)s * 17u) % 100u) < b->set[BRK_ROLL])
         b->dub_hat_env = 0.75f;
 }
 
@@ -536,6 +538,12 @@ void breaks_render(breaks_t *b, float *out, int n)
         float y = 0.0f;
         if (b->trig_left > 0 && --b->trig_left == 0 && b->running)
             clock_trigger(b);
+        if (b->sub_div > 1 && b->sub_count + 1 < b->sub_div && b->sub_len > 0.0f &&
+            (float)b->sub_elapsed >= (float)(b->sub_count + 1) * b->sub_len) {
+            b->sub_count++;
+            b->dub_hat_env = 0.70f;
+        }
+        b->sub_elapsed++;
         /* Chord: two gently detuned band-limited saws per voice, shared slow stab envelope. */
         if (b->dub_env > 0.00001f) {
             float env = b->dub_env;
