@@ -91,7 +91,7 @@ int main(void)
     CHECK(peak_a < 0.95f, "output has headroom");
     CHECK(energy_a > 0.01f, "four-bar phrase has non-zero energy");
     printf("Dub Break: hash=%08x peak=%.5f energy=%.3f pitch_hash=%08x\n",
-           a, peak_a, energy_a, c);
+           a, (double)peak_a, (double)energy_a, c);
     if (fails) return 1;
     puts("dub breaks: all ok");
     return 0;
