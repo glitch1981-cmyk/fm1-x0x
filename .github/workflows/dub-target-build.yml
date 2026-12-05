@@ -25,6 +25,9 @@ jobs:
         python3 -c "from PIL import features; assert features.check('raqm'), 'Pillow without raqm'"
         test "$(git -C "$AC79_SDK" rev-parse HEAD)" = d179b4484759423312073f5fbb232501aa491047
         mkdir -p build/release-assets
+        python3 tools/gen_dub_techno_pair.py
+        test -f assets/dub_techno/builtin_bank/DUBGR.wav
+        test -f assets/dub_techno/builtin_bank/DUBFL.wav
         test -f assets/dub_techno/DUBDMIN.wav
         test -f assets/dub_techno/builtin_bank/bank.txt
         test -f assets/dub_techno/builtin_bank/DUBDM.wav

@@ -30,8 +30,10 @@ def build(kind):
                         f=hz(n)
                         y += (0.16 if k != 6 else 0.12)*(0.68*math.sin(2*math.pi*f*t)+0.32*math.sin(2*math.pi*f*2.01*t))*math.exp(-t*5.0)
                     y *= env(0.20, 0.008)
-                elif k in (1, 5):
+                elif k == 1:
                     y=(0.52*math.sin(2*math.pi*hz(38)*t)+0.22*math.sin(2*math.pi*hz(45)*t)+0.12*math.sin(2*math.pi*hz(50)*t))*env(0.22,0.012)
+                elif k == 5:
+                    y=(0.34*math.sin(2*math.pi*hz(41)*t)+0.27*math.sin(2*math.pi*hz(48)*t)+0.18*math.sin(2*math.pi*hz(53)*t))*env(0.17,0.006)
                 elif k == 2:
                     for n in (62,65,69):
                         f=hz(n); y += 0.18*math.sin(2*math.pi*f*t)*math.exp(-t/0.09)+0.09*math.sin(2*math.pi*f*2.73*t)*math.exp(-t/0.045)
