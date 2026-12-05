@@ -99,6 +99,8 @@ static void brk_dub_chord(breaks_t *b, int bp, int forced, int live_degree)
 {
     int i, chord = (b->bar + (b->engine_bank ? 1 : 0)) & 3;
     int transpose = (int)b->set[BRK_PITCH] - 12;
+    if (b->perf.reverse)
+        chord = (4 - chord) & 3;
     if (live_degree >= 0 && live_degree < 8 && b->perf.count)
         chord = (chord + live_degree) & 3;
     b->dub_chord = (uint8_t)chord;
@@ -125,7 +127,7 @@ static void brk_dub_step(breaks_t *b, int step, int bar, int enabled)
     int fill_bar = phrase && ((bar % phrase) == phrase - 1);
     int complexity = b->set[BRK_COMPLEX];
     b->dub_step = (uint8_t)s;
-    if (!enabled)
+    if (!enabled || (b->perf.half && (s & 1)))
         return;
     if (s == 0 || s == 8)
         b->dub_kick_env = 1.0f;
@@ -295,8 +297,8 @@ static void clock_trigger(breaks_t *b)
 static void gate_update(breaks_t *b)
 {
     int held = b->perf.count > 0;
-    int active = b->running || held || b->dub_env > 0.001f || b->dub_bass_env > 0.001f ||
-                 b->dub_kick_env > 0.001f || b->dub_hat_env > 0.001f;
+    int active = ((!b->quiet && b->running) || held || b->dub_env > 0.001f ||
+                  b->dub_bass_env > 0.001f || b->dub_kick_env > 0.001f || b->dub_hat_env > 0.001f);
     b->gate_to = active ? 1.0f : 0.0f;
 }
 
@@ -432,7 +434,14 @@ void breaks_init(breaks_t *b)
 
 /* ---- render ----------------------------------------------------------------------------- */
 
-void breaks_set_quiet(breaks_t *b, int quiet) { b->quiet = (uint8_t)(quiet != 0); }
+void breaks_set_quiet(breaks_t *b, int quiet)
+{
+    b->quiet = (uint8_t)(quiet != 0);
+    if (b->quiet) {
+        b->dub_env = b->dub_bass_env = b->dub_kick_env = b->dub_hat_env = 0.0f;
+        b->gate_to = 0.0f;
+    }
+}
 
 /* X0X: nothing can sound this block: no voice, the gate shut and staying shut, no trigger or
  * retrigger due inside it. The render would write zeros and change nothing else. */
@@ -476,10 +485,10 @@ static void brk_filter(breaks_t *b, float *x, int n)
 void breaks_render(breaks_t *b, float *out, int n)
 {
     float level = (float)b->set[BRK_LEVEL] * (1.0f / 127.0f);
-    float filter = 0.008f + (float)b->set[BRK_FILT] * 0.00055f;
+    float filter = 0.018f + (float)b->set[BRK_FILT] * 0.0025f;
     float gate_step = 1.0f / (float)(BRK_FS / 40); /* 25 ms stop/start ramp */
     int i, v;
-    if (b->quiet && !b->running && b->perf.count == 0) {
+    if (b->quiet && b->perf.count == 0) {
         b->dub_env = b->dub_bass_env = b->dub_kick_env = b->dub_hat_env = 0.0f;
         b->gate_to = 0.0f;
     }
@@ -521,7 +530,7 @@ void breaks_render(breaks_t *b, float *out, int n)
             p += b->dub_bass_freq;
             if (p >= 1.0f) p -= 1.0f;
             b->dub_bass_phase = p;
-            b->dub_bass_env *= 0.99982f;
+            b->dub_bass_env *= 0.99992f;
         }
         if (b->dub_kick_env > 0.00001f) {
             float hz = 42.0f + 72.0f * b->dub_kick_env;
@@ -534,7 +543,7 @@ void breaks_render(breaks_t *b, float *out, int n)
             uint32_t x = b->dub_noise ? b->dub_noise : 0x6d2b79f5u;
             x ^= x << 13; x ^= x >> 17; x ^= x << 5; b->dub_noise = x;
             {
-                float noise = (float)(int32_t)(x >> 8) * (1.0f / 8388608.0f);
+                float noise = (float)(int32_t)x * (1.0f / 2147483648.0f);
                 b->dub_noise_lp += 0.22f * (noise - b->dub_noise_lp);
                 y += (noise - b->dub_noise_lp) * b->dub_hat_env * 0.025f;
             }
