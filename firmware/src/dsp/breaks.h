@@ -122,9 +122,11 @@ typedef struct breaks {
     float dub_kick_phase, dub_kick_env, dub_hat_env, dub_noise_lp;
     uint32_t dub_noise;
     uint8_t dub_step, dub_chord, dub_phrase, dub_rsv;
+    uint8_t dub_enabled;             /* independent overlay enable; default on */
 } breaks_t;
 
 void breaks_init(breaks_t *b);
+void breaks_set_dub(breaks_t *b, int enabled);
 void breaks_set_loop(breaks_t *b, int which /*0 = A, 1 = B*/, const brk_loop_t *loop);   /* NULL = empty (silent) */
 void breaks_step(breaks_t *b, int step16, int bar, float samples_per_16th, int enabled);
 void breaks_pin(breaks_t *b, int slice);           /* X0X: the next breaks_step plays loop A's slice (0-7), -1 = none */
