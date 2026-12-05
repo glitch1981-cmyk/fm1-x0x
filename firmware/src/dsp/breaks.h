@@ -33,7 +33,7 @@ typedef struct {
 
 /* BB Gen's live performance state (perf.h), reduced to this part's keys */
 typedef struct {
-    int8_t stack[8];                  /* held A slices, most recent last */
+    int8_t stack[8];                  /* held chord-degree keys, most recent last */
     uint8_t count;
     uint8_t reverse, half, stutter;   /* momentary macros held */
     float rate_mult;                  /* 0.5 while half speed is held */
@@ -86,11 +86,11 @@ typedef struct breaks {
 } breaks_t;
 
 void breaks_init(breaks_t *b);
-void breaks_set_loop(breaks_t *b, int which /*0 = A, 1 = B*/, const brk_loop_t *loop);   /* NULL = empty (silent) */
+void breaks_set_loop(breaks_t *b, int which /*0 = A, 1 = B*/, const brk_loop_t *loop);   /* metadata for phrase A/B and loop preview */
 void breaks_step(breaks_t *b, int step16, int bar, float samples_per_16th, int enabled);
-void breaks_pin(breaks_t *b, int slice);           /* X0X: the next breaks_step plays loop A's slice (0-7), -1 = none */
+void breaks_pin(breaks_t *b, int degree);          /* next sequencer event selects chord degree 0-7; -1 = none */
 void breaks_stop(breaks_t *b);
-void breaks_live(breaks_t *b, int key, int down);  /* 0-7 hold slice of A, 8 reverse, 9 half speed, 10 stutter */
+void breaks_live(breaks_t *b, int key, int down);  /* 0-7 chord degree, 8 reverse phrase, 9 half speed, 10 stutter */
 void breaks_render(breaks_t *b, float *out, int n);  /* WRITES mono, n <= 256 */
 void breaks_set_quiet(breaks_t *b, int quiet);
 int breaks_silent(const breaks_t *b);               /* the next render writes zeros */
