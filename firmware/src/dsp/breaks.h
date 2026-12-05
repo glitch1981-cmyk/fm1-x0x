@@ -1,10 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* BREAK part: sequencer-driven Dub Techno generator.
+/* BREAK part: an 8-slice breakbeat player plus the BB Gen generator.
  *
- * The legacy A/B loop slots remain available to the UI as phrase selectors and
- * waveform previews; audio is generated procedurally and does not decode samples.
- * Threading: breaks_set_loop, breaks_set and breaks_live may run in the main loop
- * while breaks_step / breaks_render / breaks_stop run in the audio ISR.
+ * Generator ported from schwung-breakbeat (BB Gen) by mestela, used with the
+ * author's permission. See breaks.c for what was kept and what was adapted.
+ *
+ * A loop is IMA ADPCM in flash (mono, low nibble first, initial state 0/0). It is
+ * cut into 8 equal slices; the generator picks a slice on every trigger, and the
+ * player resamples it so the loop's stated `bars` follow the current tempo (pitch
+ * follows tempo, as in BB Gen), times the Pitch param.
+ *
+ * Threading: breaks_set_loop, breaks_set, breaks_live may run in the main loop
+ * while breaks_step / breaks_render / breaks_stop run in the audio ISR (single
+ * core: the ISR runs to completion). Every cross-context write is a single byte
+ * or aligned word; breaks_set_loop marks the bank invalid while it rebuilds it.
  * Output rate is BRK_FS. Float only, no libm, no allocation. */
 #pragma once
 #include <stdint.h>
@@ -12,6 +20,11 @@
 #include "../seq/pattern.h"           /* BRK_* settings order */
 
 #define BRK_FS 44100                  /* output sample rate */
+#define BRK_NCK 480                   /* ADPCM checkpoints per loop (4 bytes each) */
+#define BRK_RCH 512                   /* reverse playback decodes this many samples at a time */
+#ifndef BRK_FADE
+#define BRK_FADE 88                   /* crossfade / gate ramp: 2 ms at 44.1 kHz */
+#endif
 
 typedef struct {
     const uint8_t *adpcm;   /* IMA ADPCM nibbles, low nibble first, initial predictor 0 / index 0 */
@@ -24,16 +37,38 @@ typedef struct {
 enum { BRK_LEVEL = BRK_NSET, BRK_PITCH, BRK_FILT, BRK_REV, BRK_DLY, BRK_NPARAM };   /* X0X: FILT (#14) */
 
 typedef struct {
-    const uint8_t *adpcm;              /* retained for the existing loop-outline UI */
-    uint32_t n;                        /* encoded source sample count */
-    volatile uint8_t valid;
-    uint8_t gen;
-    uint8_t rsv[2];
+    int16_t pred;                     /* IMA state BEFORE decoding the nibble at that index */
+    uint8_t idx, rsv;
+} brk_ima_t;
+
+typedef struct {
+    const uint8_t *adpcm;
+    uint32_t n;                       /* samples */
+    float sp16;                       /* source samples per 16th note: n / (bars * 16) */
+    uint32_t start[9];                /* slice starts, start[8] = n */
+    brk_ima_t at_start[8];            /* exact decoder state at each slice start */
+    brk_ima_t ck[BRK_NCK];            /* decoder state every 1 << ck_shift samples */
+    uint8_t ck_shift;
+    volatile uint8_t valid;           /* 0 while breaks_set_loop rebuilds this bank */
+    uint8_t gen;                      /* bumped on every load: voices of an old load die */
+    uint8_t rsv;
 } brk_bank_t;
+
+typedef struct {
+    uint8_t on, rev, bank, gen;
+    uint32_t pos;                     /* index of s1 (the sample being approached) */
+    int32_t pred, idx;                /* forward: decoder state after decoding pos */
+    float frac, s0, s1;               /* output = s0 + (s1 - s0) * frac */
+    float g, dg;                      /* crossfade gain and its per-sample slope */
+    uint32_t lo, hi;                  /* reverse: wraps within [lo, hi) (the slice) */
+    uint32_t rbase;                   /* reverse: rbuf holds samples rbase .. rbase + BRK_RCH - 1 */
+    uint8_t rvalid, rsv[3];
+    int16_t rbuf[BRK_RCH];
+} brk_voice_t;
 
 /* BB Gen's live performance state (perf.h), reduced to this part's keys */
 typedef struct {
-    int8_t stack[8];                  /* held chord-degree keys, most recent last */
+    int8_t stack[8];                  /* held A slices, most recent last */
     uint8_t count;
     uint8_t reverse, half, stutter;   /* momentary macros held */
     float rate_mult;                  /* 0.5 while half speed is held */
@@ -41,8 +76,11 @@ typedef struct {
 } brk_perf_t;
 
 typedef struct breaks {
-    brk_bank_t bank[2];               /* legacy A/B slot metadata for UI and phrase choice */
+    brk_bank_t bank[2];               /* 0 = A, 1 = B */
+    brk_voice_t v[2];                 /* the sounding voice and the one fading out */
+    uint8_t cur;                      /* index of the sounding voice */
     uint8_t set[BRK_NPARAM];          /* parameter values */
+    uint32_t rng;                     /* xorshift32 */
 
     /* transport / generator (BB Gen's breakbeat_t, tick mode) */
     uint8_t running, engine_bank, render_bank;
@@ -62,7 +100,8 @@ typedef struct breaks {
 
     /* gate: the step mask, ramped */
     float gate, gate_to;
-    uint8_t quiet;                    /* muted by the mixer */
+    uint8_t quiet;                    /* X0X: the part cannot be heard (muted, no steps on): while the gate
+                                       * is shut its voices stop; the next trigger starts them again */
 
     /* live keys: written by breaks_live, applied by the ISR side */
     volatile uint16_t keys;
@@ -75,9 +114,9 @@ typedef struct breaks {
     uint8_t st_forced;
     int8_t pin;                       /* X0X: the next step's own slice of loop A (breaks_pin), -1 = the generator's */
     uint8_t rsv[2];
-    float f_g, f_ic1, f_ic2;          /* X0X: FILTER's state-variable filter */
-    /* Compact Dub Techno synth: five chord voices, one bass, kick and noise hat. */
-    float dub_phase[5], dub_phase2[5], dub_freq[5], dub_lp[5];
+    float f_g, f_ic1, f_ic2;          /* X0X: FILTER's state-variable filter (breaks_render): g, its two integrators */
+    /* Dub Techno voices mixed over the original ADPCM player. */
+    float dub_phase[5], dub_phase2[5], dub_freq[5], dub_target_freq[5], dub_lp[5];
     float dub_env, dub_attack;
     float dub_bass_phase, dub_bass_freq, dub_bass_env;
     float dub_kick_phase, dub_kick_env, dub_hat_env, dub_noise_lp;
@@ -86,11 +125,11 @@ typedef struct breaks {
 } breaks_t;
 
 void breaks_init(breaks_t *b);
-void breaks_set_loop(breaks_t *b, int which /*0 = A, 1 = B*/, const brk_loop_t *loop);   /* metadata for phrase A/B and loop preview */
+void breaks_set_loop(breaks_t *b, int which /*0 = A, 1 = B*/, const brk_loop_t *loop);   /* NULL = empty (silent) */
 void breaks_step(breaks_t *b, int step16, int bar, float samples_per_16th, int enabled);
-void breaks_pin(breaks_t *b, int degree);          /* next sequencer event selects chord degree 0-7; -1 = none */
+void breaks_pin(breaks_t *b, int slice);           /* X0X: the next breaks_step plays loop A's slice (0-7), -1 = none */
 void breaks_stop(breaks_t *b);
-void breaks_live(breaks_t *b, int key, int down);  /* 0-7 chord degree, 8 reverse phrase, 9 half speed, 10 stutter */
+void breaks_live(breaks_t *b, int key, int down);  /* 0-7 hold slice of A, 8 reverse, 9 half speed, 10 stutter */
 void breaks_render(breaks_t *b, float *out, int n);  /* WRITES mono, n <= 256 */
 void breaks_set_quiet(breaks_t *b, int quiet);
 int breaks_silent(const breaks_t *b);               /* the next render writes zeros */
