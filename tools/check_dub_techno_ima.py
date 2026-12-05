@@ -64,7 +64,8 @@ def main():
     declared, crc = struct.unpack_from("<II", header, 16)
     assert declared == len(data)
     assert crc == zlib.crc32(data)
-    zone_n, rate = struct.unpack_from("<II", header, 36)
+    zone_n = struct.unpack_from("<I", header, 36)[0]
+    rate = struct.unpack_from("<I", header, 48)[0]
     assert zone_n == FRAMES
     assert rate == round(sio.SLOT_RATE / 44100 * 65536)
 
