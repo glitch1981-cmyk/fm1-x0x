@@ -1,0 +1,57 @@
+name: Dub Break target firmware build
+
+on:
+  push:
+    branches: [fomni-break-clean]
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    uses: zvenson/fm1-build/.github/workflows/build.yml@v1
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    with:
+      sdk: true
+      tests-block: true
+      build: |
+        set -euo pipefail
+        export X0X_JOBS=2
+        sudo apt-get install -y -qq libfribidi0
+        python3 -c "from PIL import features; assert features.check('raqm'), 'Pillow without raqm'"
+        test "$(git -C "$AC79_SDK" rev-parse HEAD)" = d179b4484759423312073f5fbb232501aa491047
+        mkdir -p build/release-assets
+        ./build.sh
+        cp build/x0x.fwsc build/release-assets/
+        cp build/x0x.bin build/release-assets/x0x-app.bin
+      test: |
+        set -euo pipefail
+        fetch_ref() {
+          local name="$1" dir="build/refs/$1" sha="$2" repo
+          shift 2
+          git init -q "$dir"
+          for repo in "$@"; do
+            if GIT_TERMINAL_PROMPT=0 git -C "$dir" fetch -q --depth 1 "https://github.com/$repo.git" "$sha"; then
+              git -C "$dir" checkout -q --detach FETCH_HEAD
+              test "$(git -C "$dir" rev-parse HEAD)" = "$sha"
+              echo "$name: $sha from $repo"
+              return 0
+            fi
+          done
+          echo "$name: $sha not found in: $*"
+          return 1
+        }
+        fetch_ref schwung-9W9 10cbe5c1e1c9e65b0818bb34644ab1a13092082c charlesvestal/schwung-9W9
+        fetch_ref schwung-8W8 94aa2716d4c2e5851fc7c5dbb4c17adfd133c997 charlesvestal/schwung-8W8
+        fetch_ref schwung-303 7680578cdecd91e512cfddb9c9eb07b287fb64f4 charlesvestal/schwung-303
+        fetch_ref schwung-tb3po f49d81d05d1e29ae37728a08e30f193892be3bc9 charlesvestal/schwung-tb3po
+        export NINEW9_DIR="$PWD/build/refs/schwung-9W9"
+        export EIGHTW8_DIR="$PWD/build/refs/schwung-8W8"
+        export SCHWUNG303="$PWD/build/refs/schwung-303"
+        export TB3PO_REF="$PWD/build/refs/schwung-tb3po/src/dsp/tb3po.c"
+        test -f "$TB3PO_REF"
+        sh tests/run_tests.sh
+      packages: build/release-assets/*
