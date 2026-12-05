@@ -56,6 +56,23 @@ static void test_pinned_degree(void)
     CHECK(i == 2, "per-step pin selects the requested chord degree");
 }
 
+static void test_live_release(void)
+{
+    breaks_t b;
+    float out[256];
+    int i;
+    breaks_init(&b);
+    breaks_live(&b, 3, 1);
+    breaks_render(&b, out, 256);
+    CHECK(b.dub_env > 0.0f, "live key starts the chord voice");
+    breaks_live(&b, 3, 0);
+    breaks_render(&b, out, 256);
+    CHECK(b.dub_env == 0.0f && b.dub_bass_env == 0.0f, "last live key release kills held synth tails");
+    for (i = 0; i < BRK_FS / 20; i += 256)
+        breaks_render(&b, out, 256);
+    CHECK(b.gate_to == 0.0f, "live release closes the output gate");
+}
+
 static uint32_t render_hash(int pitch, int *bad, float *peak, float *energy)
 {
     breaks_t b;
@@ -99,6 +116,7 @@ int main(void)
 {
     test_progression();
     test_pinned_degree();
+    test_live_release();
     int bad_a = 0, bad_b = 0;
     float peak_a = 0.0f, peak_b = 0.0f, energy_a = 0.0f, energy_b = 0.0f;
     uint32_t a = render_hash(12, &bad_a, &peak_a, &energy_a);
