@@ -113,6 +113,7 @@ static long run(breaks_t *b, float bpm, int bars, long t0, int stop_at_end)
 static void setup(breaks_t *b)
 {
     breaks_init(b);
+    breaks_set_dub(b, 0);                 /* isolate the original player's reference tests */
     breaks_set_loop(b, 0, &g_loop[0]);
     for (int s = 0; s < 16; s++) g_step_mask[s] = 1;
     g_ntrig = 0;
