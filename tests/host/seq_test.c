@@ -980,6 +980,7 @@ int main(void)
     test_ext_clock_and_midi_out();
     test_ext_cue_together();
     test_ext_tempo_steady();
+    test_all_tracks_32_steps();
     test_break_clock();
     test_transport_batch();
 #ifdef REF_TB3PO
