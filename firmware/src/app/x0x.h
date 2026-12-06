@@ -64,7 +64,7 @@ typedef struct {
             pattern_t pat[NPAT];
             arrange_t arr;
         };
-        uint32_t legacy_raw[8192];       /* 32 KiB, aligned for the old packed stream */
+        uint32_t legacy_raw[7393];       /* 29,572 B: exactly the previous 64-step data layout */
     };
 } project_t;
 
