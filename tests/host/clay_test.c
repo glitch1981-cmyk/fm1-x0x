@@ -55,9 +55,26 @@ int main(void)
     CHECK(s.gesture.gesture[0].active == 1u, "key press spawns a gesture");
     clay_key_strike(&c, &s, 4, 60, 100, 1);
     CHECK(s.key_line[0] != 0u, "invalid lane does not corrupt line state");
-    c.global[CLAY_KEYS] = 0;
-    clay_key_strike(&c, &s, 0, 61, 100, 1);
-    CHECK(s.key_line[0] != (1u << ((s.step[0] + 1u) & 31u)), "KEYS OFF ignores keyboard gestures");
+    {
+        uint32_t before = s.key_line[0];
+        c.global[CLAY_KEYS] = 0;
+        clay_key_strike(&c, &s, 0, 61, 100, 1);
+        CHECK(s.key_line[0] == before, "KEYS OFF ignores keyboard gestures");
+        CHECK(s.gesture.gesture[1].active == 0u, "KEYS OFF does not spawn a gesture");
+    }
+
+    /* A recorded line takes precedence over Euclid and replays on its 32-step lane grid. */
+    clay_reset(&s);
+    c.mod[0][CLAY_EUCLID] = 0;
+    c.mod[0][CLAY_MOD_RATE] = CLAY_RATE_SIXTYFOURTH;
+    s.key_line_active[0] = 1;
+    s.key_line[0] = 1u << 1;
+    s.last_hit[0] = 1;
+    s.step[0] = 0;
+    for (i = 0; i < 8u; ++i)
+        clay_process(&c, &s, 120.0f, 256u, a);
+    CHECK(s.step[0] == 1u, "recorded line advances on the lane's own clock");
+    CHECK(s.gesture.gesture[0].active == 1u, "recorded line replays its key gesture");
 
     clay_reset(&s);
     clay_reset(&t);
