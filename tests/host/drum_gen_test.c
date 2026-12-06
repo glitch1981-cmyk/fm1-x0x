@@ -38,8 +38,8 @@ static void assert_preserved(const dpart_t *a, const dpart_t *b)
         for (v = 0; v < NDRUM; v++)
             if (v != D8_BD && v != D8_SD && v != D8_CH && v != D8_OH)
                 unrelated |= sm_get(a->hit[v], s);
-        if (unrelated && sm_get(a->accent, s))
-            assert(sm_get(b->accent, s));
+        if (unrelated)
+            assert(sm_get(a->accent, s) == sm_get(b->accent, s));
     }
 }
 
