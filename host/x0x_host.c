@@ -94,6 +94,8 @@ static int32_t enc_acc[NE];
 static uint32_t lit_btn, lit_keys, dim_keys;
 
 uint32_t plat_ms(void) { return now_ms; }
+void plat_edit_lock(void) { }
+void plat_edit_unlock(void) { }
 uint32_t plat_buttons(void) { return held_btn; }
 uint32_t plat_keys(void) { return held_keys; }
 static uint32_t key_dn[NKEYS], key_len[NKEYS];   /* the keys' press and release times, as the FM-1's scan stamps them */
