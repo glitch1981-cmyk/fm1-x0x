@@ -64,7 +64,7 @@ int main(void)
     grids_generate(&s, &c, 0);
     CHECK(count_bits(c.hit[0]) == 0, "zero steps should produce no events");
     grids_generate(&s, &c, 64);
-    CHECK(count_bits(c.hit[0]) <= 64, "64-step output must stay in bounds");
+    CHECK(count_bits(c.hit[0]) <= 32, "output must be clamped to 32 steps");
 
     printf("Grids core: %s\n", fails ? "FAILED" : "PASS");
     return fails ? 1 : 0;
