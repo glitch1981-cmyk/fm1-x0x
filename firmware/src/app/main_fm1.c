@@ -384,7 +384,6 @@ static void fm1_main(void)
 {
     int32_t knob = 512 * 16;
     uint32_t last_frame = 0;
-    uint8_t last_pat = 0xFF;
     {
         uint32_t f = irq_save();
         fm1_vdc14_raise(7);                         /* M-VAVE's own supplies before anything loads them: */
@@ -436,7 +435,6 @@ static void fm1_main(void)
     seq.bpm = (float)proj.set.bpm_x10 / 10.0f;
     seq.accent_q7 = proj.set.accent_q7;
     project_apply_io();                             /* clock and notes out, the MIDI channels, the output */
-    engine_brk_loops();
     if (plat_cpu2_barred() && !proj.set.one_core) { /* it crashed (or was given up) with two cores: one from now on */
         proj.set.one_core = 1;
         project_save_settings();                    /* written now, on one core, not in the session that crashed;
