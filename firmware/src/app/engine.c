@@ -400,7 +400,7 @@ static void s_step(void *x, int t, int p)
 static int mot_base(void *x, int t, int v, int i)
 {
     (void)x;
-    if (t >= NTARGETS)
+    if (t == T_PROB || t >= NTARGETS)
         return 100;                                   /* T_PROB: always */
     return mot_base_snd ? mot_base_snd->v[t][v][i] : 0;
 }
