@@ -122,6 +122,12 @@ void clay_init(clay_state_t *s, uint32_t seed)
     memset(&s->gesture_out, 0, sizeof s->gesture_out);
 }
 
+int clay_should_run(const clay_config_t *c, int transport_playing)
+{
+    return c && c->global[CLAY_ON] &&
+           (c->global[CLAY_RUN] != 0 || transport_playing);
+}
+
 void clay_key_strike(const clay_config_t *c, clay_state_t *s,
                      int mod, int key, int velocity, int record)
 {
