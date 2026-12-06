@@ -32,7 +32,8 @@ static const char *const CLAY_EU_NAMES[] = {
 static const char *const CLAY_DEST_NAMES[] = {"LEVEL", "ROOT", "CHOIR", "DETUNE", "PARTS", "TILT", "BREATH", "COLOR", "MOTION", "TIDE", "CUTOFF", "RESO", "ATTACK", "RELEASE", "GRAIN", "DRIFT", 0};
 static const x0x_param_t CLAY_GLOBAL_P[CLAY_GLOBAL_N] = {
     {"ON", 1, 0, CLAY_ON_NAMES}, {"OCT", 3, 1, 0}, {"RATE", CLAY_RATE_N - 1, 0, CLAY_RATE_NAMES},
-    {"RUN", 1, 0, CLAY_RUN_NAMES}, {"PITCH", 60, 24, 0}, {"SEED", 127, 37, 0}
+    {"RUN", 1, 0, CLAY_RUN_NAMES}, {"PITCH", 60, 24, 0}, {"SEED", 127, 37, 0},
+    {"KEYS", 1, 0, CLAY_ON_NAMES}
 };
 static const x0x_param_t CLAY_MOD_P[CLAY_MODS][CLAY_FIELDS] = {
     {
@@ -87,6 +88,7 @@ void clay_defaults(clay_config_t *c)
     c->global[CLAY_RUN] = 0;
     c->global[CLAY_PITCH] = 24;
     c->global[CLAY_SEED] = 37;
+    c->global[CLAY_KEYS] = 0;
     for (m = 0; m < CLAY_MODS; ++m) {
         c->mod[m][CLAY_DEST] = m == 0 ? 10 : m == 1 ? 2 : m == 2 ? 7 : 8;
         c->mod[m][CLAY_SHAPE] = (int16_t)(12 + (m == 0 ? 0 : m == 1 ? 12 : m == 2 ? 14 : 15));
@@ -109,6 +111,8 @@ void clay_init(clay_state_t *s, uint32_t seed)
         s->value[m] = 0.0f;
         s->step[m] = 0;
         s->last_hit[m] = 0;
+        s->key_line[m] = 0;
+        s->key_line_active[m] = 0;
     }
     s->beat_phase = 0.0f;
     s->drone_hit = 0;
@@ -116,6 +120,24 @@ void clay_init(clay_state_t *s, uint32_t seed)
     s->beat_q16 = 0;
     clay_gesture_reset(&s->gesture);
     memset(&s->gesture_out, 0, sizeof s->gesture_out);
+}
+
+void clay_key_strike(const clay_config_t *c, clay_state_t *s,
+                     int mod, int key, int velocity, int record)
+{
+    uint32_t shape;
+    if (!c || !s || mod < 0 || mod >= CLAY_MODS ||
+        !c->global[CLAY_ON] || !c->global[CLAY_KEYS])
+        return;
+    if (velocity < 1) velocity = 1;
+    if (velocity > 127) velocity = 127;
+    shape = clay_form_shape_from_ui((uint32_t)c->mod[mod][CLAY_SHAPE]);
+    if (record) {
+        s->key_line_active[mod] = 1;
+        s->key_line[mod] |= 1u << (s->step[mod] & 31u);
+    }
+    clay_gesture_spawn(&s->gesture, shape, (uint32_t)mod, (uint32_t)velocity,
+                       (uint32_t)c->mod[mod][CLAY_DECAY], (uint32_t)(key < 0 ? 0 : key));
 }
 
 void clay_reset(clay_state_t *s)
@@ -202,8 +224,9 @@ void clay_process(const clay_config_t *c, clay_state_t *s, float bpm,
         if (!s->last_hit[m] || (rate != CLAY_RATE_HOLD && step != s->step[m])) {
             s->step[m] = step;
             s->last_hit[m] = 1;
-            if (amount[m] && clay_form_euclid(eu, step,
-                    (uint32_t)c->global[CLAY_SEED], m))
+            if (amount[m] && (s->key_line_active[m] ?
+                    ((s->key_line[m] >> (step & 31u)) & 1u) :
+                    clay_form_euclid(eu, step, (uint32_t)c->global[CLAY_SEED], m)))
                 clay_gesture_spawn(&s->gesture, shape, m,
                     (step & 3u) ? 90u : 127u, decay[m], 0u);
         }
