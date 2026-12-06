@@ -33,6 +33,7 @@ static clay_config_t clay_cfg POOL;
 static clay_state_t clay_st POOL;
 static uint8_t clay_was_on;
 static int clay_root_note = 48;
+static int clay_note = -1;
 static fxbus_t fx POOL;
 static master_t mst;
 #define DLY_LEN 88200
@@ -823,12 +824,16 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
     float clay_out[CLAY_MODS];
     int cm;
     if (clay_cfg.global[CLAY_ON]) {
+        int note = clay_root_note + 12 * ((int)clay_cfg.global[CLAY_OCT] - 1) +
+                   (int)clay_cfg.global[CLAY_PITCH] - 24;
+        note = note < 0 ? 0 : note > 127 ? 127 : note;
         if (!clay_was_on) {
-            int note = clay_root_note + 12 * ((int)clay_cfg.global[CLAY_OCT] - 1) +
-                       (int)clay_cfg.global[CLAY_PITCH] - 24;
-            drone_note_on(&drone, note < 0 ? 0 : note > 127 ? 127 : note, 0.86f);
             clay_reset(&clay_st);
             clay_was_on = 1;
+        }
+        if (note != clay_note) {
+            drone_note_on(&drone, note, 0.86f);
+            clay_note = note;
         }
         clay_process(&clay_cfg, &clay_st, seq_tempo_steady(&seq), n, clay_out);
         if (clay_st.drone_hit) drone_trigger(&drone, 0.86f);
@@ -843,6 +848,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         if (clay_was_on) {
             drone_note_off(&drone);
             clay_was_on = 0;
+            clay_note = -1;
         }
         for (cm = 0; cm < DRONE_NPARAMS; ++cm)
             drone_modulate(&drone, cm, 0.0f);
