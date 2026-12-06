@@ -16,7 +16,6 @@ static const char *const CLAY_MOD_RATE_NAMES[] = {
     "1/32D","1/16D","1/8D","1/4D","1/2D","1/32T","1/16T","1/8T","1/4T","1/2T",
     "1/5","1/10","1/20","1/7","1/14","1/28",0
 };
-static const char *const CLAY_RATE_NAMES[] = {"HOLD", "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64", 0};
 static const char *const CLAY_SHAPE_NAMES[] = {
     "KICK","SNARE","HAT","OPEN HAT","CLAP","RIM","TOM","ZAP","BITHAT","NOISE DN","SWELL","CRASH",
     "SINE","S&H","DRIFT","SPRING","STAIRS","BOUNCE","EXP UP","LOG DN","CHAOS","SWEEP","RND GATE","TRIPLET",
@@ -30,7 +29,7 @@ static const char *const CLAY_EU_NAMES[] = {
 };
 static const char *const CLAY_DEST_NAMES[] = {"LEVEL", "ROOT", "CHOIR", "DETUNE", "PARTS", "TILT", "BREATH", "COLOR", "MOTION", "TIDE", "CUTOFF", "RESO", "ATTACK", "RELEASE", "GRAIN", "DRIFT", 0};
 static const x0x_param_t CLAY_GLOBAL_P[CLAY_GLOBAL_N] = {
-    {"ON", 1, 0, CLAY_ON_NAMES}, {"OCT", 3, 1, 0}, {"RATE", CLAY_RATE_N - 1, 0, CLAY_RATE_NAMES},
+    {"ON", 1, 0, CLAY_ON_NAMES}, {"OCT", 3, 1, 0}, {"RATE", CLAY_RATE_N - 1, 0, CLAY_MOD_RATE_NAMES},
     {"RUN", 1, 0, CLAY_RUN_NAMES}, {"PITCH", 60, 24, 0}, {"SEED", 127, 37, 0},
     {"KEYS", 1, 0, CLAY_ON_NAMES}
 };
@@ -114,6 +113,8 @@ void clay_init(clay_state_t *s, uint32_t seed)
         s->key_line_active[m] = 0;
     }
     s->beat_phase = 0.0f;
+    s->drone_step = 0;
+    s->drone_step_valid = 0;
     s->drone_hit = 0;
     s->rng = seed ? seed : 0x6D2B79F5u;
     s->beat_q16 = 0;
@@ -150,6 +151,8 @@ void clay_reset(clay_state_t *s)
     int m;
     if (!s) return;
     s->beat_phase = 0.0f;
+    s->drone_step = 0;
+    s->drone_step_valid = 0;
     s->drone_hit = 0;
     s->beat_q16 = 0;
     clay_gesture_reset(&s->gesture);
@@ -163,12 +166,16 @@ void clay_reset(clay_state_t *s)
     }
 }
 
-static float rate_hz(int rate, float bpm)
+static int clay_drone_rate_from_x0x(int rate)
 {
-    static const float beats[CLAY_RATE_N] = {0.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.125f, 0.0625f};
-    if (rate <= CLAY_RATE_HOLD || rate >= CLAY_RATE_N || bpm < 1.0f)
-        return 0.0f;
-    return bpm / (60.0f * beats[rate]);
+    /* Keep the original XOX choices in place; append JIANT's longer, dotted,
+     * triplet and polymetric grids. -1 is HOLD (no repeated strike). */
+    static const int8_t map[CLAY_RATE_N] = {
+        -1, 6, 5, 4, 3, 2, 1, 0, 7, 8, 9, 10, 11, 12,
+        13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24
+    };
+    if (rate < 0 || rate >= CLAY_RATE_N) rate = CLAY_RATE_HOLD;
+    return map[rate];
 }
 
 static uint32_t clay_form_rate_from_x0x(int rate)
@@ -204,15 +211,17 @@ void clay_process(const clay_config_t *c, clay_state_t *s, float bpm,
     delta_q16 = (uint32_t)(dt * bpm * (65536.0f / 60.0f));
     s->beat_q16 += delta_q16;
     s->drone_hit = 0;
-    if (c->global[CLAY_RATE] > CLAY_RATE_HOLD) {
-        float ghz = rate_hz(c->global[CLAY_RATE], bpm);
-        s->beat_phase += dt * ghz;
-        if (s->beat_phase >= 1.0f) {
-            s->beat_phase -= (float)(uint32_t)s->beat_phase;
-            s->drone_hit = 1;
+    {
+        int ri = clay_drone_rate_from_x0x(c->global[CLAY_RATE]);
+        if (ri >= 0) {
+            uint32_t step = clay_form_step(s->beat_q16, (uint32_t)ri);
+            if (s->drone_step_valid && step != s->drone_step)
+                s->drone_hit = 1;
+            s->drone_step = step;
+            s->drone_step_valid = 1;
+        } else {
+            s->drone_step_valid = 0;
         }
-    } else {
-        s->beat_phase = 0.0f;
     }
 
     for (m = 0; m < CLAY_MODS; ++m) {
