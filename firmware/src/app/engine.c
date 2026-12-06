@@ -50,10 +50,9 @@ static volatile uint8_t mot_release_req;
 void engine_motion_reset(void) { mot_release_req = 1; }   /* lanes changed under it (undo): knobs back */
 
 /* overload guard: past the CPU (a block over 92%, or 85% on average) the two 303s drop their
- * oversampling (~12% of the CPU: a little aliasing on bright notes) and the 808's voices end at
- * -50 dB instead of -90 (~2%); after 3 s back under 65% both return. The platform reports each
- * block's load after rendering it (engine_load, same context as engine_render); the change is
- * made at the start of the next block. Off during the PERF test, which measures the full cost. */
+ * oversampling (~12% of the CPU: a little aliasing on bright notes); after 3 s back under 65% it
+ * returns. The platform reports each block's load after rendering it (engine_load, same context
+ * as engine_render); the change is made at the start of the next block. Off during the PERF test. */
 #define GUARD_ON_LAST 92u
 #define GUARD_ON_AVG 85u
 #define GUARD_OFF 65u
