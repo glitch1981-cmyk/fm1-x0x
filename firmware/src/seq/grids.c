@@ -13,6 +13,14 @@
 
 #include <string.h>
 
+static const uint8_t grids_node_map[5][5] = {
+    {10, 8, 0, 9, 11},
+    {15, 7, 13, 12, 6},
+    {18, 14, 4, 5, 3},
+    {23, 16, 21, 1, 2},
+    {24, 19, 17, 20, 22}
+};
+
 static const uint8_t grids_nodes[25][GRIDS_PARTS * GRIDS_STEPS] = {
     { 255, 0, 0, 0, 0, 0, 145, 0, 0, 0, 0, 0, 218, 0, 0, 0, 72, 0, 36, 0, 182, 0, 0, 0, 109, 0, 0, 0, 72, 0, 0, 0, 36, 0, 109, 0, 0, 0, 8, 0, 255, 0, 0, 0, 0, 0, 72, 0, 0, 0, 182, 0, 0, 0, 36, 0, 218, 0, 0, 0, 145, 0, 0, 0, 170, 0, 113, 0, 255, 0, 56, 0, 170, 0, 141, 0, 198, 0, 56, 0, 170, 0, 113, 0, 226, 0, 28, 0, 170, 0, 113, 0, 198, 0, 85, 0 },
     { 229, 0, 25, 0, 102, 0, 25, 0, 204, 0, 25, 0, 76, 0, 8, 0, 255, 0, 8, 0, 51, 0, 25, 0, 178, 0, 25, 0, 153, 0, 127, 0, 28, 0, 198, 0, 56, 0, 56, 0, 226, 0, 28, 0, 141, 0, 28, 0, 28, 0, 170, 0, 28, 0, 28, 0, 255, 0, 113, 0, 85, 0, 85, 0, 159, 0, 159, 0, 255, 0, 63, 0, 159, 0, 159, 0, 191, 0, 31, 0, 159, 0, 127, 0, 255, 0, 31, 0, 159, 0, 127, 0, 223, 0, 95, 0 },
@@ -65,13 +73,13 @@ static uint8_t read_map(uint8_t step, uint8_t part, uint8_t x, uint8_t y)
     uint8_t iy = (uint8_t)(y >> 6);
     uint8_t wx = (uint8_t)(x << 2);
     uint8_t wy = (uint8_t)(y << 2);
-    const uint8_t *a = grids_nodes[(uint8_t)(ix * 5u + iy)] +
+    const uint8_t *a = grids_nodes[grids_node_map[ix][iy]] +
                        (uint16_t)part * GRIDS_STEPS + step;
-    const uint8_t *b = grids_nodes[(uint8_t)((ix + 1u) * 5u + iy)] +
+    const uint8_t *b = grids_nodes[grids_node_map[ix + 1u][iy]] +
                        (uint16_t)part * GRIDS_STEPS + step;
-    const uint8_t *c = grids_nodes[(uint8_t)(ix * 5u + iy + 1u)] +
+    const uint8_t *c = grids_nodes[grids_node_map[ix][iy + 1u]] +
                        (uint16_t)part * GRIDS_STEPS + step;
-    const uint8_t *d = grids_nodes[(uint8_t)((ix + 1u) * 5u + iy + 1u)] +
+    const uint8_t *d = grids_nodes[grids_node_map[ix + 1u][iy + 1u]] +
                        (uint16_t)part * GRIDS_STEPS + step;
     uint8_t top = mix_u8(*a, *b, wx);
     uint8_t bottom = mix_u8(*c, *d, wx);
