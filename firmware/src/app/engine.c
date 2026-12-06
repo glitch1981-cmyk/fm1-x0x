@@ -1062,6 +1062,7 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     clay_init(&clay_st, 0x4C415931u);
     clay_root_note = base ? base->v[T_DRONE][0][DRONE_ROOT] : 48;
     clay_was_on = 0;
+    clay_was_running = 0;
     clay_manual_gate = 0;
     fxbus_init(&fx, dly_buf, DLY_LEN);
     master_init(&mst);
