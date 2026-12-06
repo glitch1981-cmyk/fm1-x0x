@@ -262,7 +262,7 @@ static void dg_make_map(const dpart_t *d, drum_gen_edit_t *e)
             if (v != DG_ROW_KICK && v != DG_ROW_SNARE && v != DG_ROW_CH && v != DG_ROW_OH)
                 unrelated |= d->hit[v][w];
         e->accent[w] = (d->accent[w] & ~(old[w] & dg_range(d->len, w) & ~unrelated)) |
-                       (generated[w] & dg_range(d->len, w));
+                       (generated[w] & dg_range(d->len, w) & ~unrelated);
     }
 }
 
