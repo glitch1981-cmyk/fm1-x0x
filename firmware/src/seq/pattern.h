@@ -53,7 +53,7 @@ typedef struct {
 typedef struct {
     uint32_t hit[NDRUM][NSW];         /* step s (sm_get): the instrument plays */
     uint32_t accent[NSW];             /* the total-accent row */
-    uint8_t len;                      /* 1..64 */
+    uint8_t len;                      /* 1..32 */
     uint8_t rate;
     uint8_t rsv[2];
 } dpart_t;
