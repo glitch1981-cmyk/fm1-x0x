@@ -31,7 +31,6 @@ int main(void)
     s.x = 128;
     s.y = 128;
     s.randomness = 0;
-    s.swing = 0;
     s.seed = 0x13579BDFu;
     s.density[0] = 255;
     s.density[1] = 255;
@@ -47,10 +46,8 @@ int main(void)
     /* Original Grids' swing switch disables map perturbation, regardless of
      * the randomness knob. With randomness at zero both modes are identical. */
     s.randomness = 255;
-    s.swing = 1;
     grids_generate(&s, &b, 64);
     s.randomness = 0;
-    s.swing = 0;
     grids_generate(&s, &c, 64);
     CHECK(memcmp(&b, &c, sizeof(b)) == 0, "Grids swing switch must suppress perturbation");
 
