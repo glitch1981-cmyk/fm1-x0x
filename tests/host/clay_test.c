@@ -102,7 +102,7 @@ int main(void)
         clay_process(&c, &t, 90.0f, 256u, b);
     }
     CHECK(s.step[0] > s.step[1], "each lane advances at its own rate");
-    CHECK(s.step[0] == t.step[0], "FREE mode is independent of host BPM");
+    CHECK(s.step[0] > t.step[0], "FREE mode ignores transport but follows the selected BPM");
     c.global[CLAY_RUN] = 0;
     clay_reset(&s);
     clay_reset(&t);
