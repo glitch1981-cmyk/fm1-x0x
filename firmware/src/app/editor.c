@@ -131,8 +131,6 @@ static int ed_debug(uint32_t cmd, const uint8_t *a, uint32_t na)
 static void ed_handle(const uint8_t *f, uint32_t n)
 {
     uint32_t cmd = f[3];
-    const uint8_t *a = f + 4;
-    uint32_t na = n - 4u;
     ed_begin(cmd);
     switch (cmd) {
     case ED_INFO:
