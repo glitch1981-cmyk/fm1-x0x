@@ -48,4 +48,4 @@ jobs:
         export TB3PO_REF="$PWD/build/refs/schwung-tb3po/src/dsp/tb3po.c"
         python3 -m pip install Pillow
         X0X_SKIP_SCENARIOS=1 sh tests/run_tests.sh
-      packages: build/x0x.fwsc build/x0x.bin
+      packages: build/x0x.*
