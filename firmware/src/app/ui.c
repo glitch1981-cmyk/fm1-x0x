@@ -2056,6 +2056,8 @@ static void drum_step(int white, int down)
     if (!down) {
         if (ui.hold_step == s) {
             if (!ui.hold_created && !ui.hold_used && key_tap_ms < STEP_TAP_MS) {
+                if (k == PART_909)
+                    pattern_clear_grids_accent(cur_pat(), ui.sel[k], s);
                 sm_flip(bits, s);
                 mark_dirty();
                 sp_step(s, 0);
@@ -2077,6 +2079,8 @@ static void drum_step(int white, int down)
     ui.hold_used = 0;
     ui.hold_created = !sm_get(bits, s);
     if (ui.hold_created) {
+        if (k == PART_909)
+            pattern_clear_grids_accent(cur_pat(), ui.sel[k], s);
         sm_flip(bits, s);
         mark_dirty();
         sp_step(s, 0);
