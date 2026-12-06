@@ -373,7 +373,7 @@ void project_apply_cc(void)
 int project_save(void)
 {
     int p;
-    for (p = 0; p < 5; p++)
+    for (p = 0; p < NPARTS; p++)
         proj.set.midi_ch[p] = (uint8_t)(seq.ch[p] == SEQ_CH_OFF ? 17 : seq.ch[p] + 1);
     proj.set.bpm_x10 = (uint16_t)(seq.bpm * 10.0f + 0.5f);
     proj.set.accent_q7 = seq.accent_q7;
