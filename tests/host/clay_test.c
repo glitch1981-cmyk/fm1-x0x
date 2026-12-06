@@ -1,0 +1,55 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#include <math.h>
+#include <stdio.h>
+#include "clay.h"
+
+#define CHECK(x, msg) do { if (!(x)) { fprintf(stderr, "FAIL: %s\n", msg); return 1; } } while (0)
+
+int main(void)
+{
+    clay_config_t c;
+    clay_state_t s, t;
+    float a[CLAY_MODS], b[CLAY_MODS];
+    unsigned i;
+    clay_defaults(&c);
+    clay_init(&s, 1234u);
+    clay_init(&t, 1234u);
+    clay_process(&c, &s, 120.0f, 256u, a);
+    for (i = 0; i < CLAY_MODS; ++i) CHECK(a[i] == 0.0f, "disabled CLAY is silent");
+
+    c.global[CLAY_ON] = 1;
+    for (i = 0; i < CLAY_MODS; ++i) {
+        c.mod[i][CLAY_AMOUNT] = 127;
+        c.mod[i][CLAY_MOD_RATE] = CLAY_RATE_HOLD;
+        c.mod[i][CLAY_SHAPE] = CLAY_SH_SINE;
+    }
+    for (i = 0; i < 200u; ++i) {
+        clay_process(&c, &s, 120.0f, 256u, a);
+        clay_process(&c, &t, 120.0f, 256u, b);
+    }
+    for (i = 0; i < CLAY_MODS; ++i) {
+        CHECK(a[i] == b[i], "fixed seed is deterministic");
+        CHECK(a[i] >= -1.0f && a[i] <= 1.0f, "modulation output is bounded");
+    }
+    CHECK(s.env[0] == 1.0f, "HOLD sustains without decay");
+
+    clay_reset(&s);
+    clay_reset(&t);
+    c.mod[0][CLAY_MOD_RATE] = CLAY_RATE_SIXTEENTH;
+    c.mod[1][CLAY_MOD_RATE] = CLAY_RATE_BAR;
+    c.mod[0][CLAY_SHAPE] = CLAY_SH_RAMP;
+    c.mod[1][CLAY_SHAPE] = CLAY_SH_TRIANGLE;
+    for (i = 0; i < 2000u; ++i) {
+        clay_process(&c, &s, 120.0f, 256u, a);
+        clay_process(&c, &t, 90.0f, 256u, b);
+    }
+    CHECK(s.step[0] > s.step[1], "each lane advances at its own rate");
+    CHECK(s.step[0] == t.step[0], "FREE mode is independent of host BPM");
+    c.global[CLAY_RUN] = 0;
+    clay_reset(&t);
+    for (i = 0; i < 2000u; ++i)
+        clay_process(&c, &t, 90.0f, 256u, b);
+    CHECK(s.step[0] != t.step[0], "SONG mode follows host BPM");
+    printf("CLAY modulation core: 4 lanes, HOLD, independent rates, FREE/SONG sync OK\n");
+    return 0;
+}
