@@ -190,8 +190,12 @@ static const int8_t FORM_CH[5][4] = {{0,3,7,0},{0,4,7,0},{0,5,7,0},{0,3,7,10},{0
 
 void clay_gesture_reset(clay_gesture_state_t *s)
 {
-    if (s) { uint32_t i; for (i=0;i<CLAY_FORM_GESTURES;i++) s->gesture[i].active=0;
-        for (i=0;i<4u;i++) s->modulation[i]=0; s->clock_q18=0; }
+    if (s) {
+        uint32_t i;
+        for (i=0;i<CLAY_FORM_GESTURES;i++) s->gesture[i].active=0;
+        for (i=0;i<4u;i++) s->modulation[i]=0;
+        s->clock_q18=0;
+    }
 }
 void clay_gesture_spawn(clay_gesture_state_t *s, uint32_t sh, uint32_t mod,
                         uint32_t velocity, uint32_t decay, uint32_t key)
@@ -252,7 +256,7 @@ static void clay_gesture_eval(clay_gesture_state_t *s, const uint8_t amount[4],
                 M[m]+=v*a>>15; continue;
             }
             if(sh==S_REST){M[m]-=a;continue;}
-            M[m]+=form_shape(sh,tau,g->start_clock_q18)>>0 * a >> 15;
+            { int32_t v=form_shape(sh,tau,g->start_clock_q18); M[m]+=v*a>>15; }
         }
     }
     for(i=0;i<4u;i++){s->modulation[i]=(int16_t)((M[i]>>8)>1024?1024:(M[i]>>8)<-1024?-1024:(M[i]>>8));o->modulation[i]=s->modulation[i];}
