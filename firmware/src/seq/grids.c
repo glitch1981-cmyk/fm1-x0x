@@ -2,12 +2,13 @@
 /*
  * Mutable Instruments Grids pattern-map generator, adapted for X0X.
  * Copyright 2011-2012 Emilie Gillet.
+ * The LFSR arithmetic is from avrlib/random.h, Copyright 2009 Emilie Gillet.
  * Original source: https://github.com/pichenettes/eurorack/tree/master/grids
  *
  * The 25 x 3 x 32 map nodes below are the original Grids resources.
  * The interpolation and threshold logic follow pattern_generator.cc.
- * The original AVR RNG and hardware clock are replaced by a local xorshift32
- * so generation is deterministic and independent of the audio clock.
+ * The original 16-bit AVR LFSR is retained; the clock is simulated at the
+ * original 24-PPQN timing so the per-step perturbation stream stays compatible.
  */
 #include "grids.h"
 
