@@ -13,6 +13,7 @@ int main(void)
     unsigned i;
     clay_defaults(&c);
     CHECK(c.global[CLAY_PITCH] == clay_param(0, CLAY_PITCH)->def, "global defaults match UI descriptors");
+    CHECK(c.global[CLAY_KEYS] == 0 && clay_param(0, CLAY_KEYS)->max == 1, "keyboard gesture switch defaults off");
     CHECK(clay_param(1, CLAY_SHAPE)->max == 54, "all 55 original shapes are selectable");
     CHECK(clay_param(1, CLAY_EUCLID)->max == 25, "all 26 Euclid/FUSE patterns are selectable");
     CHECK(clay_param(1, CLAY_MOD_RATE)->max == 25, "HOLD plus all 25 original rate grids are selectable");
@@ -43,6 +44,20 @@ int main(void)
         CHECK(a[i] >= -1.0f && a[i] <= 1.0f, "modulation output is bounded");
     }
     CHECK(s.last_hit[0] == 1u, "HOLD triggers its gesture once");
+
+    /* Physical Drone keys strike the selected lane; REC stores a 32-step line. */
+    c.global[CLAY_KEYS] = 1;
+    c.mod[0][CLAY_AMOUNT] = 127;
+    c.mod[0][CLAY_SHAPE] = CLAY_SH_RAMP;
+    clay_key_strike(&c, &s, 0, 60, 100, 1);
+    CHECK(s.key_line_active[0] == 1u, "REC enables the lane's key line");
+    CHECK((s.key_line[0] & (1u << (s.step[0] & 31u))) != 0u, "REC stores the current lane step");
+    CHECK(s.gesture.gesture[0].active == 1u, "key press spawns a gesture");
+    clay_key_strike(&c, &s, 4, 60, 100, 1);
+    CHECK(s.key_line[0] != 0u, "invalid lane does not corrupt line state");
+    c.global[CLAY_KEYS] = 0;
+    clay_key_strike(&c, &s, 0, 61, 100, 1);
+    CHECK(s.key_line[0] != (1u << ((s.step[0] + 1u) & 31u)), "KEYS OFF ignores keyboard gestures");
 
     clay_reset(&s);
     clay_reset(&t);
