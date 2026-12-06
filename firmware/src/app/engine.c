@@ -268,12 +268,11 @@ void engine_sound_defaults(sound_t *s)
                 const x0x_param_t *p = engine_param(t, v, i);
                 s->v[t][v][i] = p ? p->def : 0;
             }
-    /* the factory mix: big beat (Chemical Brothers, Fatboy Slim), balanced by tools/mix_report.py
-     * against a funk break, a 909 kick under it and a 303 line. The break leads, the kick sits
-     * under it, the 303 screams through its RAT; the master squeezes and pumps. Each engine's
-     * own voicing (its pot defaults) is left as its original; only these are X0X's. */
+    /* Factory mix: 909 foundation, two acid lines, Drone atmosphere and master dynamics.
+     * Each engine's own voicing is left at its original defaults; only these levels and
+     * selected voicing values are X0X's. */
     s->v[T_MIX][PART_909][MX_LEVEL] = 75;            /* 9W9's kit is hot (it drives its own glue): -5 dB */
-    s->v[T_909][DR_BD][3] = 61;                      /* its kick under the break, its clap and hats over */
+    s->v[T_909][DR_BD][3] = 61;                      /* kick body and weight */
     s->v[T_909][DR_BD][2] = 80;                      /* the kick: a little shorter, and driven. Its Attack */
     s->v[T_909][DR_BD][6] = 30;                      /* stays 9W9's 13: at 50 its tick was 12 dB louder, a click on every kick */
     s->v[T_909][DR_OH][1] = 60;
@@ -1052,6 +1051,9 @@ void engine_render(int32_t *out_lr, uint32_t n)
         part_peak[p] = 0.0f;
     }
 }
+
+float engine_gr_db(void) { return mst.gr_view; }
+void engine_master_format(int i, char *buf) { master_format(&mst, i, buf); }
 
 void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t *base)
 {
