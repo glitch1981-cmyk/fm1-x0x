@@ -93,5 +93,14 @@ static inline int sm_any(const uint32_t *m)
     return a != 0;
 }
 
+/* A manually edited 909 BD / SD / CH step no longer carries the generator's accent. */
+static inline void pattern_clear_grids_accent(pattern_t *p, int voice, int step)
+{
+    int part = voice == 0 ? 0 : voice == 1 ? 1 : voice == 7 ? 2 : -1;
+    if (!p || part < 0 || step < 0 || step >= NSTEPS)
+        return;
+    p->grids_accent[part][step >> 5] &= ~(1u << (step & 31));
+}
+
 /* default empty pattern: 16 steps, straight, 303 lines empty with TB-3PO defaults */
 void pattern_init(pattern_t *p, uint32_t seed_a, uint32_t seed_b);
