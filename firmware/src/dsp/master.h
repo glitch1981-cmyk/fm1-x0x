@@ -12,7 +12,7 @@ enum {
     MST_COMP1, MST_DJF,                                 /* X0X: one-knob COMP and FILTER (set the pots above) */
     MST_NPARAMS
 };
-enum { PUMP_909, PUMP_808, PUMP_BOTH };
+enum { PUMP_909 };
 
 typedef struct {
     uint8_t pot[MST_NPARAMS];
