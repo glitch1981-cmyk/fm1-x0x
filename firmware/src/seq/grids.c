@@ -12,7 +12,6 @@
  */
 #include "grids.h"
 
-#include <string.h>
 
 static const uint8_t grids_node_map[5][5] = {
     {10, 8, 0, 9, 11},
@@ -101,7 +100,12 @@ void grids_generate(const grids_settings_t *settings,
 
     if (!pattern)
         return;
-    memset(pattern, 0, sizeof(*pattern));
+    {
+        uint16_t i;
+        uint8_t *bytes = (uint8_t *)pattern;
+        for (i = 0; i < (uint16_t)sizeof(*pattern); ++i)
+            bytes[i] = 0;
+    }
     if (!settings || steps == 0)
         return;
     if (steps > GRIDS_MAX_STEPS)
