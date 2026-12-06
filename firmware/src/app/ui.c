@@ -1457,7 +1457,7 @@ static void perf_build(void)
             p->drone.steps=0x55555555u;
             for(int s=0;s<NSTEPS;s++) { p->drone.note[s]=(uint8_t)(48+(s%7)); p->drone.velocity[s]=96; }
         } else if(i==1) {
-            p->drone.steps=0x00010001u;
+            p->drone.steps=(1u << 16) | 1u;
             p->drone.note[0]=36; p->drone.note[16]=48;
         }
     }
