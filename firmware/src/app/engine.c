@@ -136,7 +136,7 @@ int engine_nparams(int t, int v)
     switch (t) {
     case T_909: return drum909_nparams(v);
         case T_303: return bass303_nparams();
-    case T_DRONE: return 1;                                /* Level, Pitch, Filter (sends: the mixer's; the rest: the pattern's) */
+    case T_DRONE: return DRONE_NPARAMS;
     case T_FX: {
         const int n = fxbus_nparams() - v * NPARAMS_MAX;
         return v < 0 || n < 0 ? 0 : n > NPARAMS_MAX ? NPARAMS_MAX : n;
@@ -450,7 +450,7 @@ int engine_cc_chan(int role) { return role < NPARTS ? seq.ch[role] : cc_mix; }
 int engine_cc_param(int role, int cc, int *t, int *v, int *i)
 {
     uint32_t k;
-    int p = -1, kit;
+    int p = -1;
     *v = 0;
     if (role < NPARTS)
         for (k = 0; k < MX_NPARAMS; k++)
@@ -909,7 +909,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
         {
             PROF_T(pt);
             seq_advance(&seq, k, &SINK);
-            PROF_ADD(7, pt);
+            PROF_ADD(PR_SEQ, pt);
         }
         done += k;
     }
@@ -936,23 +936,6 @@ void engine_render(int32_t *out_lr, uint32_t n)
             eng_peak[p] = (uint16_t)q;
         part_peak[p] = 0.0f;
     }
-}
-
-/* -------------------------------------------------------------- loops --- */
-/* a user loop's length in bars: 1, 2, 4 or 8, whichever puts its tempo nearest 120 BPM
- * inside 80..180 (breaks are recorded at their own tempo; the player stretches to ours) */
-static uint8_t loop_bars(uint32_t ns, uint32_t rate)
-{
-    float sec = (float)ns / (float)(rate ? rate : 22050u), best = 1e9f;
-    uint8_t bars = 1, b;
-    for (b = 1; b <= 8; b = (uint8_t)(b * 2)) {
-        float bpm = (float)b * 240.0f / sec, d = bpm > 120.0f ? bpm - 120.0f : 120.0f - bpm;
-        if (bpm >= 80.0f && bpm <= 180.0f && d < best) {
-            best = d;
-            bars = b;
-        }
-    }
-    return bars;
 }
 
 void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t *base)
