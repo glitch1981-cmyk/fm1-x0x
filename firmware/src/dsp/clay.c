@@ -12,12 +12,13 @@ static const char *const CLAY_ON_NAMES[] = {"OFF", "ON", 0};
 static const char *const CLAY_RUN_NAMES[] = {"SONG", "FREE", 0};
 static const char *const CLAY_RATE_NAMES[] = {"HOLD", "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64", 0};
 static const char *const CLAY_SHAPE_NAMES[] = {"SINE", "RAMP", "TRI", "PULSE", "RANDOM", "HOLD", 0};
+static const char *const CLAY_DEST_NAMES[] = {"LEVEL", "ROOT", "CHOIR", "DETUNE", "PARTS", "TILT", "BREATH", "COLOR", "MOTION", "TIDE", "CUTOFF", "RESO", "ATTACK", "RELEASE", "GRAIN", "DRIFT", 0};
 static const x0x_param_t CLAY_GLOBAL_P[CLAY_GLOBAL_N] = {
     {"ON", 1, 0, CLAY_ON_NAMES}, {"OCT", 3, 1, 0}, {"RATE", CLAY_RATE_N - 1, 0, CLAY_RATE_NAMES},
     {"RUN", 1, 0, CLAY_RUN_NAMES}, {"PITCH", 60, 24, 0}, {"SEED", 127, 37, 0}
 };
 static const x0x_param_t CLAY_MOD_P[CLAY_FIELDS] = {
-    {"DEST", 15, 10, 0}, {"SHAPE", CLAY_SH_N - 1, 0, CLAY_SHAPE_NAMES},
+    {"DEST", 15, 10, CLAY_DEST_NAMES}, {"SHAPE", CLAY_SH_N - 1, 0, CLAY_SHAPE_NAMES},
     {"EUCLID", 16, 4, 0}, {"AMOUNT", 127, 0, 0}, {"DECAY", 127, 80, 0},
     {"RATE", CLAY_RATE_N - 1, 4, CLAY_RATE_NAMES}
 };
