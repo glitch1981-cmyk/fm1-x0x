@@ -60,7 +60,7 @@ linked (a `double` crept in) and checks the image, RAM and pool sizes.
 ## Tests
 
 ```
-tests/run_tests.sh
+X0X_SKIP_SCENARIOS=1 tests/run_tests.sh
 ```
 
 Runs, on the build machine: the maths library against libm; the sequencer and TB-3PO
