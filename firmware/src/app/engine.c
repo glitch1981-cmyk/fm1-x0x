@@ -855,7 +855,6 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         if (clay_was_on) {
             drone_note_off(&drone);
             clay_was_on = 0;
-    clay_manual_gate = 0;
             clay_note = -1;
             clay_manual_gate = 0;
         }
@@ -1006,6 +1005,7 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     clay_init(&clay_st, 0x4C415931u);
     clay_root_note = base ? base->v[T_DRONE][0][DRONE_ROOT] : 48;
     clay_was_on = 0;
+    clay_manual_gate = 0;
     fxbus_init(&fx, dly_buf, DLY_LEN);
     master_init(&mst);
     seq_init(&seq, patterns);
