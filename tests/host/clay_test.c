@@ -28,6 +28,7 @@ int main(void)
     CHECK(clay_param(1, CLAY_SHAPE)->max == 54, "all 55 original shapes are selectable");
     CHECK(clay_param(1, CLAY_EUCLID)->max == 25, "all 26 Euclid/FUSE patterns are selectable");
     CHECK(clay_param(1, CLAY_MOD_RATE)->max == 25, "HOLD plus all 25 original rate grids are selectable");
+    CHECK(clay_param(0, CLAY_RATE)->max == 25, "Drone RATE exposes HOLD plus all 25 JIANT timing grids");
     CHECK(clay_param(1, CLAY_SHAPE)->names[0][0] == 'K', "XOX shape page keeps HITS first");
     CHECK(clay_param(1, CLAY_SHAPE)->names[12][0] == 'S', "SINE follows the 12 HIT shapes");
     for (i = 0; i < CLAY_MODS; ++i) {
@@ -55,6 +56,29 @@ int main(void)
         CHECK(a[i] >= -1.0f && a[i] <= 1.0f, "modulation output is bounded");
     }
     CHECK(s.last_hit[0] == 1u, "HOLD triggers its gesture once");
+
+    /* The Drone's global RATE uses the same 25 JIANT grids; HOLD never re-strikes. */
+    clay_reset(&s);
+    c.global[CLAY_ON] = 1;
+    c.global[CLAY_RATE] = CLAY_RATE_HOLD;
+    {
+        unsigned hits = 0;
+        for (i = 0; i < 120u; ++i) {
+            clay_process(&c, &s, 120.0f, 256u, a);
+            hits += s.drone_hit != 0;
+        }
+        CHECK(hits == 0u, "Drone RATE HOLD does not re-strike");
+    }
+    clay_reset(&s);
+    c.global[CLAY_RATE] = 10; /* 1/32D, a JIANT dotted grid */
+    {
+        unsigned hits = 0;
+        for (i = 0; i < 120u; ++i) {
+            clay_process(&c, &s, 120.0f, 256u, a);
+            hits += s.drone_hit != 0;
+        }
+        CHECK(hits > 0u, "Drone RATE supports JIANT dotted and triplet grids");
+    }
 
     /* Physical Drone keys strike the selected lane; REC stores a 32-step line. */
     clay_reset(&s);
