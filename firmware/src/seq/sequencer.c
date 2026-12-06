@@ -62,7 +62,7 @@ static bpart_t *bpart(const seq_t *s, int b) { return &s->pat[s->ppat[TRK_BASS0 
 
 int seq_part_len(const seq_t *s, int t)
 {
-    int n = is_drum(t) ? dpart(s, t)->len : t == TRK_BRK ? 16 : bpart(s, t - TRK_BASS0)->len;
+    int n = is_drum(t) ? dpart(s, t)->len : is_bass(t) ? bpart(s, t - TRK_BASS0)->len : NSTEPS;
     return n < 1 ? 1 : n > NSTEPS ? NSTEPS : n;
 }
 
@@ -349,8 +349,8 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
     }
     if (wrapped && bass)
         auto_mutate(s, t - TRK_BASS0);
-    if (wrapped && (t == TRK_BRK || is_drum(t)))   /* (the 303s count theirs in auto_mutate) */
-        tr->bars++;
+    if ((t == TRK_BRK && p == 16) || (wrapped && (t == TRK_BRK || is_drum(t))))
+        tr->bars++;                              /* BREAK counts its two 16th-note bars separately */
     if (changed & 1u)                                /* the 909's new pattern: its passes from 1 again, as */
         tr->bars = 0;                                /* restart() does for the others (probability cycles) */
     tr->pos = (uint8_t)p;
