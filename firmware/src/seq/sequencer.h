@@ -50,13 +50,13 @@
 #include "pattern.h"
 
 #define FS 44100u
-#define TRK_DRUM 0                    /* + kit: 0 = 909, 1 = 808 */
+#define TRK_DRUM 0
 #define TRK_BASS0 NKIT
-#define TRK_BRK (NKIT + NBASS)
+#define TRK_DRONE (NKIT + NBASS)
 #define NTRACKS (NKIT + NBASS + 1)
-/* mute bits: kit k voice v = k * NDRUM + v; then 303 A, 303 B, BREAK */
+/* mute bits: 909 voices, 303 A, 303 B, Drone */
 #define MUTE_BASS0 (NKIT * NDRUM)
-#define MUTE_BRK (MUTE_BASS0 + NBASS)
+#define MUTE_DRONE (MUTE_BASS0 + NBASS)
 
 /* the mute bits of part p (a drum machine: all its voices) */
 static inline uint32_t seq_part_mask(int p)

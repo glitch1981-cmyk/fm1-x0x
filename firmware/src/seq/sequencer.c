@@ -178,7 +178,7 @@ static void fire_drum(seq_t *s, int k, int p, const seq_sink_t *o)
         if (s->send_notes && s->ch[k] != SEQ_CH_OFF) {
             uint8_t mv = (uint8_t)(vel * 127.0f);
             midi(o, (uint8_t)(0x90 | s->ch[k]), GM_DRUM[v], mv);
-            midi(o, (uint8_t)(0x80 | s->ch[k]), GM_DRUM[k][v], 0);
+            midi(o, (uint8_t)(0x80 | s->ch[k]), GM_DRUM[v], 0);
         }
     }
 }

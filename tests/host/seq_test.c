@@ -25,10 +25,10 @@ static void log_ev(int k, int a, int b, int c, int d)
 static int s_drum(void *x, int k, int v, float vel) { (void)x; log_ev(E_DRUM, k * 100 + v, (int)(vel * 127.0f + 0.5f), 0, 0); return 1; }
 static void s_on(void *x, int p, int n, int acc, int sl) { (void)x; log_ev(E_ON, p, n, acc, sl); }
 static void s_off(void *x, int p) { (void)x; log_ev(E_OFF, p, 0, 0, 0); }
-static void s_brk(void *x, int s16, int bar, float spb, int en) { (void)x; log_ev(E_BRK, s16, bar, (int)spb, en); }
-static void s_brkstop(void *x) { (void)x; log_ev(E_BRKSTOP, 0, 0, 0, 0); }
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2) { (void)x; log_ev(E_MIDI, st, d1, d2, 0); }
-static const seq_sink_t SINK = {s_drum, s_on, s_off, s_brk, s_brkstop, s_midi, 0, 0};
+static void s_drone_on(void *x, int note, float vel) { (void)x; log_ev(E_BON, note, (int)(vel * 127), 0, 0); }
+static void s_drone_off(void *x) { (void)x; log_ev(E_BOFF, 0, 0, 0, 0); }
+static const seq_sink_t SINK = {s_drum, s_on, s_off, s_drone_on, s_drone_off, s_midi, 0, 0};
 
 static seq_t S;
 static pattern_t P[NPAT];
@@ -868,35 +868,7 @@ static void test_all_tracks_32_steps(void)
     printf("  32-step maximum: 909, 808, 303 A and 303 B fire step 32; BREAK remains 16ths/bar\n");
 }
 
-static void test_break_clock(void)
-{
-    int i, k;
-    reset();
-    S.bpm = 170.0f;
-    P[0].drum[0].rate = RATE_16T;                                /* the break stays on 16ths regardless */
-    P[0].drum[0].len = 12;
-    P[0].brk.steps = 0x00FFu;                                 /* first half of the bar */
-    seq_start(&S);
-    run(44100 * 3);
-    for (i = 0, k = 0; (i = find(E_BRK, -1, i)) >= 0; i++, k++) {
-        CHECK(evs[i].a == k % 16, "break step %d is %d", k, evs[i].a);
-        CHECK(evs[i].b == k / 16, "break bar %d", evs[i].b);
-        CHECK(evs[i].d == (k % 16 < 8), "break step %d enabled=%d", k, evs[i].d);
-    }
-    CHECK(k > 16 * 2, "break clocked %d times", k);
-    seq_stop(&S);
-    run(256);
-    CHECK(find(E_BRKSTOP, -1, 0) >= 0, "break told to stop");
-    printf("  break clock: %d 16ths, bars counted, step mask honoured\n", k);
-}
 
-/* ---- TB-3PO against schwung-tb3po: include its plugin source and call its generator */
-#ifdef REF_TB3PO
-#define move_plugin_init_v2 ref_move_plugin_init_v2
-#define slot_init_defaults ref_slot_init_defaults
-#define generate_pattern ref_generate_pattern
-#define mutate_pattern ref_mutate_pattern
-#include REF_TB3PO
 static void test_tb3po_matches_reference(void)
 {
     int seed, len, i, same = 0, total = 0;
@@ -981,7 +953,6 @@ int main(void)
     test_ext_cue_together();
     test_ext_tempo_steady();
     test_all_tracks_32_steps();
-    test_break_clock();
     test_transport_batch();
 #ifdef REF_TB3PO
     test_tb3po_matches_reference();
