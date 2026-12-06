@@ -742,9 +742,11 @@ __attribute__((noinline)) static void add_glide(float *dst, const float *src, gl
 /* each part's gains: dry left and right, its reverb and delay sends, and (drums) the voices' own sends */
 enum { GL_L, GL_R, GL_REV, GL_DLY, GL_VREV, GL_VDLY, GL_N };
 static glide_t mix_glide[NPARTS][GL_N] = {
-    {{-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}}, {{-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}},
-    {{-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}}, {{-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}},
-    {{-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}}};
+    {{-1,0},{-1,0},{-1,0},{-1,0},{-1,0},{-1,0}},
+    {{-1,0},{-1,0},{-1,0},{-1,0},{-1,0},{-1,0}},
+    {{-1,0},{-1,0},{-1,0},{-1,0},{-1,0},{-1,0}},
+    {{-1,0},{-1,0},{-1,0},{-1,0},{-1,0},{-1,0}}
+};
 static void mix_targets(int p, float g)                     /* g: the part level */
 {
     glide_set(&mix_glide[p][GL_L], g * mix_pl[p]);
