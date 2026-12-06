@@ -9,7 +9,7 @@
 #define CLAY_MOD_RATE_N 26
 
 enum {
-    CLAY_ON, CLAY_OCT, CLAY_RATE, CLAY_RUN, CLAY_PITCH, CLAY_SEED,
+    CLAY_ON, CLAY_OCT, CLAY_RATE, CLAY_RUN, CLAY_PITCH, CLAY_SEED, CLAY_KEYS,
     CLAY_GLOBAL_N
 };
 enum {
@@ -42,6 +42,8 @@ typedef struct {
     uint32_t beat_q16;
     clay_gesture_state_t gesture;
     clay_gesture_out_t gesture_out;
+    uint32_t key_line[CLAY_MODS];
+    uint8_t key_line_active[CLAY_MODS];
 } clay_state_t;
 
 const x0x_param_t *clay_param(int voice, int index);
@@ -49,5 +51,7 @@ void clay_set_param(clay_config_t *cfg, int voice, int index, int value);
 void clay_defaults(clay_config_t *cfg);
 void clay_init(clay_state_t *st, uint32_t seed);
 void clay_reset(clay_state_t *st);
+void clay_key_strike(const clay_config_t *cfg, clay_state_t *st,
+                     int mod, int key, int velocity, int record);
 void clay_process(const clay_config_t *cfg, clay_state_t *st,
                   float bpm, uint32_t frames, float out[CLAY_MODS]);
