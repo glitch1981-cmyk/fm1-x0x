@@ -69,6 +69,48 @@ static int find(int kind, int a, int from)
     return -1;
 }
 
+static void test_grids_accent_is_per_voice(void)
+{
+    int i, bd = -1, sd = -1, hh = -1;
+    reset();
+    P[0].drum[0].hit[0][0] = 1u;
+    P[0].drum[0].hit[1][0] = 1u;
+    P[0].drum[0].hit[7][0] = 1u;
+    P[0].grids_accent[0][0] = 1u;       /* Grids accents only the kick */
+    seq_start(&S);
+    run(1000);
+    for (i = 0; i < nev; ++i) {
+        if (evs[i].kind != E_DRUM)
+            continue;
+        if (evs[i].a == 0) bd = evs[i].b;
+        if (evs[i].a == 1) sd = evs[i].b;
+        if (evs[i].a == 7) hh = evs[i].b;
+    }
+    CHECK(bd == 127, "Grids kick accent should reach only BD (got %d)", bd);
+    CHECK(sd == 88, "unaccented SD should retain native velocity (got %d)", sd);
+    CHECK(hh == 88, "unaccented HH should retain native velocity (got %d)", hh);
+
+    reset();
+    P[0].drum[0].hit[0][0] = 1u;
+    P[0].drum[0].hit[1][0] = 1u;
+    P[0].drum[0].hit[7][0] = 1u;
+    P[0].grids_accent[2][0] = 1u;       /* Grids accents only the hi-hat */
+    seq_start(&S);
+    run(1000);
+    bd = sd = hh = -1;
+    for (i = 0; i < nev; ++i) {
+        if (evs[i].kind != E_DRUM)
+            continue;
+        if (evs[i].a == 0) bd = evs[i].b;
+        if (evs[i].a == 1) sd = evs[i].b;
+        if (evs[i].a == 7) hh = evs[i].b;
+    }
+    CHECK(bd == 88, "unaccented BD should retain native velocity (got %d)", bd);
+    CHECK(sd == 88, "unaccented SD should retain native velocity (got %d)", sd);
+    CHECK(hh == 127, "Grids hi-hat accent should reach only HH (got %d)", hh);
+    printf("  Grids accents: BD / SD / HH stay independent\\n");
+}
+
 static void test_drum_timing(void)
 {
     int i, k, n = 0;
@@ -875,6 +917,7 @@ static void test_transport_batch(void)
 
 int main(void)
 {
+    test_grids_accent_is_per_voice();
     test_drum_timing();
     test_swing_and_rates();
     test_swing_grid();
