@@ -18,7 +18,7 @@ enum {
 };
 
 typedef struct {
-    float p[DRONE_NPARAMS], target[DRONE_NPARAMS];
+    float p[DRONE_NPARAMS], target[DRONE_NPARAMS], mod[DRONE_NPARAMS];
     float phase[3], partial_x[8], partial_y[8];
     float partial_c[8], partial_s[8], partial_amp[8];
     float res_y1[3], res_y2[3], res_c1[3], res_c2[3], res_g[3];
@@ -34,6 +34,7 @@ typedef struct {
 const x0x_param_t *drone_param(int i);
 void drone_init(drone_t *d);
 void drone_set(drone_t *d, int i, int value);
+void drone_modulate(drone_t *d, int i, float amount);
 void drone_note_on(drone_t *d, int note, float velocity);
 void drone_note_off(drone_t *d);
 void drone_trigger(drone_t *d, float velocity);
