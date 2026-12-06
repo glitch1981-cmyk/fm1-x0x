@@ -275,226 +275,8 @@ static int load_stream_format(int n, uint32_t prev, uint32_t format, uint32_t ra
     return 0;
 }
 
-/* ---- previous packed stream: 64-step patterns and 64-step motion lanes ---------------------- */
-
-#define NSTEPS_OLD 64
-typedef struct {
-    uint32_t hit[NDRUM][2];
-    uint32_t accent[2];
-    uint8_t len, rate, rsv[2];
-} dpart64_t;
-typedef struct {
-    bstep_t step[NSTEPS_OLD];
-    uint8_t len, rate, dir, transpose;
-    tb3po_cfg_t gen;
-} bpart64_t;
-typedef struct {
-    uint32_t steps;
-    uint8_t set[BRK_NSET];
-    uint8_t slot_a, slot_b, rsv[2];
-    uint8_t slice[16];
-} brkpart64_t;
-typedef struct {
-    dpart64_t drum[NKIT];
-    bpart64_t bass[NBASS];
-    brkpart64_t brk;
-    uint8_t swing, rsv[3];
-} pattern64_t;
-typedef struct {
-    uint8_t used, gen, pat, part, t, v, i, rsv;
-    uint8_t val[NSTEPS_OLD];
-} lane64_t;
-typedef struct {
-    song_t song;
-    lane64_t lane[NLANE];
-} arrange64_t;
-typedef struct {
-    pattern64_t pat[NPAT];
-    arrange64_t arr;
-} project_data64_t;
-#define RAW_LEN_OLD ((uint32_t)sizeof(project_data64_t))
-typedef char legacy_raw_fits[(sizeof(project_data64_t) <= sizeof proj.legacy_raw) ? 1 : -1];
-
-static uint8_t clamp_len32(uint8_t len)
-{
-    return len < 1u ? 1u : len > NSTEPS ? NSTEPS : len;
-}
-
-static void pattern_from64(pattern_t *p, const pattern64_t *o)
-{
-    int k, s, v;
-    for (k = 0; k < NKIT; k++) {
-        for (v = 0; v < NDRUM; v++)
-            p->drum[k].hit[v][0] = o->drum[k].hit[v][0];
-        p->drum[k].accent[0] = o->drum[k].accent[0];
-        p->drum[k].len = clamp_len32(o->drum[k].len);
-        p->drum[k].rate = o->drum[k].rate;
-    }
-    for (k = 0; k < NBASS; k++) {
-        for (s = 0; s < NSTEPS; s++)
-            p->bass[k].step[s] = o->bass[k].step[s];
-        p->bass[k].len = clamp_len32(o->bass[k].len);
-        p->bass[k].rate = o->bass[k].rate;
-        p->bass[k].dir = o->bass[k].dir;
-        p->bass[k].transpose = o->bass[k].transpose;
-        p->bass[k].gen = o->bass[k].gen;
-    }
-    p->brk.steps = o->brk.steps;
-    for (k = 0; k < BRK_NSET; k++)
-        p->brk.set[k] = o->brk.set[k];
-    p->brk.slot_a = o->brk.slot_a;
-    p->brk.slot_b = o->brk.slot_b;
-    for (s = 0; s < 16; s++)
-        p->brk.slice[s] = o->brk.slice[s];
-    p->swing = o->swing;
-}
-
-/* The old stream is decompressed into the project's union, then compacted in place.
- * Copy forward: every current destination is before the corresponding old source. */
-static void compact_stream2(void)
-{
-    project_data64_t *old = (project_data64_t *)(void *)proj.legacy_raw;
-    int i, b, s;
-    for (i = 0; i < NPAT; i++) {
-        pattern64_t src;
-        for (b = 0; b < (int)sizeof src; b++)
-            ((uint8_t *)&src)[b] = ((const uint8_t *)&old->pat[i])[b];
-        pattern_from64(&proj.pat[i], &src);
-    }
-    proj.arr.song = old->arr.song;
-    for (i = 0; i < NLANE; i++) {
-        lane64_t src;
-        lane_t *dst = &proj.arr.lane[i];
-        for (b = 0; b < (int)sizeof src; b++)
-            ((uint8_t *)&src)[b] = ((const uint8_t *)&old->arr.lane[i])[b];
-        dst->used = src.used;
-        dst->gen = src.gen;
-        dst->pat = src.pat;
-        dst->part = src.part;
-        dst->t = src.t;
-        dst->v = src.v;
-        dst->i = src.i;
-        dst->rsv = 0;
-        for (s = 0; s < NSTEPS; s++)
-            dst->val[s] = src.val[s];
-    }
-    for (i = 0; i < NSTREAM; i++)
-        stored_known[STREAM_OBJ[i]] = 0;             /* rewrite all four objects in stream format 3 */
-    packed_len = 0;
-}
-
-/* ---- format 1: 16 patterns of 32 steps, 32-step lanes ---------------------------------------- */
-
-#define NSTEPS1 32
-#define NPAT1 16
-typedef struct {
-    uint32_t hit[NDRUM];
-    uint32_t accent;
-    uint8_t len, rate, rsv[2];
-} dpart1_t;
-typedef struct {
-    bstep_t step[NSTEPS1];
-    uint8_t len, rate, dir, transpose;
-    tb3po_cfg_t gen;
-} bpart1_t;
-typedef struct {
-    uint32_t steps;
-    uint8_t set[BRK_NSET];
-    uint8_t slot_a, slot_b, rsv[2];
-} brkpart1_t;
-typedef struct {
-    dpart1_t drum[NKIT];
-    bpart1_t bass[NBASS];
-    brkpart1_t brk;
-    uint8_t swing, rsv[3];
-} pattern1_t;
-typedef struct {
-    uint8_t used, gen, pat, part, t, v, i, rsv;
-    uint8_t val[NSTEPS1];
-} lane1_t;
-#define ARR1_LEN (sizeof(song_t) + NLANE * sizeof(lane1_t))
-#define ARR1_A (PLAT_STORE_MAX - 4u)                 /* format 1's arrangement bytes in OBJ_SONG; the rest in OBJ_MOTION */
-typedef char arr1_room[(ARR1_LEN <= sizeof(arrange_t)) ? 1 : -1];   /* it unpacks in proj.arr */
-
-static void pattern_from1(pattern_t *p, const pattern1_t *o)
-{
-    int k, s, v;
-    for (k = 0; k < NKIT; k++) {
-        for (v = 0; v < NDRUM; v++)
-            p->drum[k].hit[v][0] = o->drum[k].hit[v];
-        p->drum[k].accent[0] = o->drum[k].accent;
-        p->drum[k].len = o->drum[k].len;
-        p->drum[k].rate = o->drum[k].rate;
-    }
-    for (k = 0; k < NBASS; k++) {
-        for (s = 0; s < NSTEPS1; s++)
-            p->bass[k].step[s] = o->bass[k].step[s];
-        p->bass[k].len = o->bass[k].len;
-        p->bass[k].rate = o->bass[k].rate;
-        p->bass[k].dir = o->bass[k].dir;
-        p->bass[k].transpose = o->bass[k].transpose;
-        p->bass[k].gen = o->bass[k].gen;
-    }
-    p->brk.steps = o->brk.steps;
-    for (k = 0; k < BRK_NSET; k++)
-        p->brk.set[k] = o->brk.set[k];
-    p->brk.slot_a = o->brk.slot_a;
-    p->brk.slot_b = o->brk.slot_b;
-    p->swing = o->swing;
-}
-
-/* OBJ_PAT0 + OBJ_PAT1, format 1 (eight patterns each) onto patterns 1-16 (the defaults are in place) */
-static int load_patterns1(void)
-{
-    int h, i;
-    for (h = 0; h < 2; h++) {
-        int n = plat_store_load(h ? OBJ_PAT1 : OBJ_PAT0, io_buf, sizeof io_buf);
-        if (n != (int)(8u * sizeof(pattern1_t) + 4u) || get32(io_buf) != PROJ_FORMAT_OLD)
-            return -1;
-        for (i = 0; i < 8; i++) {
-            pattern1_t o;
-            uint32_t b;
-            for (b = 0; b < sizeof o; b++)
-                ((uint8_t *)&o)[b] = io_buf[4u + (uint32_t)i * sizeof o + b];
-            pattern_from1(&proj.pat[h * 8 + i], &o);
-        }
-    }
-    return 0;
-}
-
-/* OBJ_SONG + OBJ_MOTION, format 1: the song as it is, the lanes kept at 32 steps (in place, last
- * first: lane k's new place never reaches below its old one) */
-static int load_arrange1(void)
-{
-    uint8_t *a = (uint8_t *)&proj.arr;
-    int k, i;
-    if (load_obj(OBJ_SONG, a, ARR1_A) || load_obj(OBJ_MOTION, a + ARR1_A, ARR1_LEN - ARR1_A))
-        return -1;
-    for (k = NLANE - 1; k >= 0; k--) {
-        lane1_t o;
-        lane_t *l = &proj.arr.lane[k];
-        uint32_t b;
-        for (b = 0; b < sizeof o; b++)
-            ((uint8_t *)&o)[b] = a[sizeof(song_t) + (uint32_t)k * sizeof o + b];
-        l->used = o.used;
-        l->gen = o.gen;
-        l->pat = o.pat;
-        l->part = o.part;
-        l->t = o.t;
-        l->v = o.v;
-        l->i = o.i;
-        l->rsv = 0;
-        for (i = 0; i < NSTEPS; i++)
-            l->val[i] = i < NSTEPS1 ? o.val[i] : MOT_NONE;
-    }
-    stored_known[OBJ_SONG] = stored_known[OBJ_MOTION] = 0;   /* the next save writes the stream */
-    return 0;
-}
-
 /* ---- load, save ----------------------------------------------------------------------------- */
 
-/* the 909 SD gained DECAY at pot 3: what was 3.. (LEVEL, DRIVE, DIST, REV, DLY, PAN) moves up one,
- * the knobs' motion with it, and DECAY takes its default (9W9's 340 ms) */
 static void sound_rev1(void)
 {
     uint8_t *sd = proj.sound.v[T_909][DR_SD];
@@ -509,8 +291,6 @@ static void sound_rev1(void)
     }
 }
 
-/* the master's one-knob COMP and FILTER and the delay's TAPE arrived: each set to its nearest to what
- * the details say (the details themselves stay, and are applied after: the sound is as it was) */
 static void sound_rev2(void)
 {
     uint8_t *m = proj.sound.v[T_MST][0];
@@ -522,12 +302,6 @@ static void sound_rev2(void)
     proj.sound.v[T_FX][1][0] = (uint8_t)(proj.sound.v[T_FX][0][FX_DL_TYPE] ? 16 + proj.sound.v[T_FX][0][FX_DL_WEAR] * 111 / 127 : 0);
 }
 
-/* rev 7: the 303's drive rescaled (Volume after it; bass303.c). Each 303's DRIVE and VOLUME move to
- * the values that sound as they did (bass303_pre_rescale), which depend on both and on the type. So
- * on each step where a lane sets any of the three, the step's own type, Volume and Drive (its lanes'
- * values, else the pots') are mapped together. Each new value goes in its pot's lane where that lane
- * had a value, or where it differs from the pot's own migrated value; a lane the pot lacks is made
- * then, if the pool has room (otherwise that step plays the pot's migrated value) */
 static void sound_rev7(void)
 {
     lane_t *L = proj.arr.lane;
@@ -573,8 +347,6 @@ static void sound_rev7(void)
     }
 }
 
-/* a BD gained REV and DLY before its PAN (909: 8 -> 10, 808: 7 -> 9): the pan and its motion move, the sends start
- * at none (as the kick had) */
 static void sound_bd_sends(int t, int pan)            /* (rev 3: the 909's at 8; rev 4: the 808's at 7) */
 {
     uint8_t *bd = proj.sound.v[t][0];
@@ -622,74 +394,36 @@ int project_load(void)
     if (!sound_ok)
         bad = 1;
     n = plat_store_load(OBJ_PAT0, io_buf, sizeof io_buf);
-    if (n >= 4 && (get32(io_buf) == PROJ_STREAM || get32(io_buf) == PROJ_STREAM_OLD)) {
-        uint32_t format = get32(io_buf), raw_len;
-        uint8_t *raw;
-        int ok, b;
-        raw_len = format == PROJ_STREAM_OLD ? RAW_LEN_OLD : RAW_LEN;
-        raw = format == PROJ_STREAM_OLD ? (uint8_t *)proj.legacy_raw : (uint8_t *)&proj + RAW_OFF;
-        ok = load_stream_format(n, 0, format, raw_len, raw) == 0;
-        if (!ok) {                                  /* a torn save: try the previous object copies */
+    if (n >= 4 && get32(io_buf) == PROJ_STREAM) {
+        int ok = load_stream_format(n, 0, PROJ_STREAM, RAW_LEN, (uint8_t *)&proj + RAW_OFF) == 0;
+        if (!ok) {
             uint32_t prev;
+            int b;
             for (b = 1; b <= NSTREAM && !ok; b++)
                 for (prev = 1; prev < (1u << NSTREAM) && !ok; prev++) {
-                    uint32_t candidate;
                     if ((uint32_t)__builtin_popcount(prev) != (uint32_t)b)
                         continue;
                     n = stream_obj_load(0, prev);
-                    candidate = n >= 4 ? get32(io_buf) : 0;
-                    if (candidate != PROJ_STREAM && candidate != PROJ_STREAM_OLD)
+                    if (n < 4 || get32(io_buf) != PROJ_STREAM)
                         continue;
-                    raw_len = candidate == PROJ_STREAM_OLD ? RAW_LEN_OLD : RAW_LEN;
-                    raw = candidate == PROJ_STREAM_OLD ? (uint8_t *)proj.legacy_raw : (uint8_t *)&proj + RAW_OFF;
-                    ok = load_stream_format(n, prev, candidate, raw_len, raw) == 0;
-                    if (ok)
-                        format = candidate;
+                    ok = load_stream_format(n, prev, PROJ_STREAM, RAW_LEN, (uint8_t *)&proj + RAW_OFF) == 0;
                 }
         }
-        if (!ok) {                                /* nothing checks out: the defaults, not garbage */
-            patterns_defaults();
-            arrange_defaults();
-            bad = 1;
-        } else if (format == PROJ_STREAM_OLD) {
-            compact_stream2();
-        }
+        if (!ok) { patterns_defaults(); arrange_defaults(); bad = 1; }
     } else {
-        if (load_patterns1()) {                       /* half a set is no set: the defaults */
-            patterns_defaults();
-            bad = 1;
-        }
-        /* the song and the lanes: absent in a project saved before they existed, which is no fault */
-        if (load_arrange1())
-            arrange_defaults();
-        stored_known[OBJ_PAT0] = stored_known[OBJ_PAT1] = 0;
+        patterns_defaults();
+        arrange_defaults();
+        bad = 1;
     }
     if (proj.arr.song.len > NSONG)
         proj.arr.song.len = NSONG;
-    /* Migrate the sound only now, after the pattern stream is loaded: the BD-sends revisions also move
-     * motion lanes, and loading the stream (which holds the lanes) would undo that. */
-    if (sound_ok && proj.set.snd_rev < 3)             /* before the 909 BD's sends: its pan moves up two */
-        sound_bd_sends(T_909, 8);                     /* (first: the pans' own fixes below see the new place) */
-    if (sound_ok && proj.set.snd_rev < 4)             /* the 808 BD's, the same */
-        sound_bd_sends(T_808, 7);
-    if (proj.set.stereo < 1)                          /* saved mono: no pans there (zeros = hard left) */
-        for (i = 0; i < NPARTS; i++)
-            proj.sound.v[T_MIX][i][MX_PAN] = 64;
-    if (proj.set.stereo < 2)                          /* saved before the drum voices had pans */
-        engine_sound_centre_drum_pans(&proj.sound);
+    if (proj.arr.song.len > NSONG)
+        proj.arr.song.len = NSONG;
+    for (i = 0; i < NPARTS; i++)
+        proj.sound.v[T_MIX][i][MX_PAN] = 64;
+    engine_sound_centre_drum_pans(&proj.sound);
     proj.set.stereo = PROJ_STEREO;
-    if (sound_ok && proj.set.snd_rev < 1)             /* saved before the 909 SD's DECAY: its pots move up one */
-        sound_rev1();
-    if (sound_ok && proj.set.snd_rev < 2)             /* before the one-knob COMP, FILTER, TAPE */
-        sound_rev2();
-    if (sound_ok && proj.set.snd_rev < 5)             /* before the break's FILTER: off (its pot held a 0) */
-        proj.sound.v[T_BRK][0][2] = engine_param(T_BRK, 0, 2)->def;
-    if (sound_ok && proj.set.snd_rev < 6)             /* before PING WIDTH: PING-PONG on is full width, off 0 */
-        proj.sound.v[T_FX][FX_VOICE(FX_DL_WIDTH)][FX_INDEX(FX_DL_WIDTH)] =
-            proj.sound.v[T_FX][0][FX_DL_PING] ? 127 : 0;
-    if (sound_ok && proj.set.snd_rev < 7)             /* before the 303's drive was rescaled */
-        sound_rev7();
-    proj.set.snd_rev = PROJ_SND_REV;
+
     return bad ? -1 : 0;
 }
 
