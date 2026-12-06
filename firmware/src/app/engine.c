@@ -7,6 +7,7 @@
 #include "../dsp/fxbus.h"
 #include "../dsp/master.h"
 #include "../dsp/drone.h"
+#include "../dsp/clay.h"
 #include "../dsp/fastmath.h"
 
 #define POOL X0X_POOL
@@ -28,6 +29,9 @@ volatile uint32_t eng_scope_w;
 static drum909_t d909 POOL;
 static bass303_t b303[NBASS] POOL;
 static drone_t drone POOL;
+static clay_config_t clay_cfg POOL;
+static clay_state_t clay_st POOL;
+static uint8_t clay_was_on;
 static fxbus_t fx POOL;
 static master_t mst;
 #define DLY_LEN 88200
@@ -137,6 +141,7 @@ int engine_nparams(int t, int v)
     case T_909: return drum909_nparams(v);
         case T_303: return bass303_nparams();
     case T_DRONE: return DRONE_NPARAMS;
+    case T_CLAY: return clay_param(v, 0) ? (v == 0 ? CLAY_GLOBAL_N : CLAY_FIELDS) : 0;
     case T_FX: {
         const int n = fxbus_nparams() - v * NPARAMS_MAX;
         return v < 0 || n < 0 ? 0 : n > NPARAMS_MAX ? NPARAMS_MAX : n;
@@ -153,6 +158,7 @@ const x0x_param_t *engine_param(int t, int v, int i)
     case T_909: return drum909_param(v, i);
         case T_303: return bass303_param(i);
     case T_DRONE: return drone_param(i);
+    case T_CLAY: return clay_param(v, i);
     case T_FX: return fxbus_param(fx_param_at(v, i));
     case T_MIX: return (i >= 0 && i < MX_NPARAMS) ? &MIX_P[i] : 0;
     case T_MST: return master_param(i);
@@ -169,6 +175,7 @@ const char *engine_voice_name(int t, int v)
         case T_303: return v ? "303 B" : "303 A";
     case T_MIX: return (v >= 0 && v < NPARTS) ? PART_NAMES[v] : "";
     case T_DRONE: return "DRONE";
+    case T_CLAY: return v == 0 ? "CLAY" : (v == 1 ? "MOD 1" : v == 2 ? "MOD 2" : v == 3 ? "MOD 3" : "MOD 4");
     case T_FX: return "FX";
     case T_MST: return "MASTER";
     default: return "";
@@ -181,6 +188,7 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
     case T_909: drum909_set(&d909, v, i, val); break;
         case T_303: if (v >= 0 && v < NBASS) bass303_set(&b303[v], i, val); break;
     case T_DRONE: drone_set(&drone, i, val); break;
+    case T_CLAY: clay_set_param(&clay_cfg, v, i, val); break;
     case T_FX: fxbus_set(&fx, fx_param_at(v, i), val); break;
     case T_MIX:
         if (v < 0 || v >= NPARTS)
@@ -369,7 +377,7 @@ static void s_bon(void *x, int p, int note, int acc, int sl)
 }
 static void s_boff(void *x, int p) { (void)x; bass303_note_off(&b303[p]); }
 static void s_drone_on(void *x, int note, float velocity) { (void)x; drone_note_on(&drone, note, velocity); }
-static void s_drone_off(void *x) { (void)x; drone_note_off(&drone); }
+static void s_drone_off(void *x) { (void)x; if (!clay_cfg.global[CLAY_ON]) drone_note_off(&drone); }
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 {
     uint32_t cin = st >= 0xF0 ? 0x0Fu : (uint32_t)(st >> 4);
@@ -410,7 +418,7 @@ int engine_motion_part(int t, int v)
     switch (t) {
     case T_909: return PART_909;
         case T_303: return PART_303A + (v & 1);
-    case T_DRONE: return PART_DRONE;
+    case T_DRONE: case T_CLAY: return PART_DRONE;
     case T_MIX: return v < NPARTS ? v : PART_909;
     case T_PROB: return (v >> 4) < NPARTS ? v >> 4 : PART_909;
     default: return PART_909;                     /* FX, master: the bar */
@@ -644,7 +652,7 @@ static void midi_in(uint32_t pkt)
                     bass303_note_off(&b303[k]);
                     bass_held[k] = 0;
                 }
-            if (seq.ch[TRK_DRONE] == ch) drone_note_off(&drone);
+            if (seq.ch[TRK_DRONE] == ch && !clay_cfg.global[CLAY_ON]) drone_note_off(&drone);
         } else
             cc_in_put(pkt);                             /* the main loop's (ui.c midicc.c) */
         return;
@@ -667,7 +675,7 @@ static void midi_in(uint32_t pkt)
         }
     if (seq.ch[TRK_DRONE] == ch) {
         if (ty == 0x90) drone_note_on(&drone, d1, (float)d2 / 127.0f);
-        else if (ty == 0x80) drone_note_off(&drone);
+        else if (ty == 0x80 && !clay_cfg.global[CLAY_ON]) drone_note_off(&drone);
     }
 }
 
@@ -809,6 +817,33 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
     float *bb[NBASS] = {out_l, out_r};
     int idle[NBASS], b;
     uint32_t arg = n & 0xFFu, i, pt;
+    float clay_mod[DRONE_NPARAMS] = {0};
+    float clay_out[CLAY_MODS];
+    int cm;
+    if (clay_cfg.global[CLAY_ON]) {
+        if (!clay_was_on) {
+            int note = 48 + 12 * ((int)clay_cfg.global[CLAY_OCT] + 1) +
+                       (int)clay_cfg.global[CLAY_PITCH] - 24;
+            drone_note_on(&drone, note < 0 ? 0 : note > 127 ? 127 : note, 0.86f);
+            clay_reset(&clay_st);
+            clay_was_on = 1;
+        }
+        clay_process(&clay_cfg, &clay_st, seq_tempo_steady(&seq), n, clay_out);
+        for (cm = 0; cm < CLAY_MODS; ++cm) {
+            int dest = clay_cfg.mod[cm][CLAY_DEST];
+            if (dest >= 0 && dest < DRONE_NPARAMS)
+                clay_mod[dest] += clay_out[cm];
+        }
+        for (cm = 0; cm < DRONE_NPARAMS; ++cm)
+            drone_modulate(&drone, cm, clay_mod[cm] * 63.0f);
+    } else {
+        if (clay_was_on) {
+            drone_note_off(&drone);
+            clay_was_on = 0;
+        }
+        for (cm = 0; cm < DRONE_NPARAMS; ++cm)
+            drone_modulate(&drone, cm, 0.0f);
+    }
     int on2 = plat_cpu2_run(core2_job, arg | 0x100u);
     for (i = 0; i < n; i++)
         dry_l[i] = dry_r[i] = rev[i] = dly[i] = 0.0f;
@@ -949,6 +984,9 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     bass303_init(&b303[0]);
     bass303_init(&b303[1]);
     drone_init(&drone);
+    clay_defaults(&clay_cfg);
+    clay_init(&clay_st, 0x4C415931u);
+    clay_was_on = 0;
     fxbus_init(&fx, dly_buf, DLY_LEN);
     master_init(&mst);
     seq_init(&seq, patterns);
