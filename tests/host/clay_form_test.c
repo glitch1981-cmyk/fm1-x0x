@@ -82,6 +82,20 @@ int main(void)
         }
     }
 
-    puts("CLAY JIANT hash, Euclid/FUSE, 25-rate timing and all 55 gesture algorithms: PASS");
+    /* NOTE output is Q12 semitones; +OCT must resolve to exactly 12 semitones. */
+    {
+        clay_gesture_state_t st;
+        clay_gesture_out_t out;
+        uint8_t amount[4]={127,0,0,0}, decay[4]={127,0,0,0}, rate[4]={2,0,0,0};
+        int32_t sem_q12;
+        clay_gesture_reset(&st);
+        clay_gesture_spawn(&st,45u,0u,127u,100u,0u); /* +OCT */
+        clay_gesture_advance(&st,2048u,amount,decay,rate,&out);
+        CHECK(out.note_energy>0);
+        sem_q12=out.semitones*32767/out.note_energy;
+        CHECK(sem_q12>=12*4096-2 && sem_q12<=12*4096+2);
+    }
+
+    puts("CLAY JIANT hash, Euclid/FUSE, 25-rate timing, 55 gestures and NOTE pitch scale: PASS");
     return 0;
 }
