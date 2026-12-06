@@ -383,7 +383,7 @@ static void backup_service(uint32_t req)
 static void fm1_main(void)
 {
     int32_t knob = 512 * 16;
-    uint32_t last_frame = 0, k;
+    uint32_t last_frame = 0;
     uint8_t last_pat = 0xFF;
     {
         uint32_t f = irq_save();
@@ -395,16 +395,13 @@ static void fm1_main(void)
         irq_restore(f);
         if (flash_ok) {
             rs_boot();                              /* a restore's commit cut short by a power loss: finished */
-            fl_plain_window_init();                 /* user sample slots read as plaintext through XIP */
-            for (k = 0; k < SMP_USER_SLOTS; k++)
-                smp_user_scan(k);
             ota_boot_cleanup();
         }
     }
     lcd_init();
     palette_set(1);
     draw_text_box(0, 96, 240, &FONT_M, "X0X", C_HI, 1);
-    draw_text_box(0, 134, 240, &FONT_S, "909 808 303 303 BREAK", C_GRAY, 1);
+    draw_text_box(0, 134, 240, &FONT_S, "909 303 303 DRONE CLAY", C_GRAY, 1);
     if (x0x_dbg.magic != DBG_MAGIC) {
         memset(&x0x_dbg, 0, sizeof x0x_dbg);
         x0x_dbg.magic = DBG_MAGIC;
@@ -529,10 +526,6 @@ static void fm1_main(void)
 #if X0X_CDC
         cdc_task();
 #endif
-        if (seq.ppat[TRK_BRK] != last_pat) {        /* the break's new pattern may name other loops */
-            last_pat = seq.ppat[TRK_BRK];
-            engine_brk_loops();
-        }
         if (fm1_ms - last_frame >= 16u) {           /* ~60 frames/s at most; input in between */
             last_frame = fm1_ms;
             x0x_dbg.ui_frames++;
