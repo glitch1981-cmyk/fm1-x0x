@@ -118,14 +118,18 @@ static int save_buf(uint32_t obj, uint32_t n)
 static int load_obj(uint32_t obj, void *dst, uint32_t len)
 {
     int n = plat_store_load(obj, io_buf, sizeof io_buf);
-    uint32_t i;
-    if (n < 0 || (uint32_t)n != len + 4u ||
+    uint32_t i, copy_len;
+    /* A newer sound_t may append targets. Defaults were initialized before loading, so
+     * an older, shorter sound object safely leaves the appended target at its defaults. */
+    if (n < 4 || (uint32_t)n > len + 4u ||
         (get32(io_buf) != PROJ_FORMAT && get32(io_buf) != PROJ_FORMAT_OLD))
         return -1;
-    for (i = 0; i < len; i++)
+    copy_len = (uint32_t)n - 4u;
+    for (i = 0; i < copy_len; i++)
         ((uint8_t *)dst)[i] = io_buf[4u + i];
-    stored_known[obj] = 1;
-    stored_hash[obj] = hash_of(io_buf, len + 4u);
+    stored_known[obj] = (copy_len == len);
+    if (stored_known[obj])
+        stored_hash[obj] = hash_of(io_buf, (uint32_t)n);
     return 0;
 }
 
