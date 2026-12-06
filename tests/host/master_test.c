@@ -120,7 +120,7 @@ int main(void)
         CHECK(half > -12.0f && half < -6.5f, "parallel mix 50%%: %.2f dB, between wet -19.5 and dry -6", half);
     }
 
-    /* 5. PUMP: a kick ducks the mix by its depth, easing in over ~12 ms, then swells back */
+    /* 5. PUMP: the 909 kick ducks the mix by its depth, easing in over ~12 ms, then swells back */
     {
         float before, dip, later;
         setup(127, 0, 60, 60);                                           /* ratio 1:1: PUMP alone */
@@ -129,10 +129,10 @@ int main(void)
         sine(buf, N, -6.0f, 0);
         run(buf, 4410);
         before = peak_db(buf + 2205, 2205);
-        master_key(&M, 1, 1.0f);                                         /* an 808 kick: not the source */
+        master_key(&M, 1, 1.0f);                                         /* non-909 source: ignored */
         sine(buf, 441, -6.0f, 4410);
         run(buf, 441);
-        CHECK(fabsf(peak_db(buf + 220, 220) - before) < 0.1f, "PUMP keyed by 909 ignores an 808 kick");
+        CHECK(fabsf(peak_db(buf + 220, 220) - before) < 0.1f, "PUMP ignores a non-909 trigger");
         master_key(&M, 0, 1.0f);
         sine(buf, N, -6.0f, 4851);
         run(buf, N);
