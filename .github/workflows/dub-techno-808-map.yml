@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install host build dependencies
+        run: python -m pip install Pillow
       - name: Test MAP styles and preservation invariants
         run: sh tests/host/run_drum_gen.sh
       - name: Compile the full host firmware
