@@ -31,8 +31,7 @@ typedef struct {
     uint32_t accent[GRIDS_PARTS][GRIDS_WORDS];
 } grids_pattern_t;
 
-/* Generate 1..64 sixteenth steps. The original 32-step Grids map repeats for
- * the second bar; its per-part random perturbation is refreshed at each bar. */
+/* Generate 1..32 sixteenth steps from the original 32-step Grids map. */
 void grids_generate(const grids_settings_t *settings,
                     grids_pattern_t *pattern,
                     uint8_t steps);
