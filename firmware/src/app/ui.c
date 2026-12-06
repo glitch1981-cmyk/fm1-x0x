@@ -4848,7 +4848,7 @@ static void speak_dump(void)
             ui.part = (uint8_t)p;
             ui.overlay = O_NONE;
             ui.help = 0;
-            if ((ui.view == V_GEN && !is_303()) || (!part_view() && p))
+            if ((ui.view == V_GEN && !is_303() && ui.part != PART_909) || (!part_view() && p))
                 continue;
             build_pages();
             for (q = 0; q < pg.n; q++) {
