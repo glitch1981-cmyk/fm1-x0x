@@ -351,7 +351,7 @@ static int load_patterns1(void)
     return 0;
 }
 
-/* OBJ_SONG + OBJ_MOTION, format 1: the song as it is, the lanes widened to 64 steps (in place, last
+/* OBJ_SONG + OBJ_MOTION, format 1: the song as it is, the lanes kept at 32 steps (in place, last
  * first: lane k's new place never reaches below its old one) */
 static int load_arrange1(void)
 {
