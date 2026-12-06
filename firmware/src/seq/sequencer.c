@@ -62,7 +62,7 @@ static bpart_t *bpart(const seq_t *s, int b) { return &s->pat[s->ppat[TRK_BASS0 
 
 int seq_part_len(const seq_t *s, int t)
 {
-    int n = is_drum(t) ? dpart(s, t)->len : is_bass(t) ? bpart(s, t - TRK_BASS0)->len : NSTEPS;
+    int n = is_drum(t) ? dpart(s, t)->len : is_bass(t) ? bpart(s, t - TRK_BASS0)->len : t == TRK_BRK ? 16 : NSTEPS;
     return n < 1 ? 1 : n > NSTEPS ? NSTEPS : n;
 }
 
