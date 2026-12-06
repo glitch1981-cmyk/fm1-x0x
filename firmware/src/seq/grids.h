@@ -14,8 +14,8 @@
 
 #define GRIDS_PARTS 3
 #define GRIDS_STEPS 32
-#define GRIDS_MAX_STEPS 64
-#define GRIDS_WORDS 2
+#define GRIDS_MAX_STEPS 32
+#define GRIDS_WORDS 1
 
 typedef struct {
     uint8_t x;                 /* map X: 0..255 */
