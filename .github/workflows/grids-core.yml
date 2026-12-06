@@ -27,6 +27,7 @@ on:
       - tests/host/grids_test.c
       - tests/host/seq_test.c
       - host/build_host.sh
+      - host/build_host.sh
       - tools/build.py
       - .github/workflows/grids-core.yml
 jobs:
