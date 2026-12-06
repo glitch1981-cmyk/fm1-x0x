@@ -91,6 +91,7 @@ void clay_init(clay_state_t *s, uint32_t seed)
         s->last_hit[m] = 0;
     }
     s->beat_phase = 0.0f;
+    s->drone_hit = 0;
     s->rng = seed ? seed : 0x6D2B79F5u;
 }
 
@@ -99,6 +100,7 @@ void clay_reset(clay_state_t *s)
     int m;
     if (!s) return;
     s->beat_phase = 0.0f;
+    s->drone_hit = 0;
     for (m = 0; m < CLAY_MODS; ++m) {
         s->phase[m] = 0.0f;
         s->env[m] = 0.0f;
@@ -149,6 +151,17 @@ void clay_process(const clay_config_t *c, clay_state_t *s, float bpm,
     /* FREE uses an internal 120 BPM reference; SONG follows the host's tempo. */
     if (c->global[CLAY_RUN] != 0) bpm = 120.0f;
     dt = (float)frames / CLAY_FS;
+    s->drone_hit = 0;
+    if (c->global[CLAY_RATE] > CLAY_RATE_HOLD) {
+        float ghz = rate_hz(c->global[CLAY_RATE], bpm);
+        s->beat_phase += dt * ghz;
+        if (s->beat_phase >= 1.0f) {
+            s->beat_phase -= (float)(uint32_t)s->beat_phase;
+            s->drone_hit = 1;
+        }
+    } else {
+        s->beat_phase = 0.0f;
+    }
 
     for (m = 0; m < CLAY_MODS; ++m) {
         int rate = c->mod[m][CLAY_MOD_RATE];
