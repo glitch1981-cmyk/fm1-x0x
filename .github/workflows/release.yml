@@ -5,6 +5,7 @@ name: Build and attest firmware
 
 on:
   push:
+    branches: [integration/dub-techno-808-map]
     tags: ['v[0-9]*']
   workflow_dispatch:
 
