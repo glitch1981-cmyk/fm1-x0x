@@ -174,7 +174,7 @@ int drone_active(const drone_t *d) { return d->active != 0; }
 
 void drone_render(drone_t *d, float *out, int n)
 {
-    int base, i, k;
+    int i, k;
     float hz = midi_hz(d->note);
     float choir = d->p[DRONE_CHOIR] * (1.0f / 127.0f);
     float partials = d->p[DRONE_PARTIALS] * (1.0f / 127.0f);
