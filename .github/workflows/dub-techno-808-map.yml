@@ -1,0 +1,19 @@
+name: Dub Techno + 808 MAP integration checks
+
+on:
+  push:
+    branches:
+      - integration/dub-techno-808-map
+  pull_request:
+    branches:
+      - dub-techno-8slice-v2
+
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test MAP styles and preservation invariants
+        run: sh tests/host/run_drum_gen.sh
+      - name: Compile the full host firmware
+        run: sh host/build_host.sh
