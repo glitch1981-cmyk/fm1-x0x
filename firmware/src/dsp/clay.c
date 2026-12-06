@@ -118,7 +118,7 @@ void clay_init(clay_state_t *s, uint32_t seed)
     s->rng = seed ? seed : 0x6D2B79F5u;
     s->beat_q16 = 0;
     clay_gesture_reset(&s->gesture);
-    s->gesture_out = (clay_gesture_out_t){0};
+    s->gesture_out = (clay_gesture_out_t){.modulation = {0}};
 }
 
 int clay_should_run(const clay_config_t *c, int transport_playing)
@@ -153,7 +153,7 @@ void clay_reset(clay_state_t *s)
     s->drone_hit = 0;
     s->beat_q16 = 0;
     clay_gesture_reset(&s->gesture);
-    s->gesture_out = (clay_gesture_out_t){0};
+    s->gesture_out = (clay_gesture_out_t){.modulation = {0}};
     for (m = 0; m < CLAY_MODS; ++m) {
         s->phase[m] = 0.0f;
         s->env[m] = 0.0f;
@@ -194,7 +194,7 @@ void clay_process(const clay_config_t *c, clay_state_t *s, float bpm,
     if (!c->global[CLAY_ON]) {
         clay_gesture_reset(&s->gesture);
         s->beat_q16 = 0;
-        s->gesture_out = (clay_gesture_out_t){0};
+        s->gesture_out = (clay_gesture_out_t){.modulation = {0}};
         return;
     }
 
