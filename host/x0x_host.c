@@ -950,7 +950,7 @@ int main(int argc, char **argv)
             run_ms(1);
         } else if (!strcmp(cmd, "master"))
             master = (uint32_t)atoi(a);
-        } else if (!strcmp(cmd, "midiclear")) {
+        else if (!strcmp(cmd, "midiclear")) {
             cc_last_clear();
         } else if (!strcmp(cmd, "midirate")) {
             midi_rate = (uint32_t)atoi(a);
