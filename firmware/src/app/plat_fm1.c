@@ -120,6 +120,9 @@ int plat_midi_in(uint32_t *pkt)
     return 1;
 }
 void plat_midi_out(uint32_t pkt) { midi_out_event(pkt); }
+static uint32_t edit_irq_state;
+void plat_edit_lock(void) { edit_irq_state = irq_save(); }
+void plat_edit_unlock(void) { irq_restore(edit_irq_state); }
 void plat_midi_out_main(uint32_t pkt)
 {
     uint32_t f = irq_save();
