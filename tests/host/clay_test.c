@@ -46,6 +46,7 @@ int main(void)
     CHECK(s.last_hit[0] == 1u, "HOLD triggers its gesture once");
 
     /* Physical Drone keys strike the selected lane; REC stores a 32-step line. */
+    clay_reset(&s);
     c.global[CLAY_KEYS] = 1;
     c.mod[0][CLAY_AMOUNT] = 127;
     c.mod[0][CLAY_SHAPE] = CLAY_SH_RAMP;
