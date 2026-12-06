@@ -10,6 +10,9 @@ on:
       - main
     paths:
       - firmware/src/dsp/clay.c
+      - firmware/src/dsp/clay_form.c
+      - firmware/src/dsp/clay_form.h
+      - tests/host/clay_form_test.c
       - firmware/src/dsp/clay.h
       - firmware/src/dsp/drone.c
       - firmware/src/dsp/drone.h
