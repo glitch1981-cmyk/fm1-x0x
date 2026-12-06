@@ -8,6 +8,7 @@
 #include "../dsp/master.h"
 #include "../dsp/drone.h"
 #include "../dsp/clay.h"
+#include <string.h>
 #include "../dsp/fastmath.h"
 
 #define POOL X0X_POOL
