@@ -122,7 +122,7 @@ void grids_generate(const grids_settings_t *settings,
          * after the step's event evaluation. */
         (void)random_update(&rng);
         if (step == 0) {
-            uint8_t amount = settings->swing ? 0u : (uint8_t)(settings->randomness >> 2);
+            uint8_t amount = (uint8_t)(settings->randomness >> 2);
             for (part = 0; part < GRIDS_PARTS; ++part) {
                 uint8_t rnd = random_byte(&rng);
                 perturb[part] = (uint8_t)(((uint16_t)rnd * amount) >> 8);
