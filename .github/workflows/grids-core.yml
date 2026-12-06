@@ -20,5 +20,7 @@ jobs:
         run: gcc -std=c99 -O2 -Wall -Wextra -Werror -o /tmp/grids_test tests/host/grids_test.c firmware/src/seq/grids.c
       - name: Run Grids core tests
         run: /tmp/grids_test
+      - name: Install host build dependency
+        run: python3 -m pip install --user Pillow
       - name: Compile the XOX host application with Grids
         run: sh host/build_host.sh
