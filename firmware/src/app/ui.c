@@ -859,7 +859,7 @@ static void build_pages(void)
             more(PR(R_ENG,T_DRONE,0,DRONE_TIDE)); more(PR(R_ENG,T_DRONE,0,DRONE_DRIFT));
             add_page("CLAY", PR(R_ENG,T_CLAY,0,CLAY_ON), PR(R_ENG,T_CLAY,0,CLAY_OCT),
                      PR(R_ENG,T_CLAY,0,CLAY_RATE), PR(R_ENG,T_CLAY,0,CLAY_RUN));
-            more(PR(R_ENG,T_CLAY,0,CLAY_PITCH)); more(PR(R_ENG,T_CLAY,0,CLAY_SEED));
+            more(PR(R_ENG,T_CLAY,0,CLAY_PITCH)); more(PR(R_ENG,T_CLAY,0,CLAY_SEED)); more(PR(R_ENG,T_CLAY,0,CLAY_KEYS));
             add_page("MOD 1", PR(R_ENG,T_CLAY,1,CLAY_DEST), PR(R_ENG,T_CLAY,1,CLAY_SHAPE),
                      PR(R_ENG,T_CLAY,1,CLAY_EUCLID), PR(R_ENG,T_CLAY,1,CLAY_AMOUNT));
             more(PR(R_ENG,T_CLAY,1,CLAY_DECAY)); more(PR(R_ENG,T_CLAY,1,CLAY_MOD_RATE));
@@ -2418,7 +2418,8 @@ static void key_event(int k, int down)
             if (ui.hold_used) lock_release();
             ui.hold_step = -1;
         } else if (bl >= 0 && down) {
-            int mod = ui.sel[T_CLAY] >= 1 && ui.sel[T_CLAY] <= CLAY_MODS ? ui.sel[T_CLAY] - 1 : 0;
+            int page = *page_of(V_PART);
+            int mod = page >= 3 && page <= 6 ? page - 3 : 0;
             engine_clay_key(mod, 48 + bl, 100, ui.rec && seq.playing);
             engine_drone_live(48 + bl, 100, 1);
         } else if (bl >= 0) {
