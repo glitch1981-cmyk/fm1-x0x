@@ -1,13 +1,12 @@
 # A project saved by X0X 0.10 (tests/fixtures/v1_store.bin: 16 patterns of 32 steps, 32-step lanes,
-# the 909 SD before its DECAY) loads into 64 steps and 32 patterns as it was, and saves packed.
+# the 909 SD before its DECAY) loads into 32 steps and 32 patterns, keeping the first 32 steps, and saves packed.
 storeload tests/fixtures/v1_store.bin
 wait 100
-# pattern 1: BD on steps 1 and 32, the 303's note on step 1, nothing past 32
+# pattern 1: BD on steps 1 and 32, the 303's note on step 1
 expect pattern 1
 expect hit0.0.0 1
 expect hit0.0.31 1
 expect hit0.0.32 0
-expect hit0.0.63 0
 expect gate0.0 1
 expect gate0.32 0
 # the SD's pots moved up one for DECAY (its default, 41): LEVEL (100, turned to 105 recording), PAN 30
@@ -18,7 +17,6 @@ expect sound0.1.9 30
 expect lanes 1
 expect laneval0.1.4.3 102
 expect laneval0.1.4.5 105
-expect laneval0.1.4.40 255
 # the song
 expect songlen 2
 expect songbar2.0 16

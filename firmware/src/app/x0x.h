@@ -16,7 +16,7 @@
 #define X0X_VERSION "DEV"
 #endif
 #define PROJ_MAGIC 0x50305830u           /* "0X0P" */
-#define PROJ_FORMAT 1u
+#define PROJ_FORMAT 2u
 #define PROJ_STEREO 2u
 #define PROJ_SND_REV 7u                  /* 1: the 909 SD has a DECAY pot (index 3; LEVEL.. moved up one);
                                           * 2: the master's one-knob COMP and FILTER, the delay's TAPE;
@@ -56,8 +56,16 @@ typedef struct {
 typedef struct {
     settings_t set;
     sound_t sound;
-    pattern_t pat[NPAT];
-    arrange_t arr;
+    /* The union keeps enough room to read a previous 64-step packed project in place,
+     * then compact it to the current 32-step patterns and motion lanes. It does not
+     * add a second copy of the old project to RAM. */
+    union {
+        struct {
+            pattern_t pat[NPAT];
+            arrange_t arr;
+        };
+        uint32_t legacy_raw[7393];       /* 29,572 B: exactly the previous 64-step data layout */
+    };
 } project_t;
 
 extern project_t proj;

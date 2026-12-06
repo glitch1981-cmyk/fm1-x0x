@@ -62,7 +62,7 @@ static bpart_t *bpart(const seq_t *s, int b) { return &s->pat[s->ppat[TRK_BASS0 
 
 int seq_part_len(const seq_t *s, int t)
 {
-    int n = is_drum(t) ? dpart(s, t)->len : t == TRK_BRK ? 16 : bpart(s, t - TRK_BASS0)->len;
+    int n = is_drum(t) ? dpart(s, t)->len : is_bass(t) ? bpart(s, t - TRK_BASS0)->len : t == TRK_BRK ? 16 : NSTEPS;
     return n < 1 ? 1 : n > NSTEPS ? NSTEPS : n;
 }
 
@@ -74,7 +74,7 @@ static int part_rate(const seq_t *s, int t)
 /* swing offset of a step, Q8: odd 16ths / 32nds come late; triplets are never swung */
 static uint32_t swing_q8(const seq_t *s, int rate, uint32_t step_q8)
 {
-    uint32_t sw = s->pat[s->ppat[TRK_DRUM]].swing;   /* the 909 is the bar: its pattern's groove */
+    uint32_t sw = s->pat[s->ppat[TRK_DRUM]].swing;   /* original XOX groove; Grids never changes timing */
     if (rate == RATE_16T || rate == RATE_8T || !sw)
         return 0;
     if (sw > 100u)
@@ -165,9 +165,15 @@ static void fire_drum(seq_t *s, int k, int p, const seq_sink_t *o)
     const dpart_t *d = dpart(s, k);
     uint32_t bit = 1u << (p & 31);
     int w = p >> 5;
-    float vel = (d->accent[w] & bit) ? 1.0f : (float)s->accent_q7 / 127.0f;
+    const pattern_t *pat = &s->pat[s->ppat[k]];
     int v;
     for (v = 0; v < NDRUM; v++) {
+        int grid_part = k == 0 ? (v == 0 ? 0 : v == 1 ? 1 : v == 7 ? 2 : -1) : -1;
+        int accented = (d->accent[w] & bit) != 0;
+        float vel;
+        if (grid_part >= 0)
+            accented |= (pat->grids_accent[grid_part][w] & bit) != 0;
+        vel = accented ? 1.0f : (float)s->accent_q7 / 127.0f;
         if (!(d->hit[v][w] & bit) || ((s->mute | s->vmute) & (1u << (k * NDRUM + v))))
             continue;
         if (!o->drum(o->ctx, k, v, vel))
@@ -343,8 +349,8 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
     }
     if (wrapped && bass)
         auto_mutate(s, t - TRK_BASS0);
-    if (wrapped && (t == TRK_BRK || is_drum(t)))   /* (the 303s count theirs in auto_mutate) */
-        tr->bars++;
+    if ((t == TRK_BRK && p == 16) || (wrapped && (t == TRK_BRK || is_drum(t))))
+        tr->bars++;                              /* BREAK counts its two 16th-note bars separately */
     if (changed & 1u)                                /* the 909's new pattern: its passes from 1 again, as */
         tr->bars = 0;                                /* restart() does for the others (probability cycles) */
     tr->pos = (uint8_t)p;

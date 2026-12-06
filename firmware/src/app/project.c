@@ -21,13 +21,15 @@
 
 project_t proj;
 
-#define PROJ_STREAM 2u                  /* the format word of the packed objects */
+#define PROJ_STREAM 3u                  /* the format word of the packed objects */
+#define PROJ_STREAM_OLD 2u              /* the previous 64-step packed stream */
+#define PROJ_FORMAT_OLD 1u               /* the previous project/object format */
 static const uint8_t STREAM_OBJ[] = {OBJ_PAT0, OBJ_PAT1, OBJ_SONG, OBJ_MOTION};
 #define NSTREAM ((int)sizeof STREAM_OBJ)
 #define STREAM_HDR 16u                  /* in the first object: format, raw length, raw CRC, packed length */
 #define STREAM_CAP (NSTREAM * (PLAT_STORE_MAX - 4u) - (STREAM_HDR - 4u))
 #define RAW_OFF __builtin_offsetof(project_t, pat)
-#define RAW_LEN (sizeof(project_t) - RAW_OFF)   /* the patterns and the arrangement, contiguous */
+#define RAW_LEN (sizeof proj.pat + sizeof proj.arr) /* current 32-step patterns and arrangement */
 typedef char raw_fits[(RAW_LEN < 0xFFFFu) ? 1 : -1];
 typedef char raw_contiguous[(__builtin_offsetof(project_t, arr) == RAW_OFF + sizeof proj.pat) ? 1 : -1];
 
@@ -117,7 +119,8 @@ static int load_obj(uint32_t obj, void *dst, uint32_t len)
 {
     int n = plat_store_load(obj, io_buf, sizeof io_buf);
     uint32_t i;
-    if (n < 0 || (uint32_t)n != len + 4u || get32(io_buf) != PROJ_FORMAT)
+    if (n < 0 || (uint32_t)n != len + 4u ||
+        (get32(io_buf) != PROJ_FORMAT && get32(io_buf) != PROJ_FORMAT_OLD))
         return -1;
     for (i = 0; i < len; i++)
         ((uint8_t *)dst)[i] = io_buf[4u + i];
@@ -132,7 +135,8 @@ static int load_settings(settings_t *dst)
 {
     int n = plat_store_load(OBJ_SET, io_buf, sizeof io_buf);
     uint32_t i;
-    if (n < 20 || (uint32_t)n > sizeof *dst + 4u || io_buf[0] != (uint8_t)PROJ_FORMAT || io_buf[1] || io_buf[2] || io_buf[3])
+    if (n < 20 || (uint32_t)n > sizeof *dst + 4u || (io_buf[0] != (uint8_t)PROJ_FORMAT && io_buf[0] != (uint8_t)PROJ_FORMAT_OLD) ||
+        io_buf[1] || io_buf[2] || io_buf[3])
         return -1;
     for (i = 0; i + 4u < (uint32_t)n; i++)
         ((uint8_t *)dst)[i] = io_buf[4u + i];
@@ -227,7 +231,7 @@ static int save_stream(void)
 /* the reader: the objects in turn, from io_buf */
 typedef struct {
     int k, n;
-    uint32_t pos, left, prev;                         /* prev: bit k, object k from its previous copy */
+    uint32_t pos, left, prev, format;               /* prev: bit k, object k from its previous copy */
 } st_in_t;
 
 static int stream_obj_load(int k, uint32_t prev)      /* object k of the stream into io_buf, its copy per prev */
@@ -245,7 +249,7 @@ static int st_get(void *ctx)
         if (++s->k >= NSTREAM)
             return -1;
         s->n = stream_obj_load(s->k, s->prev);
-        if (s->n < 4 || get32(io_buf) != PROJ_STREAM)
+        if (s->n < 4 || get32(io_buf) != s->format)
             return -1;
         stored_known[STREAM_OBJ[s->k]] = !((s->prev >> s->k) & 1u);   /* a previous copy: written again next save */
         stored_hash[STREAM_OBJ[s->k]] = hash_of(io_buf, (uint32_t)s->n);
@@ -256,20 +260,127 @@ static int st_get(void *ctx)
 }
 
 /* 0 = loaded; -1 = not there or not good (proj's patterns and arrangement then hold garbage) */
-static int load_stream(int n, uint32_t prev)
+static int load_stream_format(int n, uint32_t prev, uint32_t format, uint32_t raw_len, uint8_t *raw)
 {
-    uint8_t *raw = (uint8_t *)&proj + RAW_OFF;
     uint32_t crc = get32(io_buf + 8), plen = get32(io_buf + 12);
-    st_in_t s = {0, n, STREAM_HDR, plen, prev};
+    st_in_t s = {0, n, STREAM_HDR, plen, prev, format};
     lz_src_t src = {st_get, &s};
-    if (n < (int)STREAM_HDR || get32(io_buf + 4) != RAW_LEN || plen > STREAM_CAP)
+    if (n < (int)STREAM_HDR || get32(io_buf) != format || get32(io_buf + 4) != raw_len || plen > STREAM_CAP)
         return -1;
     stored_known[STREAM_OBJ[0]] = !(prev & 1u);
     stored_hash[STREAM_OBJ[0]] = hash_of(io_buf, (uint32_t)n);
-    if (lz_decompress(&src, raw, RAW_LEN) || crc32_of(raw, RAW_LEN) != crc)
+    if (lz_decompress(&src, raw, raw_len) || crc32_of(raw, raw_len) != crc)
         return -1;
     packed_len = plen;
     return 0;
+}
+
+/* ---- previous packed stream: 64-step patterns and 64-step motion lanes ---------------------- */
+
+#define NSTEPS_OLD 64
+typedef struct {
+    uint32_t hit[NDRUM][2];
+    uint32_t accent[2];
+    uint8_t len, rate, rsv[2];
+} dpart64_t;
+typedef struct {
+    bstep_t step[NSTEPS_OLD];
+    uint8_t len, rate, dir, transpose;
+    tb3po_cfg_t gen;
+} bpart64_t;
+typedef struct {
+    uint32_t steps;
+    uint8_t set[BRK_NSET];
+    uint8_t slot_a, slot_b, rsv[2];
+    uint8_t slice[16];
+} brkpart64_t;
+typedef struct {
+    dpart64_t drum[NKIT];
+    bpart64_t bass[NBASS];
+    brkpart64_t brk;
+    uint8_t swing, rsv[3];
+} pattern64_t;
+typedef struct {
+    uint8_t used, gen, pat, part, t, v, i, rsv;
+    uint8_t val[NSTEPS_OLD];
+} lane64_t;
+typedef struct {
+    song_t song;
+    lane64_t lane[NLANE];
+} arrange64_t;
+typedef struct {
+    pattern64_t pat[NPAT];
+    arrange64_t arr;
+} project_data64_t;
+#define RAW_LEN_OLD ((uint32_t)sizeof(project_data64_t))
+typedef char legacy_raw_fits[(sizeof(project_data64_t) <= sizeof proj.legacy_raw) ? 1 : -1];
+
+static uint8_t clamp_len32(uint8_t len)
+{
+    return len < 1u ? 1u : len > NSTEPS ? NSTEPS : len;
+}
+
+static void pattern_from64(pattern_t *p, const pattern64_t *o)
+{
+    int k, s, v;
+    for (k = 0; k < NKIT; k++) {
+        for (v = 0; v < NDRUM; v++)
+            p->drum[k].hit[v][0] = o->drum[k].hit[v][0];
+        p->drum[k].accent[0] = o->drum[k].accent[0];
+        p->drum[k].len = clamp_len32(o->drum[k].len);
+        p->drum[k].rate = o->drum[k].rate;
+    }
+    for (k = 0; k < NBASS; k++) {
+        for (s = 0; s < NSTEPS; s++)
+            p->bass[k].step[s] = o->bass[k].step[s];
+        p->bass[k].len = clamp_len32(o->bass[k].len);
+        p->bass[k].rate = o->bass[k].rate;
+        p->bass[k].dir = o->bass[k].dir;
+        p->bass[k].transpose = o->bass[k].transpose;
+        p->bass[k].gen = o->bass[k].gen;
+    }
+    p->brk.steps = o->brk.steps;
+    for (k = 0; k < BRK_NSET; k++)
+        p->brk.set[k] = o->brk.set[k];
+    p->brk.slot_a = o->brk.slot_a;
+    p->brk.slot_b = o->brk.slot_b;
+    for (s = 0; s < 16; s++)
+        p->brk.slice[s] = o->brk.slice[s];
+    p->swing = o->swing;
+}
+
+/* The old stream is decompressed into the project's union, then compacted in place.
+ * Copy forward: every current destination is before the corresponding old source. */
+static void compact_stream2(void)
+{
+    project_data64_t *old = (project_data64_t *)(void *)proj.legacy_raw;
+    int i, b, s;
+    for (i = 0; i < NPAT; i++) {
+        pattern64_t src;
+        for (b = 0; b < (int)sizeof src; b++)
+            ((uint8_t *)&src)[b] = ((const uint8_t *)&old->pat[i])[b];
+        pattern_from64(&proj.pat[i], &src);
+    }
+    proj.arr.song = old->arr.song;
+    for (i = 0; i < NLANE; i++) {
+        lane64_t src;
+        lane_t *dst = &proj.arr.lane[i];
+        for (b = 0; b < (int)sizeof src; b++)
+            ((uint8_t *)&src)[b] = ((const uint8_t *)&old->arr.lane[i])[b];
+        dst->used = src.used;
+        dst->gen = src.gen;
+        dst->pat = src.pat;
+        dst->part = src.part;
+        dst->t = src.t;
+        dst->v = src.v;
+        dst->i = src.i;
+        dst->rsv = 0;
+        for (s = 0; s < NSTEPS; s++)
+            dst->val[s] = src.val[s];
+    }
+    for (i = 0; i < NSTREAM; i++)
+        stored_known[STREAM_OBJ[i]] = 0;             /* rewrite all four objects in stream format 3 */
+    packed_len = 0;
 }
 
 /* ---- format 1: 16 patterns of 32 steps, 32-step lanes ---------------------------------------- */
@@ -338,7 +449,7 @@ static int load_patterns1(void)
     int h, i;
     for (h = 0; h < 2; h++) {
         int n = plat_store_load(h ? OBJ_PAT1 : OBJ_PAT0, io_buf, sizeof io_buf);
-        if (n != (int)(8u * sizeof(pattern1_t) + 4u) || get32(io_buf) != PROJ_FORMAT)
+        if (n != (int)(8u * sizeof(pattern1_t) + 4u) || get32(io_buf) != PROJ_FORMAT_OLD)
             return -1;
         for (i = 0; i < 8; i++) {
             pattern1_t o;
@@ -351,7 +462,7 @@ static int load_patterns1(void)
     return 0;
 }
 
-/* OBJ_SONG + OBJ_MOTION, format 1: the song as it is, the lanes widened to 64 steps (in place, last
+/* OBJ_SONG + OBJ_MOTION, format 1: the song as it is, the lanes kept at 32 steps (in place, last
  * first: lane k's new place never reaches below its old one) */
 static int load_arrange1(void)
 {
@@ -501,31 +612,47 @@ int project_load(void)
     project_defaults();
     packed_len = 0;
     set = proj.set;
-    if (load_settings(&set) == 0 && set.magic == PROJ_MAGIC)
+    if (load_settings(&set) == 0 && set.magic == PROJ_MAGIC) {
         proj.set = set;
+        proj.set.format = PROJ_FORMAT;
+    }
     else
         bad = 1;
     sound_ok = load_obj(OBJ_SOUND, &proj.sound, sizeof proj.sound) == 0;
     if (!sound_ok)
         bad = 1;
     n = plat_store_load(OBJ_PAT0, io_buf, sizeof io_buf);
-    if (n >= 4 && get32(io_buf) == PROJ_STREAM) {
-        if (load_stream(n, 0)) {                      /* torn (a power cut mid-save) or broken: the previous
-                                                       * copies, fewest first (the newest save that checks out) */
-            uint32_t prev = 0;
-            int ok = 0, b;
+    if (n >= 4 && (get32(io_buf) == PROJ_STREAM || get32(io_buf) == PROJ_STREAM_OLD)) {
+        uint32_t format = get32(io_buf), raw_len;
+        uint8_t *raw;
+        int ok, b;
+        raw_len = format == PROJ_STREAM_OLD ? RAW_LEN_OLD : RAW_LEN;
+        raw = format == PROJ_STREAM_OLD ? (uint8_t *)proj.legacy_raw : (uint8_t *)&proj + RAW_OFF;
+        ok = load_stream_format(n, 0, format, raw_len, raw) == 0;
+        if (!ok) {                                  /* a torn save: try the previous object copies */
+            uint32_t prev;
             for (b = 1; b <= NSTREAM && !ok; b++)
                 for (prev = 1; prev < (1u << NSTREAM) && !ok; prev++) {
+                    uint32_t candidate;
                     if ((uint32_t)__builtin_popcount(prev) != (uint32_t)b)
                         continue;
                     n = stream_obj_load(0, prev);
-                    ok = n >= 4 && get32(io_buf) == PROJ_STREAM && load_stream(n, prev) == 0;
+                    candidate = n >= 4 ? get32(io_buf) : 0;
+                    if (candidate != PROJ_STREAM && candidate != PROJ_STREAM_OLD)
+                        continue;
+                    raw_len = candidate == PROJ_STREAM_OLD ? RAW_LEN_OLD : RAW_LEN;
+                    raw = candidate == PROJ_STREAM_OLD ? (uint8_t *)proj.legacy_raw : (uint8_t *)&proj + RAW_OFF;
+                    ok = load_stream_format(n, prev, candidate, raw_len, raw) == 0;
+                    if (ok)
+                        format = candidate;
                 }
-            if (!ok) {                                /* nothing checks out: the defaults, not garbage */
-                patterns_defaults();
-                arrange_defaults();
-                bad = 1;
-            }
+        }
+        if (!ok) {                                /* nothing checks out: the defaults, not garbage */
+            patterns_defaults();
+            arrange_defaults();
+            bad = 1;
+        } else if (format == PROJ_STREAM_OLD) {
+            compact_stream2();
         }
     } else {
         if (load_patterns1()) {                       /* half a set is no set: the defaults */

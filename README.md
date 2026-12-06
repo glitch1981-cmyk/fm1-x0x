@@ -30,8 +30,8 @@ The factory sound is set up for big beat, so it should make noise the moment you
 | 303 A and B | Open303 with Devilfish-style ranges, each with a TB-3PO line generator | [schwung-303](https://github.com/charlesvestal/schwung-303), [schwung-tb3po](https://github.com/charlesvestal/schwung-tb3po) |
 | Break | A loop cut into eight slices and rearranged as it plays | [BB Gen](https://github.com/mestela/schwung-breakbeat) |
 
-Each part has its own step length (up to 64 steps) and rate, so parts can drift against each
-other. Pattern changes wait for the end of the bar, and patterns can be chained.
+909, 808 and both 303 parts support up to 32 steps; Break keeps its original 16-step cycle.
+Each part has its own rate, so parts can drift against each other. Pattern changes wait for the end of the bar, and patterns can be chained.
 
 X0X is a fork of [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita (Hügelton
 Instruments). It keeps Felucca's foundations (the hardware layer, USB, the update loader, the web

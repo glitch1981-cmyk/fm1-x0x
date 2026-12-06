@@ -69,6 +69,48 @@ static int find(int kind, int a, int from)
     return -1;
 }
 
+static void test_grids_accent_is_per_voice(void)
+{
+    int i, bd = -1, sd = -1, hh = -1;
+    reset();
+    P[0].drum[0].hit[0][0] = 1u;
+    P[0].drum[0].hit[1][0] = 1u;
+    P[0].drum[0].hit[7][0] = 1u;
+    P[0].grids_accent[0][0] = 1u;       /* Grids accents only the kick */
+    seq_start(&S);
+    run(1000);
+    for (i = 0; i < nev; ++i) {
+        if (evs[i].kind != E_DRUM)
+            continue;
+        if (evs[i].a == 0) bd = evs[i].b;
+        if (evs[i].a == 1) sd = evs[i].b;
+        if (evs[i].a == 7) hh = evs[i].b;
+    }
+    CHECK(bd == 127, "Grids kick accent should reach only BD (got %d)", bd);
+    CHECK(sd == 88, "unaccented SD should retain native velocity (got %d)", sd);
+    CHECK(hh == 88, "unaccented HH should retain native velocity (got %d)", hh);
+
+    reset();
+    P[0].drum[0].hit[0][0] = 1u;
+    P[0].drum[0].hit[1][0] = 1u;
+    P[0].drum[0].hit[7][0] = 1u;
+    P[0].grids_accent[2][0] = 1u;       /* Grids accents only the hi-hat */
+    seq_start(&S);
+    run(1000);
+    bd = sd = hh = -1;
+    for (i = 0; i < nev; ++i) {
+        if (evs[i].kind != E_DRUM)
+            continue;
+        if (evs[i].a == 0) bd = evs[i].b;
+        if (evs[i].a == 1) sd = evs[i].b;
+        if (evs[i].a == 7) hh = evs[i].b;
+    }
+    CHECK(bd == 88, "unaccented BD should retain native velocity (got %d)", bd);
+    CHECK(sd == 88, "unaccented SD should retain native velocity (got %d)", sd);
+    CHECK(hh == 127, "Grids hi-hat accent should reach only HH (got %d)", hh);
+    printf("  Grids accents: BD / SD / HH stay independent\\n");
+}
+
 static void test_drum_timing(void)
 {
     int i, k, n = 0;
@@ -777,6 +819,55 @@ static void test_ext_tempo_steady(void)
     printf("  external clock: a steady tempo for the effects (the clock's tempo %.1f..%.1f): checked\n", (double)lo, (double)hi);
 }
 
+/* Every sequenced instrument track supports the full 32-step pattern.
+ * The break generator is intentionally clocked as 16ths within each bar; it is
+ * checked separately by test_break_clock(). */
+static void test_all_tracks_32_steps(void)
+{
+    const uint32_t last = 1u << 31;
+    const uint32_t step_32 = (uint32_t)(44100.0 * 60.0 / 120.0 / 4.0 * 31.0 + 0.5);
+    int i;
+
+    reset();
+    S.bpm = 120.0f;
+    for (i = 0; i < NKIT; i++) {
+        P[0].drum[i].len = NSTEPS;
+        P[0].drum[i].hit[0][0] = last;
+    }
+    for (i = 0; i < NBASS; i++) {
+        P[0].bass[i].len = NSTEPS;
+        P[0].bass[i].step[NSTEPS - 1].note = (uint8_t)(60 + i);
+        P[0].bass[i].step[NSTEPS - 1].flags = G_NOTE;
+    }
+
+    for (i = 0; i < NTRACKS; i++)
+        CHECK(seq_part_len(&S, i) == (i == TRK_BRK ? 16 : NSTEPS),
+              "track %d length %d, want %d", i, seq_part_len(&S, i), i == TRK_BRK ? 16 : NSTEPS);
+
+    seq_start(&S);
+    run(44100u * 4u - 1u); /* through step 32, before the next bar */
+    for (i = 0; i < NKIT; i++) {
+        int e = find(E_DRUM, i * 100, 0);
+        CHECK(e >= 0, "%s kick on step 32 was not fired", i ? "808" : "909");
+        if (e >= 0)
+            CHECK((evs[e].t > step_32 ? evs[e].t - step_32 : step_32 - evs[e].t) <= 1u,
+                  "%s step 32 at %u, want about %u", i ? "808" : "909",
+                  evs[e].t, step_32);
+    }
+    for (i = 0; i < NBASS; i++) {
+        int e = find(E_ON, i, 0);
+        CHECK(e >= 0, "303 %c note on step 32 was not fired", 'A' + i);
+        if (e >= 0) {
+            CHECK(evs[e].b == 60 + i, "303 %c step 32 note %d, want %d",
+                  'A' + i, evs[e].b, 60 + i);
+            CHECK((evs[e].t > step_32 ? evs[e].t - step_32 : step_32 - evs[e].t) <= 1u,
+                  "303 %c step 32 at %u, want about %u",
+                  'A' + i, evs[e].t, step_32);
+        }
+    }
+    printf("  32-step maximum: 909, 808, 303 A and 303 B fire step 32; BREAK remains 16ths/bar\n");
+}
+
 static void test_break_clock(void)
 {
     int i, k;
@@ -875,6 +966,7 @@ static void test_transport_batch(void)
 
 int main(void)
 {
+    test_grids_accent_is_per_voice();
     test_drum_timing();
     test_swing_and_rates();
     test_swing_grid();
@@ -888,6 +980,7 @@ int main(void)
     test_ext_clock_and_midi_out();
     test_ext_cue_together();
     test_ext_tempo_steady();
+    test_all_tracks_32_steps();
     test_break_clock();
     test_transport_batch();
 #ifdef REF_TB3PO

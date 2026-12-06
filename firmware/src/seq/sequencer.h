@@ -11,7 +11,7 @@
  * so a step lands on its exact sample, and engine code never sees time.
  *
  * Five parts, each with its own step counter (lengths and rates may differ):
- * 909, 808, 303 A, 303 B, BREAK (always 16ths, 16 to the bar). Each part plays its own
+ * 909, 808, 303 A, 303 B and BREAK (32 16ths over two bars). Each part plays its own
  * pattern (ppat[part]); track t is part t. The 909 part's length defines the bar: cued
  * patterns (or the next one of a chain, or the song's next bar) start when it wraps, and a
  * part whose pattern changed restarts on step 1 while the others keep running.

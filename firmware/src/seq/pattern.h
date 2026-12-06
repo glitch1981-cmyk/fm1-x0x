@@ -5,12 +5,13 @@
  * stores the bytes. The UI edits these in place from the main loop while the
  * sequencer reads them in the audio ISR: every field the sequencer reads is a
  * single byte or an aligned 32-bit word, so a read never sees half a write. A drum row is
- * two words (steps 1-32, 33-64): sm_get / sm_flip below. */
+ * one word (steps 1-32): sm_get / sm_flip below. */
 #pragma once
 #include <stdint.h>
+#include "grids.h"
 
 #define NPAT 32
-#define NSTEPS 64
+#define NSTEPS 32
 #define NSW (NSTEPS / 32)            /* 32-bit words in a row of steps */
 #define NDRUM 11                     /* tracks per drum machine: the 11 black keys */
 #define NKIT 2                       /* 0 = 909 (drum909.h order), 1 = 808 (drum808.h order) */
@@ -42,7 +43,7 @@ typedef struct {
 
 typedef struct {
     bstep_t step[NSTEPS];
-    uint8_t len;                      /* 1..64 */
+    uint8_t len;                      /* 1..32 */
     uint8_t rate;                     /* RATE_* */
     uint8_t dir;                      /* DIR_* */
     uint8_t transpose;                /* semitones + 24 (24 = none), applied when played */
@@ -52,7 +53,7 @@ typedef struct {
 typedef struct {
     uint32_t hit[NDRUM][NSW];         /* step s (sm_get): the instrument plays */
     uint32_t accent[NSW];             /* the total-accent row */
-    uint8_t len;                      /* 1..64 */
+    uint8_t len;                      /* 1..32 */
     uint8_t rate;
     uint8_t rsv[2];
 } dpart_t;
@@ -73,7 +74,8 @@ typedef struct {
     bpart_t bass[NBASS];
     brkpart_t brk;
     uint8_t swing;                    /* 0..100: 0 = straight (50 %), 100 = 75 % shuffle */
-    uint8_t rsv[3];
+    grids_settings_t grids;           /* Grids rhythm settings, saved with this pattern */
+    uint32_t grids_accent[GRIDS_PARTS][NSW]; /* independent BD / SD / HH accent masks */
 } pattern_t;
 
 static inline int bstep_gate(const bstep_t *s) { return s->flags & BS_GATE_MASK; }
@@ -89,6 +91,15 @@ static inline int sm_any(const uint32_t *m)
     for (k = 0; k < NSW; k++)
         a |= m[k];
     return a != 0;
+}
+
+/* A manually edited 909 BD / SD / CH step no longer carries the generator's accent. */
+static inline void pattern_clear_grids_accent(pattern_t *p, int voice, int step)
+{
+    int part = voice == 0 ? 0 : voice == 1 ? 1 : voice == 7 ? 2 : -1;
+    if (!p || part < 0 || step < 0 || step >= NSTEPS)
+        return;
+    p->grids_accent[part][step >> 5] &= ~(1u << (step & 31));
 }
 
 /* default empty pattern: 16 steps, straight, 303 lines empty with TB-3PO defaults */
