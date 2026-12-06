@@ -1275,7 +1275,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
             L("MAP X/Y: BLEND 25 NODES");
             L("DENSITY: KICK / SNARE / HH");
             L("RANDOM: MAP PERTURBATION");
-            L("SWING: DISABLES PERTURBATION");
+            L("SWING: RANDOM SETS SHUFFLE AMOUNT");
         } else {
             L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)");
             if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
