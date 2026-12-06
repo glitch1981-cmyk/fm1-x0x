@@ -1069,25 +1069,21 @@ static int part_used(const pattern_t *pt, int part)
 {
     int v, s;
     if (part < NKIT) {
-        for (v = 0; v < NDRUM; v++)
-            if (sm_any(pt->drum[part].hit[v]))
-                return 1;
+        for (v=0; v<NDRUM; v++) if (sm_any(pt->drum[part].hit[v])) return 1;
         return 0;
     }
-    if (part == PART_BRK)
-        return pt->brk.steps != 0;
-    for (s = 0; s < NSTEPS; s++)
-        if (bstep_gate(&pt->bass[part - NKIT].step[s]) != G_REST)
-            return 1;
-    return 0;
+    if (part < PART_DRONE) {
+        for (s=0; s<NSTEPS; s++)
+            if (bstep_gate(&pt->bass[part-NKIT].step[s]) != G_REST) return 1;
+        return 0;
+    }
+    return pt->drone.steps != 0;
 }
-
 static int pattern_used(const pattern_t *pt)
 {
-    int v, s, used = pt->brk.steps != 0;
-    for (v = 0; v < NDRUM; v++)
-        used |= sm_any(pt->drum[0].hit[v]) | sm_any(pt->drum[1].hit[v]);
-    for (s = 0; s < NSTEPS; s++)
+    int v,s,used=pt->drone.steps != 0;
+    for(v=0;v<NDRUM;v++) used |= sm_any(pt->drum[0].hit[v]);
+    for(s=0;s<NSTEPS;s++)
         used |= bstep_gate(&pt->bass[0].step[s]) != G_REST || bstep_gate(&pt->bass[1].step[s]) != G_REST;
     return used;
 }
@@ -1109,62 +1105,40 @@ static void clear_lanes(int pat, int part)
 /* part `part` of pattern src onto pattern dst, its lanes too; 0 = done, -1 = lanes did not fit */
 static int copy_part(int dst, int src, int part)
 {
-    pattern_t *d = &proj.pat[dst];
-    const pattern_t *a = &proj.pat[src];
-    int k, rc = 0;
-    if (part < NKIT) {
-        d->drum[part] = a->drum[part];
-        if (part == PART_909) {
-            int g, w;
-            d->swing = a->swing;
-            d->grids = a->grids;
-            for (g = 0; g < GRIDS_PARTS; ++g)
-                for (w = 0; w < NSW; ++w)
-                    d->grids_accent[g][w] = a->grids_accent[g][w];
+    pattern_t *d=&proj.pat[dst];
+    const pattern_t *a=&proj.pat[src];
+    int k,rc=0;
+    if(part<NKIT) {
+        d->drum[part]=a->drum[part];
+        if(part==PART_909) {
+            int g,w;
+            d->swing=a->swing; d->grids=a->grids;
+            for(g=0;g<GRIDS_PARTS;g++) for(w=0;w<NSW;w++) d->grids_accent[g][w]=a->grids_accent[g][w];
         }
-    } else if (part < PART_BRK)
-        d->bass[part - NKIT] = a->bass[part - NKIT];
-    else
-        d->brk = a->brk;
-    clear_lanes(dst, part);
-    for (k = 0; k < NLANE; k++) {                     /* a copy lands on pattern dst: never copied again */
-        const lane_t *l = &proj.arr.lane[k];
-        int n, i;
-        if (!l->used || l->pat != src || l->part != part)
-            continue;
-        if ((n = motion_alloc(proj.arr.lane, dst, part, l->t, l->v, l->i)) < 0) {
-            rc = -1;
-            break;
-        }
-        for (i = 0; i < NSTEPS; i++)
-            proj.arr.lane[n].val[i] = l->val[i];
+    } else if(part< PART_DRONE) d->bass[part-NKIT]=a->bass[part-NKIT];
+    else d->drone=a->drone;
+    clear_lanes(dst,part);
+    for(k=0;k<NLANE;k++) {
+        const lane_t *l=&proj.arr.lane[k];
+        int n,i;
+        if(!l->used||l->pat!=src||l->part!=part) continue;
+        if((n=motion_alloc(proj.arr.lane,dst,part,l->t,l->v,l->i))<0){rc=-1;break;}
+        for(i=0;i<NSTEPS;i++) proj.arr.lane[n].val[i]=l->val[i];
     }
     return rc;
 }
-
 static void clear_part(pattern_t *p, int part)
 {
-    int i;
-    if (part < NKIT) {
-        int w;
-        for (w = 0; w < NSW; w++) {
-            for (i = 0; i < NDRUM; i++)
-                p->drum[part].hit[i][w] = 0;
-            p->drum[part].accent[w] = 0;
-            if (part == PART_909) {
-                int g;
-                for (g = 0; g < GRIDS_PARTS; ++g)
-                    p->grids_accent[g][w] = 0;
-            }
+    int i,w;
+    if(part<NKIT) {
+        for(w=0;w<NSW;w++) {
+            for(i=0;i<NDRUM;i++) p->drum[part].hit[i][w]=0;
+            p->drum[part].accent[w]=0;
+            if(part==PART_909) { int g; for(g=0;g<GRIDS_PARTS;g++) p->grids_accent[g][w]=0; }
         }
-    } else if (part < PART_BRK) {
-        for (i = 0; i < NSTEPS; i++)
-            p->bass[part - NKIT].step[i].flags = G_REST;
-    } else {
-        p->brk.steps = 0;
-        for (i = 0; i < 16; i++)
-            p->brk.slice[i] = 0;
-    }
+    } else if(part<PART_DRONE) {
+        for(i=0;i<NSTEPS;i++) p->bass[part-NKIT].step[i].flags=G_REST;
+    } else p->drone.steps=0;
 }
 
 /* ============================================================ help cards === */
@@ -1367,7 +1341,6 @@ static void do_undo(int redo)
     }
     if (undo_lanes)
         engine_motion_reset();
-    engine_brk_loops();
     ui.outline_ok = 0;
     if (ui.song_sel > song()->len)
         ui.song_sel = song()->len;
@@ -1453,44 +1426,27 @@ static void perf_window(int force)
  * 2 everything dense */
 static void perf_build(void)
 {
-    /* the tracks in key order (pattern.h): 909 BD SD LT MT HT RS CP CH OH CR RD, 808 ... CB CY OH CH */
     enum { DR_BD, DR_SD, DR_LT, DR_MT, DR_HT, DR_RS, DR_CP, DR_CH, DR_OH, DR_CR, DR_RD };
-    enum { D8_BD, D8_SD, D8_LT, D8_MT, D8_HT, D8_RS, D8_CP, D8_CB, D8_CY, D8_OH, D8_CH };
     int i;
-    for (i = 0; i < 3; i++) {
-        pattern_t *p = &perf_bench[i];
-        dpart_t *a = &p->drum[0], *b = &p->drum[1];
-        pattern_init(p, 0x3B0u + 977u * (uint32_t)i, 0x5A1u + 613u * (uint32_t)i);
+    for(i=0;i<3;i++) {
+        pattern_t *p=&perf_bench[i];
+        dpart_t *a=&p->drum[0];
+        pattern_init(p,0x3B0u+977u*(uint32_t)i,0x5A1u+613u*(uint32_t)i);
         tb3po_generate(&p->bass[0]);
-        if (i)
-            tb3po_generate(&p->bass[1]);
-        p->brk.steps = 0xFFFFu;
-        a->hit[DR_BD][0] = 0x1111u;
-        a->hit[DR_CP][0] = 0x1010u;
-        a->hit[DR_OH][0] = 0x4444u;
-        a->accent[0] = 0x0101u;
-        if (i >= 1) {
-            b->hit[D8_BD][0] = 0x1111u;
-            b->hit[D8_CP][0] = 0x1010u;
-            b->hit[D8_CH][0] = 0x1111u;
-            b->hit[D8_OH][0] = 0x4444u;
-            b->hit[D8_CB][0] = 0x0808u;
-        }
-        if (i == 2) {
-            a->hit[DR_SD][0] = 0x1010u;
-            a->hit[DR_CH][0] = 0xFFFFu;
-            a->hit[DR_CR][0] = 0x0001u;
-            a->hit[DR_RD][0] = 0x1111u;
-            a->hit[DR_LT][0] = 0x4000u;
-            a->accent[0] = 0x1111u;
-            b->hit[D8_SD][0] = 0x1010u;
-            b->hit[D8_CH][0] = 0xFFFFu;
-            b->hit[D8_CY][0] = 0x0101u;
-            b->hit[D8_LT][0] = 0x8080u;
+        if(i) tb3po_generate(&p->bass[1]);
+        a->hit[DR_BD][0]=0x1111u; a->hit[DR_CP][0]=0x1010u; a->hit[DR_OH][0]=0x4444u;
+        a->accent[0]=0x0101u;
+        if(i==2) {
+            a->hit[DR_SD][0]=0x1010u; a->hit[DR_CH][0]=0xFFFFu; a->hit[DR_CR][0]=0x0001u;
+            a->hit[DR_RD][0]=0x1111u; a->hit[DR_LT][0]=0x4000u; a->accent[0]=0x1111u;
+            p->drone.steps=0x55555555u;
+            for(int s=0;s<NSTEPS;s++) { p->drone.note[s]=(uint8_t)(48+(s%7)); p->drone.velocity[s]=96; }
+        } else if(i==1) {
+            p->drone.steps=0x00010001u;
+            p->drone.note[0]=36; p->drone.note[16]=48;
         }
     }
 }
-
 static void perf_restore(void)
 {
     int p;
@@ -1506,7 +1462,6 @@ static void perf_restore(void)
     engine_apply_sound(&proj.sound);
     engine_motion_enable(1);
     engine_guard_enable(1);
-    engine_brk_loops();
 }
 
 static void perf_test_start(void)
@@ -1563,7 +1518,6 @@ static void perf_test_tick(void)
         engine_apply_sound(&perf_snd);
         engine_motion_enable(0);
         engine_guard_enable(0);
-        engine_brk_loops();
         seq_start(&seq);
         perf.phase = 1;
         perf.test_t0 = now;
@@ -1683,7 +1637,6 @@ static void run_action(int act, int arg)
     case ACT_RESET:
         project_defaults();
         engine_apply_sound(&proj.sound);
-        engine_brk_loops();
         palette_set(proj.set.palette);
         mark_dirty();
         ui.outline_ok = 0;
@@ -1738,7 +1691,6 @@ static void set_view(int v)
         ui.prev_view = ui.view;
     ui.view = (uint8_t)v;
     ui.held_step = -1;
-    ui.brk_held = -1;
     ui.hold_step = -1;
     ui.overlay = O_NONE;
     build_pages();
@@ -2466,8 +2418,7 @@ static void key_event(int k, int down)
             }
             if (ui.hold_used)
                 lock_release();
-            ui.brk_held = -1;
-        }
+                }
     }
 }
 
@@ -4878,7 +4829,6 @@ void ui_init(void)
     ui.prev_view = V_PART;
     ui.part = PART_909;
     ui.held_step = -1;
-    ui.brk_held = -1;
     ui.hold_step = -1;
     ui.chain_first = -1;
     ui.touched = -1;
@@ -4984,7 +4934,6 @@ void app_restored(void)
     seq.accent_q7 = proj.set.accent_q7;
     project_apply_io();
     engine_motion_reset();
-    engine_brk_loops();
     save_wait = 0;
     ui.dirty = 0;
     ui.song_sel = 0;
