@@ -88,7 +88,7 @@ void clay_defaults(clay_config_t *c)
     c->global[CLAY_RUN] = 0;
     c->global[CLAY_PITCH] = 24;
     c->global[CLAY_SEED] = 37;
-    c->global[CLAY_KEYS] = 0;
+    c->global[CLAY_KEYS] = 1; /* JIANT default: keyboard gestures enabled */
     for (m = 0; m < CLAY_MODS; ++m) {
         c->mod[m][CLAY_DEST] = m == 0 ? 10 : m == 1 ? 2 : m == 2 ? 7 : 8;
         c->mod[m][CLAY_SHAPE] = (int16_t)(12 + (m == 0 ? 0 : m == 1 ? 12 : m == 2 ? 14 : 15));
@@ -132,7 +132,7 @@ void clay_key_strike(const clay_config_t *c, clay_state_t *s,
     if (velocity < 1) velocity = 1;
     if (velocity > 127) velocity = 127;
     shape = clay_form_shape_from_ui((uint32_t)c->mod[mod][CLAY_SHAPE]);
-    if (record) {
+    if (record && s->last_hit[mod]) {
         s->key_line_active[mod] = 1;
         s->key_line[mod] |= 1u << (s->step[mod] & 31u);
     }
