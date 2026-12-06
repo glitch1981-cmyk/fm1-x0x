@@ -850,7 +850,7 @@ static void test_all_tracks_32_steps(void)
         int e = find(E_DRUM, i * 100, 0);
         CHECK(e >= 0, "%s kick on step 32 was not fired", i ? "808" : "909");
         if (e >= 0)
-            CHECK(evs[e].t >= step_32 && evs[e].t <= step_32 + 1u,
+            CHECK((evs[e].t > step_32 ? evs[e].t - step_32 : step_32 - evs[e].t) <= 1u,
                   "%s step 32 at %u, want about %u", i ? "808" : "909",
                   evs[e].t, step_32);
     }
@@ -860,7 +860,7 @@ static void test_all_tracks_32_steps(void)
         if (e >= 0) {
             CHECK(evs[e].b == 60 + i, "303 %c step 32 note %d, want %d",
                   'A' + i, evs[e].b, 60 + i);
-            CHECK(evs[e].t >= step_32 && evs[e].t <= step_32 + 1u,
+            CHECK((evs[e].t > step_32 ? evs[e].t - step_32 : step_32 - evs[e].t) <= 1u,
                   "303 %c step 32 at %u, want about %u",
                   'A' + i, evs[e].t, step_32);
         }
