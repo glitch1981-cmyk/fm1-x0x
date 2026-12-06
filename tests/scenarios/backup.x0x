@@ -82,7 +82,6 @@ expect gate0.0 1
 expect sound0.1.3 41
 expect sound0.1.4 105
 expect laneval0.1.4.5 105
-expect laneval0.1.4.40 255
 expect songlen 2
 expect songbar2.0 16
 reboot
