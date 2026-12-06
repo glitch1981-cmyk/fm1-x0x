@@ -1,13 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* CLAY modulation core, adapted to X0X's block-based DSP.
  * Four independent gesture/modulator lanes. No allocator, libm, or sequencer dependency.
- * Based on the DRONE CLAY concepts in JIANT (GPL-3.0-only); this is an X0X-native
- * implementation, not a verbatim port of JIANT's FORM/voice engine. */
+ * Based on DRONE CLAY concepts in JIANT (GPL-3.0-only); X0X-native implementation,
+ * not a verbatim port of JIANT's FORM/voice engine. */
 #include "clay.h"
 #include "fastmath.h"
 
 #define CLAY_FS 44100.0f
-#define CLAY_TAU 6.283185307179586f
 
 static uint32_t clay_rand(clay_state_t *s)
 {
@@ -31,7 +30,7 @@ void clay_defaults(clay_config_t *c)
     c->global[CLAY_ON] = 0;
     c->global[CLAY_OCT] = 1;
     c->global[CLAY_RATE] = CLAY_RATE_HOLD;
-    c->global[CLAY_RUN] = 0; /* SONG: follows transport; FREE is enabled by the host */
+    c->global[CLAY_RUN] = 0;
     c->global[CLAY_PITCH] = 0;
     c->global[CLAY_SEED] = 37;
     for (m = 0; m < CLAY_MODS; ++m) {
@@ -75,7 +74,6 @@ void clay_reset(clay_state_t *s)
     }
 }
 
-/* Rate is expressed as beats per cycle: 1 bar=4 beats, then progressively faster. */
 static float rate_hz(int rate, float bpm)
 {
     static const float beats[CLAY_RATE_N] = {0.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.125f, 0.0625f};
@@ -93,14 +91,14 @@ static int euclid_hit(uint32_t step, int pulses, uint32_t seed)
     return ((pos * (uint32_t)pulses) & 15u) < (uint32_t)pulses;
 }
 
-static float shape_value(int shape, float phase, clay_state_t *s)
+static float shape_value(int shape, int lane, float phase, clay_state_t *s)
 {
     switch (shape) {
     case CLAY_SH_RAMP: return phase * 2.0f - 1.0f;
     case CLAY_SH_TRIANGLE: return phase < 0.5f ? phase * 4.0f - 1.0f : 3.0f - phase * 4.0f;
     case CLAY_SH_PULSE: return phase < 0.5f ? 1.0f : -1.0f;
-    case CLAY_SH_RANDOM: return rand_bipolar(s);
-    case CLAY_SH_HOLD: return s->value[0];
+    case CLAY_SH_RANDOM: return s->value[lane];
+    case CLAY_SH_HOLD: return s->value[lane];
     default: return fm_sin_turns(phase);
     }
 }
@@ -114,11 +112,9 @@ void clay_process(const clay_config_t *c, clay_state_t *s, float bpm,
     for (m = 0; m < CLAY_MODS; ++m) out[m] = 0.0f;
     if (!c || !s || !c->global[CLAY_ON]) return;
 
+    /* FREE uses an internal 120 BPM reference; SONG follows the host's tempo. */
+    if (c->global[CLAY_RUN] != 0) bpm = 120.0f;
     dt = (float)frames / CLAY_FS;
-    if (c->global[CLAY_RUN] == 0 && bpm > 0.0f) {
-        s->beat_phase += dt * bpm / 60.0f;
-        if (s->beat_phase >= 65536.0f) s->beat_phase -= 65536.0f;
-    }
 
     for (m = 0; m < CLAY_MODS; ++m) {
         int rate = c->mod[m][CLAY_MOD_RATE];
@@ -138,23 +134,19 @@ void clay_process(const clay_config_t *c, clay_state_t *s, float bpm,
                 if (euclid_hit(s->step[m], eu, (uint32_t)c->global[CLAY_SEED] + (uint32_t)m * 5u))
                     s->env[m] = 1.0f;
             }
-        } else if (rate == CLAY_RATE_HOLD) {
-            /* HOLD is a sustained gesture: it does not retrigger or drift its phase. */
+        } else {
+            /* Per-lane HOLD: retain the current gesture indefinitely, with no retrigger. */
             s->env[m] = 1.0f;
         }
 
-        if (s->env[m] > 0.0f) {
+        if (rate != CLAY_RATE_HOLD && s->env[m] > 0.0f) {
             float fall = dt / decay;
             s->env[m] = s->env[m] > fall ? s->env[m] - fall : 0.0f;
         }
-        if (shape == CLAY_SH_RANDOM) {
-            if (old_phase > s->phase[m]) s->value[m] = rand_bipolar(s);
-            out[m] = s->value[m] * amount * s->env[m];
-        } else if (shape == CLAY_SH_HOLD) {
-            out[m] = s->value[m] * amount * s->env[m];
-        } else {
-            out[m] = shape_value(shape, s->phase[m], s) * amount * s->env[m];
-            s->value[m] = out[m];
-        }
+        if (shape == CLAY_SH_RANDOM && old_phase > s->phase[m])
+            s->value[m] = rand_bipolar(s);
+        else if (shape != CLAY_SH_HOLD && shape != CLAY_SH_RANDOM)
+            s->value[m] = shape_value(shape, m, s->phase[m], s);
+        out[m] = s->value[m] * amount * s->env[m];
     }
 }
