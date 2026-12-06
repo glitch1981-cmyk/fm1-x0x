@@ -22,6 +22,7 @@
 project_t proj;
 
 #define PROJ_STREAM 3u                  /* the format word of the packed objects */
+#define PROJ_FORMAT_OLD 1u               /* the previous project/object format */
 static const uint8_t STREAM_OBJ[] = {OBJ_PAT0, OBJ_PAT1, OBJ_SONG, OBJ_MOTION};
 #define NSTREAM ((int)sizeof STREAM_OBJ)
 #define STREAM_HDR 16u                  /* in the first object: format, raw length, raw CRC, packed length */
@@ -117,7 +118,8 @@ static int load_obj(uint32_t obj, void *dst, uint32_t len)
 {
     int n = plat_store_load(obj, io_buf, sizeof io_buf);
     uint32_t i;
-    if (n < 0 || (uint32_t)n != len + 4u || get32(io_buf) != PROJ_FORMAT)
+    if (n < 0 || (uint32_t)n != len + 4u ||
+        (get32(io_buf) != PROJ_FORMAT && get32(io_buf) != PROJ_FORMAT_OLD))
         return -1;
     for (i = 0; i < len; i++)
         ((uint8_t *)dst)[i] = io_buf[4u + i];
@@ -132,7 +134,8 @@ static int load_settings(settings_t *dst)
 {
     int n = plat_store_load(OBJ_SET, io_buf, sizeof io_buf);
     uint32_t i;
-    if (n < 20 || (uint32_t)n > sizeof *dst + 4u || io_buf[0] != (uint8_t)PROJ_FORMAT || io_buf[1] || io_buf[2] || io_buf[3])
+    if (n < 20 || (uint32_t)n > sizeof *dst + 4u || (io_buf[0] != (uint8_t)PROJ_FORMAT && io_buf[0] != (uint8_t)PROJ_FORMAT_OLD) ||
+        io_buf[1] || io_buf[2] || io_buf[3])
         return -1;
     for (i = 0; i + 4u < (uint32_t)n; i++)
         ((uint8_t *)dst)[i] = io_buf[4u + i];
@@ -338,7 +341,7 @@ static int load_patterns1(void)
     int h, i;
     for (h = 0; h < 2; h++) {
         int n = plat_store_load(h ? OBJ_PAT1 : OBJ_PAT0, io_buf, sizeof io_buf);
-        if (n != (int)(8u * sizeof(pattern1_t) + 4u) || get32(io_buf) != PROJ_FORMAT)
+        if (n != (int)(8u * sizeof(pattern1_t) + 4u) || get32(io_buf) != PROJ_FORMAT_OLD)
             return -1;
         for (i = 0; i < 8; i++) {
             pattern1_t o;
@@ -501,8 +504,10 @@ int project_load(void)
     project_defaults();
     packed_len = 0;
     set = proj.set;
-    if (load_settings(&set) == 0 && set.magic == PROJ_MAGIC)
+    if (load_settings(&set) == 0 && set.magic == PROJ_MAGIC) {
         proj.set = set;
+        proj.set.format = PROJ_FORMAT;
+    }
     else
         bad = 1;
     sound_ok = load_obj(OBJ_SOUND, &proj.sound, sizeof proj.sound) == 0;
