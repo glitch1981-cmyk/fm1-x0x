@@ -720,9 +720,14 @@ static void drain(void)
             else drone_note_off(&drone);
         }
         else if (type == C_DTRIG) drone_trigger(&drone, (float)v / 4095.0f);
-        else if (type == C_CLAYKEY && a < CLAY_MODS)
+        else if (type == C_CLAYKEY && a < CLAY_MODS) {
+            if (clay_cfg.global[CLAY_ON] && !clay_was_on) {
+                clay_reset(&clay_st);
+                clay_was_on = 1;
+            }
             clay_key_strike(&clay_cfg, &clay_st, (int)a, (int)b,
                             (int)(v & 0x7Fu), (v & 0x100u) != 0);
+        }
     }
     cq_r = r;
     while (guard-- && plat_midi_in(&pkt))
