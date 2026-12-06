@@ -95,8 +95,8 @@ typedef struct {
     int (*drum)(void *ctx, int kit, int voice, float vel);      /* 0: the hit did not play (its chance) */
     void (*bass_on)(void *ctx, int part, int note, int accent, int slide);
     void (*bass_off)(void *ctx, int part);
-    void (*brk)(void *ctx, int step16, int bar, float samples_per_16th, int enabled);
-    void (*brk_stop)(void *ctx);
+    void (*drone_on)(void *ctx, int note, float velocity);
+    void (*drone_off)(void *ctx);
     void (*midi)(void *ctx, uint8_t status, uint8_t d1, uint8_t d2);   /* clock / transport / notes out */
     void (*step)(void *ctx, int part, int step);                        /* UI playhead (optional) */
     void *ctx;
@@ -145,7 +145,7 @@ typedef struct {
     float ext_bpm_steady;             /* the same over whole beats, moved only past 0.4 %: the effects' (0 = none yet) */
     uint32_t ext_beat;                /* samples in the beat being measured, and its clocks so far */
     uint8_t ext_nbeat;
-    seq_track_t t[NTRACKS];           /* TRK_DRUM, TRK_BASS0.., TRK_BRK */
+    seq_track_t t[NTRACKS];           /* TRK_DRUM, TRK_BASS0.., TRK_DRONE */
     uint32_t clk_to_next;             /* internal: samples to the next MIDI clock, Q8 */
     uint32_t ext_since;               /* samples since the last external clock (tempo estimate) */
     uint32_t ext_period;              /* smoothed samples per external clock, Q8 */

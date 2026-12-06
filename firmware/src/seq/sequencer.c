@@ -6,10 +6,7 @@
 #define NEVER 0xFFFFFFFFu
 
 static const uint8_t TICKS_PER_STEP[NRATES] = {6, 4, 3, 8};     /* 24 ppqn: 1/16, 1/16T, 1/32, 1/8T */
-static const uint8_t GM_DRUM[NKIT][NDRUM] = {
-    {36, 38, 41, 45, 50, 37, 39, 42, 46, 49, 51},   /* 909: BD SD LT MT HT RS CP CH OH CR RD */
-    {36, 38, 41, 45, 50, 37, 39, 56, 49, 46, 42},   /* 808: BD SD LT MT HT RS CP CB CY OH CH */
-};
+static const uint8_t GM_DRUM[NDRUM] = {36, 38, 41, 45, 50, 37, 39, 42, 46, 49, 51};
 
 void seq_init(seq_t *s, pattern_t *patterns)
 {
@@ -25,7 +22,7 @@ void seq_init(seq_t *s, pattern_t *patterns)
     s->accent_q7 = 88;                /* a 909 non-accented hit sits ~3 dB under an accent */
     s->send_clock = 1;
     {
-        static const uint8_t CH[NTRACKS] = {9, 10, 1, 2, 3};   /* 909 10, 808 11, 303s 2 / 3, break 4 */
+        static const uint8_t CH[NTRACKS] = {9, 1, 2, 3};   /* 909 10, 303s 2 / 3, Drone 4 */
         for (i = 0; i < NTRACKS; i++)
             s->ch[i] = CH[i];
     }
@@ -62,13 +59,13 @@ static bpart_t *bpart(const seq_t *s, int b) { return &s->pat[s->ppat[TRK_BASS0 
 
 int seq_part_len(const seq_t *s, int t)
 {
-    int n = is_drum(t) ? dpart(s, t)->len : is_bass(t) ? bpart(s, t - TRK_BASS0)->len : t == TRK_BRK ? 16 : NSTEPS;
+    int n = is_drum(t) ? dpart(s, t)->len : is_bass(t) ? bpart(s, t - TRK_BASS0)->len : s->pat[s->ppat[TRK_DRONE]].drone.len;
     return n < 1 ? 1 : n > NSTEPS ? NSTEPS : n;
 }
 
 static int part_rate(const seq_t *s, int t)
 {
-    return (is_drum(t) ? dpart(s, t)->rate : t == TRK_BRK ? RATE_16 : bpart(s, t - TRK_BASS0)->rate) & 3;
+    return (is_drum(t) ? dpart(s, t)->rate : is_bass(t) ? bpart(s, t - TRK_BASS0)->rate : s->pat[s->ppat[TRK_DRONE]].drone.rate) & 3;
 }
 
 /* swing offset of a step, Q8: odd 16ths / 32nds come late; triplets are never swung */
@@ -180,7 +177,7 @@ static void fire_drum(seq_t *s, int k, int p, const seq_sink_t *o)
             continue;                                /* its chance said no: no MIDI either */
         if (s->send_notes && s->ch[k] != SEQ_CH_OFF) {
             uint8_t mv = (uint8_t)(vel * 127.0f);
-            midi(o, (uint8_t)(0x90 | s->ch[k]), GM_DRUM[k][v], mv);
+            midi(o, (uint8_t)(0x90 | s->ch[k]), GM_DRUM[v], mv);
             midi(o, (uint8_t)(0x80 | s->ch[k]), GM_DRUM[k][v], 0);
         }
     }
@@ -349,8 +346,8 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
     }
     if (wrapped && bass)
         auto_mutate(s, t - TRK_BASS0);
-    if ((t == TRK_BRK && p == 16) || (wrapped && (t == TRK_BRK || is_drum(t))))
-        tr->bars++;                              /* BREAK counts its two 16th-note bars separately */
+    if (wrapped && (is_drum(t) || t == TRK_DRONE))
+        tr->bars++;
     if (changed & 1u)                                /* the 909's new pattern: its passes from 1 again, as */
         tr->bars = 0;                                /* restart() does for the others (probability cycles) */
     tr->pos = (uint8_t)p;
@@ -358,12 +355,22 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
         o->step(o->ctx, t, p);                       /* below must hear (a drum takes its tune as it fires) */
     if (is_drum(t))
         fire_drum(s, t, p, o);
-    else if (t == TRK_BRK) {
-        if (o->brk)
-            o->brk(o->ctx, p, tr->bars, (float)L / 256.0f,
-                   (s->pat[s->ppat[TRK_BRK]].brk.steps >> p & 1u) && !(s->mute & (1u << MUTE_BRK)));
-    } else
+    else if (is_bass(t))
         fire_bass(s, t - TRK_BASS0, p, L, carry, o);
+    else {
+        const dronepart_t *dp = &s->pat[s->ppat[TRK_DRONE]].drone;
+        if (s->mute & (1u << MUTE_DRONE)) {
+            if (o->drone_off) o->drone_off(o->ctx);
+        } else if ((dp->steps >> p) & 1u) {
+            int note = dp->note[p] > 127 ? 127 : dp->note[p];
+            float vel = (float)dp->velocity[p] / 127.0f;
+            if (o->drone_on) o->drone_on(o->ctx, note, vel);
+            if (s->send_notes && s->ch[TRK_DRONE] != SEQ_CH_OFF) {
+                midi(o, (uint8_t)(0x90 | s->ch[TRK_DRONE]), (uint8_t)note, dp->velocity[p]);
+                midi(o, (uint8_t)(0x80 | s->ch[TRK_DRONE]), (uint8_t)note, 0);
+            }
+        }
+    }
     if (s->ext) {
         tr->to_next = NEVER;                         /* the clock arms the next one */
     } else {
@@ -504,8 +511,8 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
     s->playing = 0;
     for (b = 0; b < NBASS; b++)
         bass_release(s, b, o);
-    if (o->brk_stop)
-        o->brk_stop(o->ctx);
+    if (o->drone_off)
+        o->drone_off(o->ctx);
     for (t = 0; t < NTRACKS; t++)
         s->t[t].to_next = NEVER;
     if (!s->ext && s->send_clock)

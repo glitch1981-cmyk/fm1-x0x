@@ -14,7 +14,7 @@
 #define NSTEPS 32
 #define NSW (NSTEPS / 32)            /* 32-bit words in a row of steps */
 #define NDRUM 11                     /* tracks per drum machine: the 11 black keys */
-#define NKIT 2                       /* 0 = 909 (drum909.h order), 1 = 808 (drum808.h order) */
+#define NKIT 1                       /* 0 = 909 */
 #define NBASS 2                      /* 303 A, 303 B */
 
 enum { RATE_16, RATE_16T, RATE_32, RATE_8T, NRATES };      /* step length */
@@ -58,21 +58,20 @@ typedef struct {
     uint8_t rsv[2];
 } dpart_t;
 
-/* BREAK: the generator's settings (dsp/breaks.h) and the steps it may play on */
-enum { BRK_COMPLEX, BRK_ANCHOR, BRK_ROLL, BRK_FILL, BRK_R2, BRK_R3, BRK_R4, BRK_R8,
-       BRK_PHRASE, BRK_BCHANCE, BRK_ALEN, BRK_BLEN, BRK_NSET };
+/* Drone lane: step events set pitch and excite the continuously evolving voice. */
 typedef struct {
-    uint32_t steps;                   /* bit s = the break may sound on 16th s of the bar */
-    uint8_t set[BRK_NSET];            /* breaks.h param values, in BRK_* order */
-    uint8_t slot_a, slot_b;           /* loop A / B: the built-in bank, then the user slots (engine_brk_slot_names) */
+    uint32_t steps;
+    uint8_t note[NSTEPS];
+    uint8_t velocity[NSTEPS];
+    uint8_t len;
+    uint8_t rate;
     uint8_t rsv[2];
-    uint8_t slice[16];                /* per 16th: 0 = the generator chooses, 1..8 = loop A's slice 1..8 */
-} brkpart_t;
+} dronepart_t;
 
 typedef struct {
     dpart_t drum[NKIT];
     bpart_t bass[NBASS];
-    brkpart_t brk;
+    dronepart_t drone;
     uint8_t swing;                    /* 0..100: 0 = straight (50 %), 100 = 75 % shuffle */
     grids_settings_t grids;           /* Grids rhythm settings, saved with this pattern */
     uint32_t grids_accent[GRIDS_PARTS][NSW]; /* independent BD / SD / HH accent masks */
