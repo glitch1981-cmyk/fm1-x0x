@@ -8,7 +8,6 @@
 #include "../dsp/master.h"
 #include "../dsp/drone.h"
 #include "../dsp/clay.h"
-#include <string.h>
 #include "../dsp/fastmath.h"
 
 #define POOL X0X_POOL
@@ -906,7 +905,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
                 clay_was_running = 0;
             } else {
                 clay_gesture_reset(&clay_st.gesture);
-                memset(&clay_st.gesture_out, 0, sizeof clay_st.gesture_out);
+                clay_st.gesture_out = (clay_gesture_out_t){0};
                 clay_st.drone_hit = 0;
             }
         }
