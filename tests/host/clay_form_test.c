@@ -54,7 +54,7 @@ int main(void)
 
     /* Every original shape must execute through the gesture engine, not just appear in a name table. */
     {
-        static const uint32_t sample_q16[] = {4096u,8192u,16384u,32768u,65536u,131072u};
+        static const uint32_t sample_q16[] = {2048u,3072u,4096u,6144u,8192u,16384u,32768u,65536u,131072u};
         uint32_t sh, q;
         uint8_t amount[4]={127,127,127,127}, decay[4]={127,127,127,127}, rate[4]={2,2,2,2};
         for (sh=0; sh<CLAY_FORM_SHAPE_N; sh++) {
