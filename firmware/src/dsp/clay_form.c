@@ -63,3 +63,22 @@ uint32_t clay_form_step(uint32_t beat_q16,uint32_t resolution)
  return bar*q->spb+(q->den==1u?(pib*q->num)>>18:
         pib*q->num/((uint32_t)q->den<<18));
 }
+
+/* JIANT FORM's exact 55-entry internal shape order. */
+static const char *const FORM_SHAPE[CLAY_FORM_SHAPE_N] = {
+ "SINE","S&H","DRIFT","SPRING","STAIRS","BOUNCE","EXP UP","LOG DN","CHAOS","SWEEP","RND GATE","TRIPLET",
+ "KICK","SNARE","HAT","OPEN HAT","CLAP","RIM","TOM","ZAP","BITHAT","NOISE DN","SWELL","CRASH",
+ "RAMP UP","RAMP DN","TRI","GATE","ENV UP","ENV DN","RISER","STUTTER","STUT UP","DOWN","UP","REST",
+ "ARP UP","ARP DN","ARP UPDN","ARP RND","CHORD m","CHORD M","SUS4","m7","CLUSTER","+OCT","+5TH","GLIDE DN",
+ "FM x1/2","FM x1","FM x1.5","FM x2","FM x3","FM x5","FM x7"
+};
+const char *clay_form_shape_name(uint32_t shape)
+{
+    return FORM_SHAPE[shape % CLAY_FORM_SHAPE_N];
+}
+uint32_t clay_form_shape_from_ui(uint32_t ui_shape)
+{
+    ui_shape %= CLAY_FORM_SHAPE_N;
+    return ui_shape < 12u ? ui_shape + 12u :
+           ui_shape < 24u ? ui_shape - 12u : ui_shape;
+}
