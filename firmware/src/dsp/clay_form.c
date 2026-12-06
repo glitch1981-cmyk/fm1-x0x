@@ -252,7 +252,7 @@ static void clay_gesture_eval(clay_gesture_state_t *s, const uint8_t amount[4],
                 else if(k==3u){static const int8_t R[7]={0,3,5,7,10,12,15};sem=R[clay_form_hash(g->start_clock_q18+(tau>>8))%7u];}
                 else if(k<9u){const int8_t *ch=FORM_CH[k-4u];sem=ch[(tau>>6)%(k==7u||k==8u?4u:3u)];}
                 else if(k==9u)sem=12; else if(k==10u)sem=7; else sem=-(int32_t)(tau>=512u?12:tau*12u/512u);
-                o->semitones+=sem*341*a>>15; o->note_energy+=a; M[m]+=sem*a/12; continue;
+                o->semitones+=sem*4096*a>>15; o->note_energy+=a; M[m]+=sem*a/12; continue;
             }
             if(pg==FPG_FM) {
                 static const uint8_t R2[7]={1,2,3,4,6,10,14};
