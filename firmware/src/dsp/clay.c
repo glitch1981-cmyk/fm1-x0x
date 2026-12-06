@@ -8,6 +8,40 @@
 
 #define CLAY_FS 44100.0f
 
+static const char *const CLAY_ON_NAMES[] = {"OFF", "ON", 0};
+static const char *const CLAY_RUN_NAMES[] = {"SONG", "FREE", 0};
+static const char *const CLAY_RATE_NAMES[] = {"HOLD", "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64", 0};
+static const char *const CLAY_SHAPE_NAMES[] = {"SINE", "RAMP", "TRI", "PULSE", "RANDOM", "HOLD", 0};
+static const x0x_param_t CLAY_GLOBAL_P[CLAY_GLOBAL_N] = {
+    {"ON", 1, 0, CLAY_ON_NAMES}, {"OCT", 3, 1, 0}, {"RATE", CLAY_RATE_N - 1, 0, CLAY_RATE_NAMES},
+    {"RUN", 1, 0, CLAY_RUN_NAMES}, {"PITCH", 60, 24, 0}, {"SEED", 127, 37, 0}
+};
+static const x0x_param_t CLAY_MOD_P[CLAY_FIELDS] = {
+    {"DEST", 15, 10, 0}, {"SHAPE", CLAY_SH_N - 1, 0, CLAY_SHAPE_NAMES},
+    {"EUCLID", 16, 4, 0}, {"AMOUNT", 127, 0, 0}, {"DECAY", 127, 80, 0},
+    {"RATE", CLAY_RATE_N - 1, 4, CLAY_RATE_NAMES}
+};
+
+const x0x_param_t *clay_param(int voice, int index)
+{
+    if (voice == 0)
+        return index >= 0 && index < CLAY_GLOBAL_N ? &CLAY_GLOBAL_P[index] : 0;
+    if (voice >= 1 && voice <= CLAY_MODS)
+        return index >= 0 && index < CLAY_FIELDS ? &CLAY_MOD_P[index] : 0;
+    return 0;
+}
+
+void clay_set_param(clay_config_t *c, int voice, int index, int value)
+{
+    const x0x_param_t *p = clay_param(voice, index);
+    if (!c || !p) return;
+    if (value < 0) value = 0;
+    if (value > p->max) value = p->max;
+    if (voice == 0) c->global[index] = (int16_t)value;
+    else c->mod[voice - 1][index] = (int16_t)value;
+}
+
+
 static uint32_t clay_rand(clay_state_t *s)
 {
     uint32_t x = s->rng ? s->rng : 0x6D2B79F5u;
@@ -31,7 +65,7 @@ void clay_defaults(clay_config_t *c)
     c->global[CLAY_OCT] = 1;
     c->global[CLAY_RATE] = CLAY_RATE_HOLD;
     c->global[CLAY_RUN] = 0;
-    c->global[CLAY_PITCH] = 0;
+    c->global[CLAY_PITCH] = 24;
     c->global[CLAY_SEED] = 37;
     for (m = 0; m < CLAY_MODS; ++m) {
         c->mod[m][CLAY_DEST] = m == 0 ? 10 : m == 1 ? 2 : m == 2 ? 7 : 8;
