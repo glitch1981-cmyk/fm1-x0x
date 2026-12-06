@@ -280,6 +280,114 @@ static int load_stream(int n, uint32_t prev)
     return load_stream_format(n, prev, PROJ_STREAM, RAW_LEN, (uint8_t *)&proj + RAW_OFF);
 }
 
+/* ---- previous packed stream: 64-step patterns and 64-step motion lanes ---------------------- */
+
+#define NSTEPS_OLD 64
+typedef struct {
+    uint32_t hit[NDRUM][2];
+    uint32_t accent[2];
+    uint8_t len, rate, rsv[2];
+} dpart64_t;
+typedef struct {
+    bstep_t step[NSTEPS_OLD];
+    uint8_t len, rate, dir, transpose;
+    tb3po_cfg_t gen;
+} bpart64_t;
+typedef struct {
+    uint32_t steps;
+    uint8_t set[BRK_NSET];
+    uint8_t slot_a, slot_b, rsv[2];
+    uint8_t slice[16];
+} brkpart64_t;
+typedef struct {
+    dpart64_t drum[NKIT];
+    bpart64_t bass[NBASS];
+    brkpart64_t brk;
+    uint8_t swing, rsv[3];
+} pattern64_t;
+typedef struct {
+    uint8_t used, gen, pat, part, t, v, i, rsv;
+    uint8_t val[NSTEPS_OLD];
+} lane64_t;
+typedef struct {
+    song_t song;
+    lane64_t lane[NLANE];
+} arrange64_t;
+typedef struct {
+    pattern64_t pat[NPAT];
+    arrange64_t arr;
+} project_data64_t;
+#define RAW_LEN_OLD ((uint32_t)sizeof(project_data64_t))
+typedef char legacy_raw_fits[(sizeof(project_data64_t) <= sizeof proj.legacy_raw) ? 1 : -1];
+
+static uint8_t clamp_len32(uint8_t len)
+{
+    return len < 1u ? 1u : len > NSTEPS ? NSTEPS : len;
+}
+
+static void pattern_from64(pattern_t *p, const pattern64_t *o)
+{
+    int k, s, v;
+    for (k = 0; k < NKIT; k++) {
+        for (v = 0; v < NDRUM; v++)
+            p->drum[k].hit[v][0] = o->drum[k].hit[v][0];
+        p->drum[k].accent[0] = o->drum[k].accent[0];
+        p->drum[k].len = clamp_len32(o->drum[k].len);
+        p->drum[k].rate = o->drum[k].rate;
+    }
+    for (k = 0; k < NBASS; k++) {
+        for (s = 0; s < NSTEPS; s++)
+            p->bass[k].step[s] = o->bass[k].step[s];
+        p->bass[k].len = clamp_len32(o->bass[k].len);
+        p->bass[k].rate = o->bass[k].rate;
+        p->bass[k].dir = o->bass[k].dir;
+        p->bass[k].transpose = o->bass[k].transpose;
+        p->bass[k].gen = o->bass[k].gen;
+    }
+    p->brk.steps = o->brk.steps;
+    for (k = 0; k < BRK_NSET; k++)
+        p->brk.set[k] = o->brk.set[k];
+    p->brk.slot_a = o->brk.slot_a;
+    p->brk.slot_b = o->brk.slot_b;
+    for (s = 0; s < 16; s++)
+        p->brk.slice[s] = o->brk.slice[s];
+    p->swing = o->swing;
+}
+
+/* The old stream is decompressed into the project's union, then compacted in place.
+ * Copy forward: every current destination is before the corresponding old source. */
+static void compact_stream2(void)
+{
+    project_data64_t *old = (project_data64_t *)(void *)proj.legacy_raw;
+    int i, b, s;
+    for (i = 0; i < NPAT; i++) {
+        pattern64_t src;
+        for (b = 0; b < (int)sizeof src; b++)
+            ((uint8_t *)&src)[b] = ((const uint8_t *)&old->pat[i])[b];
+        pattern_from64(&proj.pat[i], &src);
+    }
+    proj.arr.song = old->arr.song;
+    for (i = 0; i < NLANE; i++) {
+        lane64_t src;
+        lane_t *dst = &proj.arr.lane[i];
+        for (b = 0; b < (int)sizeof src; b++)
+            ((uint8_t *)&src)[b] = ((const uint8_t *)&old->arr.lane[i])[b];
+        dst->used = src.used;
+        dst->gen = src.gen;
+        dst->pat = src.pat;
+        dst->part = src.part;
+        dst->t = src.t;
+        dst->v = src.v;
+        dst->i = src.i;
+        dst->rsv = 0;
+        for (s = 0; s < NSTEPS; s++)
+            dst->val[s] = src.val[s];
+    }
+    for (i = 0; i < NSTREAM; i++)
+        stored_known[STREAM_OBJ[i]] = 0;             /* rewrite all four objects in stream format 3 */
+    packed_len = 0;
+}
+
 /* ---- format 1: 16 patterns of 32 steps, 32-step lanes ---------------------------------------- */
 
 #define NSTEPS1 32
