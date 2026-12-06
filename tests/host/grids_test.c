@@ -2,7 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include "../../firmware/src/seq/grids.h"
+#include "../../firmware/src/seq/pattern.h"
 
 static int fails;
 #define CHECK(c, msg) do { if (!(c)) { ++fails; printf("FAIL: %s\n", msg); } } while (0)
@@ -21,8 +21,31 @@ static unsigned count_bits(const uint32_t *v)
     return n;
 }
 
+static void test_manual_edit_clears_only_matching_grids_accent(void)
+{
+    pattern_t p;
+    memset(&p, 0, sizeof(p));
+    p.grids_accent[0][0] = (1u << 0) | (1u << 31);
+    p.grids_accent[1][0] = (1u << 0);
+    p.grids_accent[2][0] = (1u << 0);
+
+    pattern_clear_grids_accent(&p, 0, 0);
+    CHECK(!(p.grids_accent[0][0] & 1u), "manual BD edit clears its generated accent");
+    CHECK(p.grids_accent[0][0] & (1u << 31), "manual BD edit preserves other BD steps");
+    CHECK(p.grids_accent[1][0] & 1u, "manual BD edit preserves SD accents");
+    CHECK(p.grids_accent[2][0] & 1u, "manual BD edit preserves HH accents");
+
+    pattern_clear_grids_accent(&p, 7, 0);
+    CHECK(!(p.grids_accent[2][0] & 1u), "manual CH edit clears its generated accent");
+    pattern_clear_grids_accent(&p, 2, 0);
+    CHECK(p.grids_accent[1][0] & 1u, "non-Grids voices do not alter Grids accents");
+    pattern_clear_grids_accent(&p, 1, 31);
+    CHECK(!(p.grids_accent[1][0] & (1u << 31)), "manual SD step 32 edit clears the right bit");
+}
+
 int main(void)
 {
+    test_manual_edit_clears_only_matching_grids_accent();
     grids_settings_t s;
     grids_pattern_t a, b, c;
     unsigned p;
