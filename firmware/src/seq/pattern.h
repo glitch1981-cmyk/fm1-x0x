@@ -8,6 +8,7 @@
  * two words (steps 1-32, 33-64): sm_get / sm_flip below. */
 #pragma once
 #include <stdint.h>
+#include "grids.h"
 
 #define NPAT 32
 #define NSTEPS 64
@@ -73,7 +74,8 @@ typedef struct {
     bpart_t bass[NBASS];
     brkpart_t brk;
     uint8_t swing;                    /* 0..100: 0 = straight (50 %), 100 = 75 % shuffle */
-    uint8_t rsv[3];
+    grids_settings_t grids;           /* Grids rhythm settings, saved with this pattern */
+    uint32_t grids_accent[GRIDS_PARTS][NSW]; /* independent BD / SD / HH accent masks */
 } pattern_t;
 
 static inline int bstep_gate(const bstep_t *s) { return s->flags & BS_GATE_MASK; }
