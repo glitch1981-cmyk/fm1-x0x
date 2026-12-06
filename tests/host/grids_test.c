@@ -21,6 +21,43 @@ static unsigned count_bits(const uint32_t *v)
     return n;
 }
 
+/* Golden vectors follow the original Grids map interpolation, LFSR and 24-PPQN evaluation order. */
+static void test_original_grids_reference_vectors(void)
+{
+    grids_settings_t s;
+    grids_pattern_t p;
+    memset(&s, 0, sizeof(s));
+    s.x = 0;
+    s.y = 255;
+    s.randomness = 173;
+    s.seed = 0x1234u;
+    s.density[0] = 190;
+    s.density[1] = 145;
+    s.density[2] = 220;
+    grids_generate(&s, &p, 32);
+    CHECK(p.hit[0][0] == 0xc4510001u, "reference BD pattern at x=0/y=255");
+    CHECK(p.hit[1][0] == 0xf1004904u, "reference SD pattern at x=0/y=255");
+    CHECK(p.hit[2][0] == 0x7f55557du, "reference CH pattern at x=0/y=255");
+    CHECK(p.accent[0][0] == 0x00110001u, "reference BD accents at x=0/y=255");
+    CHECK(p.accent[1][0] == 0x31004900u, "reference SD accents at x=0/y=255");
+    CHECK(p.accent[2][0] == 0x11111010u, "reference CH accents at x=0/y=255");
+
+    s.x = 255;
+    s.y = 0;
+    s.randomness = 80;
+    s.seed = 0xace1u;
+    s.density[0] = 220;
+    s.density[1] = 180;
+    s.density[2] = 255;
+    grids_generate(&s, &p, 32);
+    CHECK(p.hit[0][0] == 0x29210121u, "reference BD pattern at x=255/y=0");
+    CHECK(p.hit[1][0] == 0x21212121u, "reference SD pattern at x=255/y=0");
+    CHECK(p.hit[2][0] == 0xffffffffu, "reference CH pattern at x=255/y=0");
+    CHECK(p.accent[0][0] == 0x00200120u, "reference BD accents at x=255/y=0");
+    CHECK(p.accent[1][0] == 0x01002001u, "reference SD accents at x=255/y=0");
+    CHECK(p.accent[2][0] == 0x00002001u, "reference CH accents at x=255/y=0");
+}
+
 static void test_manual_edit_clears_only_matching_grids_accent(void)
 {
     pattern_t p;
@@ -45,6 +82,7 @@ static void test_manual_edit_clears_only_matching_grids_accent(void)
 
 int main(void)
 {
+    test_original_grids_reference_vectors();
     test_manual_edit_clears_only_matching_grids_accent();
     grids_settings_t s;
     grids_pattern_t a, b, c;
