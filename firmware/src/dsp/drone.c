@@ -21,6 +21,17 @@ static const float RES_RATIO_B[3] = {1.0f, 3.17f, 6.41f};
 
 const x0x_param_t *drone_param(int i) { return i >= 0 && i < DRONE_NPARAMS ? &P[i] : 0; }
 
+static float drone_value(const drone_t *d, int i)
+{
+    return fm_clampf(d->p[i] + d->mod[i], 0.0f, 127.0f);
+}
+
+void drone_modulate(drone_t *d, int i, float amount)
+{
+    if (i < 0 || i >= DRONE_NPARAMS) return;
+    d->mod[i] = fm_clampf(amount, -64.0f, 64.0f);
+}
+
 static uint32_t random_u32(drone_t *d)
 {
     uint32_t x = d->rng;
@@ -65,8 +76,8 @@ static float midi_hz(int note)
 static void partial_setup(drone_t *d, float hz)
 {
     int k;
-    float tilt = ((float)d->p[DRONE_TILT] - 64.0f) * (1.0f / 127.0f);
-    float evolve = d->drift[1] * d->p[DRONE_DRIFT] * (1.0f / 127.0f);
+    float tilt = (drone_value(d, DRONE_TILT) - 64.0f) * (1.0f / 127.0f);
+    float evolve = d->drift[1] * drone_value(d, DRONE_DRIFT) * (1.0f / 127.0f);
     for (k = 0; k < 8; k++) {
         float h = PARTIAL_RATIO[k];
         float f = hz * h * fm_exp2f((float)k * evolve * (1.0f / 900.0f));
@@ -82,8 +93,8 @@ static void partial_setup(drone_t *d, float hz)
 static void resonator_setup(drone_t *d, float hz)
 {
     int k;
-    float q = 2.0f + (float)d->p[DRONE_RESONANCE] * (1.0f / 127.0f) * 34.0f;
-    float color = (float)d->p[DRONE_COLOR] * (1.0f / 127.0f);
+    float q = 2.0f + drone_value(d, DRONE_RESONANCE) * (1.0f / 127.0f) * 34.0f;
+    float color = drone_value(d, DRONE_COLOR) * (1.0f / 127.0f);
     for (k = 0; k < 3; k++) {
         float ratio = RES_RATIO_A[k] + (RES_RATIO_B[k] - RES_RATIO_A[k]) * color;
         float f = fm_minf(hz * ratio, 0.22f * FS);
@@ -97,7 +108,7 @@ static void resonator_setup(drone_t *d, float hz)
 
 static void update_motion(drone_t *d)
 {
-    float m = (float)d->p[DRONE_MOTION] * (1.0f / 127.0f);
+    float m = drone_value(d, DRONE_MOTION) * (1.0f / 127.0f);
     float a = 0.0004f + m * 0.012f;
     int k;
     for (k = 0; k < 4; k++) {
@@ -109,8 +120,10 @@ static void update_motion(drone_t *d)
 void drone_init(drone_t *d)
 {
     int k;
-    for (k = 0; k < DRONE_NPARAMS; k++)
+    for (k = 0; k < DRONE_NPARAMS; k++) {
         d->p[k] = d->target[k] = (float)P[k].def;
+        d->mod[k] = 0.0f;
+    }
     for (k = 0; k < 3; k++)
         d->phase[k] = 0.0f;
     for (k = 0; k < 8; k++) {
@@ -176,18 +189,18 @@ void drone_render(drone_t *d, float *out, int n)
 {
     int i, k;
     float hz = midi_hz(d->note);
-    float choir = d->p[DRONE_CHOIR] * (1.0f / 127.0f);
-    float partials = d->p[DRONE_PARTIALS] * (1.0f / 127.0f);
-    float breath = d->p[DRONE_BREATH] * (1.0f / 127.0f);
-    float detune = d->p[DRONE_DETUNE] * (1.0f / 127.0f);
-    float grain = d->p[DRONE_GRAIN] * (1.0f / 127.0f);
-    float attack = 0.00002f + d->p[DRONE_ATTACK] * (1.0f / 127.0f) * 0.0018f;
-    float release = 0.0000008f + d->p[DRONE_RELEASE] * (1.0f / 127.0f) * 0.0000018f;
+    float choir = drone_value(d, DRONE_CHOIR) * (1.0f / 127.0f);
+    float partials = drone_value(d, DRONE_PARTIALS) * (1.0f / 127.0f);
+    float breath = drone_value(d, DRONE_BREATH) * (1.0f / 127.0f);
+    float detune = drone_value(d, DRONE_DETUNE) * (1.0f / 127.0f);
+    float grain = drone_value(d, DRONE_GRAIN) * (1.0f / 127.0f);
+    float attack = 0.00002f + drone_value(d, DRONE_ATTACK) * (1.0f / 127.0f) * 0.0018f;
+    float release = 0.0000008f + drone_value(d, DRONE_RELEASE) * (1.0f / 127.0f) * 0.0000018f;
     float base_inc = hz * INV_FS;
-    float cutoff_hz = 120.0f + d->p[DRONE_CUTOFF] * (1.0f / 127.0f) * 11800.0f;
-    float motion_amt = d->p[DRONE_MOTION] * (1.0f / 127.0f);
-    float tide_amt = d->p[DRONE_TIDE] * (1.0f / 127.0f);
-    float level = d->p[DRONE_LEVEL] * (1.0f / 127.0f) * 0.22f;
+    float cutoff_hz = 120.0f + drone_value(d, DRONE_CUTOFF) * (1.0f / 127.0f) * 11800.0f;
+    float motion_amt = drone_value(d, DRONE_MOTION) * (1.0f / 127.0f);
+    float tide_amt = drone_value(d, DRONE_TIDE) * (1.0f / 127.0f);
+    float level = drone_value(d, DRONE_LEVEL) * (1.0f / 127.0f) * 0.22f;
     float lp_a, dc = 0.0f;
 
     if (!d->active) {
@@ -252,7 +265,7 @@ void drone_render(drone_t *d, float *out, int n)
                     x *= 0.08f;
             }
             d->noise_lp += 0.04f * (x - d->noise_lp);
-            noise = (x - d->noise_lp) * (0.35f + 0.65f * d->p[DRONE_COLOR] * (1.0f / 127.0f));
+            noise = (x - d->noise_lp) * (0.35f + 0.65f * drone_value(d, DRONE_COLOR) * (1.0f / 127.0f));
             for (k = 0; k < 3; k++) {
                 float y = d->res_g[k] * noise + d->res_c1[k] * d->res_y1[k] +
                           d->res_c2[k] * d->res_y2[k];
