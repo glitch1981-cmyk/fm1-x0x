@@ -198,8 +198,7 @@ void clay_process(const clay_config_t *c, clay_state_t *s, float bpm,
         return;
     }
 
-    /* FREE uses an internal 120 BPM reference; SONG follows the host's tempo. */
-    if (c->global[CLAY_RUN] != 0) bpm = 120.0f;
+    /* FREE ignores transport position, not tempo: JIANT's free clock still follows BPM. */
     if (bpm < 1.0f) bpm = 120.0f;
     dt = (float)frames / CLAY_FS;
     delta_q16 = (uint32_t)(dt * bpm * (65536.0f / 60.0f));
@@ -231,7 +230,8 @@ void clay_process(const clay_config_t *c, clay_state_t *s, float bpm,
             s->last_hit[m] = 1;
             if (amount[m] && (s->key_line_active[m] ?
                     ((s->key_line[m] >> (step & 31u)) & 1u) :
-                    (uint32_t)clay_form_euclid(eu, step, (uint32_t)c->global[CLAY_SEED], m)))
+                    (uint32_t)clay_form_euclid(eu, step,
+                        (uint32_t)c->global[CLAY_SEED] * 977u + 1u, m)))
                 clay_gesture_spawn(&s->gesture, shape, m,
                     (step & 3u) ? 90u : 127u, decay[m], 0u);
         }
