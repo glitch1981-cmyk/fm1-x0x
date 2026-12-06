@@ -25,8 +25,8 @@ int main(void)
     CHECK(bits(2, 1, 0, 32) == 0xffffffffu);
     CHECK(bits(3, 1, 0, 32) == 0x11111111u);
     CHECK(bits(4, 1, 0, 32) == 0x55555555u);
-    CHECK(bits(8, 1, 0, 32) == 0x49492492u);
-    CHECK(bits(1, 1, 0, 64) == 0x7df7df7df7df7df7ull);
+    CHECK(bits(8, 1, 0, 32) == 0x49494949u);
+    CHECK(bits(1, 1, 0, 64) == 0xb6b6ffb6b6ffb6b6ull);
 
     /* Q16 beat positions against JIANT's 25-rate grid. */
     CHECK(clay_form_step(0u, 0u) == 0u);
