@@ -12,6 +12,12 @@ int main(void)
     float a[CLAY_MODS], b[CLAY_MODS];
     unsigned i;
     clay_defaults(&c);
+    CHECK(c.global[CLAY_PITCH] == clay_param(0, CLAY_PITCH)->def, "global defaults match UI descriptors");
+    for (i = 0; i < CLAY_MODS; ++i) {
+        unsigned k;
+        for (k = 0; k < CLAY_FIELDS; ++k)
+            CHECK(c.mod[i][k] == clay_param((int)i + 1, (int)k)->def, "lane defaults match UI descriptors");
+    }
     clay_init(&s, 1234u);
     clay_init(&t, 1234u);
     clay_process(&c, &s, 120.0f, 256u, a);
