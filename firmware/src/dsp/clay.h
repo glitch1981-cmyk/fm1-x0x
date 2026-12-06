@@ -6,6 +6,7 @@
 
 #define CLAY_MODS 4
 #define CLAY_FIELDS 6
+#define CLAY_MOD_RATE_N 26
 
 enum {
     CLAY_ON, CLAY_OCT, CLAY_RATE, CLAY_RUN, CLAY_PITCH, CLAY_SEED,
