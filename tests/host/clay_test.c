@@ -13,6 +13,11 @@ int main(void)
     unsigned i;
     clay_defaults(&c);
     CHECK(c.global[CLAY_PITCH] == clay_param(0, CLAY_PITCH)->def, "global defaults match UI descriptors");
+    CHECK(clay_param(1, CLAY_SHAPE)->max == 54, "all 55 original shapes are selectable");
+    CHECK(clay_param(1, CLAY_EUCLID)->max == 25, "all 26 Euclid/FUSE patterns are selectable");
+    CHECK(clay_param(1, CLAY_MOD_RATE)->max == 25, "HOLD plus all 25 original rate grids are selectable");
+    CHECK(clay_param(1, CLAY_SHAPE)->names[0][0] == 'K', "XOX shape page keeps HITS first");
+    CHECK(clay_param(1, CLAY_SHAPE)->names[12][0] == 'S', "SINE follows the 12 HIT shapes");
     for (i = 0; i < CLAY_MODS; ++i) {
         unsigned k;
         for (k = 0; k < CLAY_FIELDS; ++k)
