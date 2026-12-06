@@ -57,14 +57,18 @@ static uint8_t mix_u8(uint8_t a, uint8_t b, uint8_t w)
     return (uint8_t)(sum >> 8);
 }
 
-static uint8_t random_byte(uint32_t *state)
+/* Exact 16-bit Galois LFSR used by avrlib::Random (x^16+x^14+x^13+x^11). */
+static uint16_t random_update(uint16_t *state)
 {
-    uint32_t x = *state ? *state : 1u;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    *state = x;
-    return (uint8_t)(x >> 24);
+    uint16_t s = *state;
+    s = (uint16_t)((s >> 1) ^ ((uint16_t)-(int16_t)(s & 1u) & 0xB400u));
+    *state = s;
+    return s;
+}
+
+static uint8_t random_byte(uint16_t *state)
+{
+    return (uint8_t)(random_update(state) >> 8);
 }
 
 static uint8_t read_map(uint8_t step, uint8_t part, uint8_t x, uint8_t y)
@@ -90,32 +94,41 @@ void grids_generate(const grids_settings_t *settings,
                     grids_pattern_t *pattern,
                     uint8_t steps)
 {
-    uint32_t rng;
+    uint16_t rng;
     uint8_t perturb[GRIDS_PARTS] = {0, 0, 0};
     uint8_t pos;
 
     if (!pattern)
         return;
     memset(pattern, 0, sizeof(*pattern));
-    if (!settings)
-        return;
-    if (steps == 0)
+    if (!settings || steps == 0)
         return;
     if (steps > GRIDS_MAX_STEPS)
         steps = GRIDS_MAX_STEPS;
 
-    rng = settings->seed ? settings->seed : 1u;
+    /* The original AVR generator starts from 0x21. A per-pattern seed is
+     * supported by X0X, but the stream itself remains the original 16-bit LFSR. */
+    rng = (uint16_t)settings->seed;
+    if (!rng)
+        rng = 0x0021u;
+
     for (pos = 0; pos < steps; ++pos) {
         uint8_t step = (uint8_t)(pos % GRIDS_STEPS);
         uint8_t part;
 
+        /* PatternGenerator::Evaluate() advances Random once on every 24-PPQN
+         * clock tick. A sixteenth is three ticks; two more updates happen
+         * after the step's event evaluation. */
+        (void)random_update(&rng);
         if (step == 0) {
+            uint8_t amount = settings->swing ? 0u : (uint8_t)(settings->randomness >> 2);
             for (part = 0; part < GRIDS_PARTS; ++part) {
-                uint8_t amount = (uint8_t)(settings->randomness >> 2);
-                perturb[part] = (uint8_t)(((uint16_t)random_byte(&rng) *
-                                            (uint16_t)amount) >> 8);
+                uint8_t rnd = random_byte(&rng);
+                perturb[part] = (uint8_t)(((uint16_t)rnd * amount) >> 8);
             }
         }
+        (void)random_update(&rng);
+        (void)random_update(&rng);
 
         for (part = 0; part < GRIDS_PARTS; ++part) {
             uint8_t level = read_map(step, part, settings->x, settings->y);
@@ -123,12 +136,10 @@ void grids_generate(const grids_settings_t *settings,
             uint8_t word = (uint8_t)(pos >> 5);
             uint32_t bit = 1u << (pos & 31u);
 
-            /* Match Grids' perturbation clipping rule. */
-            if (level < (uint8_t)(255u - perturb[part])) {
+            if (level < (uint8_t)(255u - perturb[part]))
                 level = (uint8_t)(level + perturb[part]);
-            } else {
+            else
                 level = 255u;
-            }
 
             if (level > threshold) {
                 pattern->hit[part][word] |= bit;
