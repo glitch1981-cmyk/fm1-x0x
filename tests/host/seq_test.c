@@ -819,6 +819,55 @@ static void test_ext_tempo_steady(void)
     printf("  external clock: a steady tempo for the effects (the clock's tempo %.1f..%.1f): checked\n", (double)lo, (double)hi);
 }
 
+/* Every sequenced instrument track supports the full 32-step pattern.
+ * The break generator is intentionally clocked as 16ths within each bar; it is
+ * checked separately by test_break_clock(). */
+static void test_all_tracks_32_steps(void)
+{
+    const uint32_t last = 1u << 31;
+    const uint32_t step_samples = 44100u * 60u / 120u / 4u;
+    int i, k;
+
+    reset();
+    S.bpm = 120.0f;
+    for (i = 0; i < NKIT; i++) {
+        P[0].drum[i].len = NSTEPS;
+        P[0].drum[i].hit[0][0] = last;
+    }
+    for (i = 0; i < NBASS; i++) {
+        P[0].bass[i].len = NSTEPS;
+        P[0].bass[i].step[NSTEPS - 1].note = (uint8_t)(60 + i);
+        P[0].bass[i].step[NSTEPS - 1].flags = G_NOTE;
+    }
+
+    for (i = 0; i < NTRACKS; i++)
+        CHECK(seq_part_len(&S, i) == (i == TRK_BRK ? 16 : NSTEPS),
+              "track %d length %d, want %d", i, seq_part_len(&S, i), i == TRK_BRK ? 16 : NSTEPS);
+
+    seq_start(&S);
+    run(step_samples * NSTEPS - 1u); /* through step 32, before the next bar */
+    for (i = 0; i < NKIT; i++) {
+        int e = find(E_DRUM, i * 100, 0);
+        CHECK(e >= 0, "%s kick on step 32 was not fired", i ? "808" : "909");
+        if (e >= 0)
+            CHECK(evs[e].t >= step_samples * 31u && evs[e].t <= step_samples * 31u + 1u,
+                  "%s step 32 at %u, want about %u", i ? "808" : "909",
+                  evs[e].t, step_samples * 31u);
+    }
+    for (i = 0; i < NBASS; i++) {
+        int e = find(E_ON, i, 0);
+        CHECK(e >= 0, "303 %c note on step 32 was not fired", 'A' + i);
+        if (e >= 0) {
+            CHECK(evs[e].b == 60 + i, "303 %c step 32 note %d, want %d",
+                  'A' + i, evs[e].b, 60 + i);
+            CHECK(evs[e].t >= step_samples * 31u && evs[e].t <= step_samples * 31u + 1u,
+                  "303 %c step 32 at %u, want about %u",
+                  'A' + i, evs[e].t, step_samples * 31u);
+        }
+    }
+    printf("  32-step maximum: 909, 808, 303 A and 303 B fire step 32; BREAK remains 16ths/bar\n");
+}
+
 static void test_break_clock(void)
 {
     int i, k;
