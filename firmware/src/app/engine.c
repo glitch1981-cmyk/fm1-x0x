@@ -1081,3 +1081,7 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
         mix_rev[p] = mix_dly[p] = 0.0f;
     }
 }
+
+/* UI helpers: expose the master's formatted parameter and peak-held gain reduction. */
+void engine_master_format(int i, char *buf) { master_format(&mst, i, buf); }
+float engine_gr_db(void) { return mst.gr_view; }
