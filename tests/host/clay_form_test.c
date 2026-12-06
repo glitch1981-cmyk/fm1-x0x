@@ -52,6 +52,29 @@ int main(void)
     CHECK(clay_form_shape_from_ui(24u) == 24u);
     CHECK(clay_form_shape_from_ui(54u) == 54u);
 
-    puts("CLAY JIANT hash, Euclid/FUSE, 25-rate timing and 55-shape catalogue: PASS");
+    /* Every original shape must execute through the gesture engine, not just appear in a name table. */
+    {
+        uint32_t sh;
+        uint8_t amount[4]={127,127,127,127}, decay[4]={127,127,127,127}, rate[4]={2,2,2,2};
+        for (sh=0; sh<CLAY_FORM_SHAPE_N; sh++) {
+            clay_gesture_state_t st;
+            clay_gesture_out_t out;
+            uint32_t active=0, i;
+            clay_gesture_reset(&st);
+            clay_gesture_spawn(&st,sh,0,127,100,0);
+            clay_gesture_advance(&st,4096u,amount,decay,rate,&out); /* one 1/16 beat */
+            for(i=0;i<CLAY_FORM_GESTURES;i++) active += st.gesture[i].active;
+            CHECK(active==1u);
+            CHECK(out.modulation[0] >= -1024 && out.modulation[0] <= 1024);
+            if (sh/12u==CLAY_FORM_HIT)
+                CHECK(out.hit_gain>0);
+            else if (sh/12u==CLAY_FORM_NOTE)
+                CHECK(out.note_energy>0);
+            else
+                CHECK(out.modulation[0]!=0 || sh==0u || sh==35u);
+        }
+    }
+
+    puts("CLAY JIANT hash, Euclid/FUSE, 25-rate timing and all 55 gesture algorithms: PASS");
     return 0;
 }
