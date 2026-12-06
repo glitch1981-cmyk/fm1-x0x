@@ -1,0 +1,22 @@
+name: Grids core
+on:
+  push:
+    branches:
+      - grids-909-generator
+  pull_request:
+    branches:
+      - main
+    paths:
+      - firmware/src/seq/grids.c
+      - firmware/src/seq/grids.h
+      - tests/host/grids_test.c
+      - .github/workflows/grids-core.yml
+jobs:
+  host-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile Grids core
+        run: gcc -std=c99 -O2 -Wall -Wextra -Werror -o /tmp/grids_test tests/host/grids_test.c firmware/src/seq/grids.c
+      - name: Run Grids core tests
+        run: /tmp/grids_test
