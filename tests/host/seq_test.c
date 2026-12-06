@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include <stdio.h>
 #include <stdlib.h>
-#include "sequencer.h"
+#include "../../firmware/src/seq/sequencer.h"
 
 static int drone_on_count, drone_off_count, last_note, last_velocity;
 static int failures;
