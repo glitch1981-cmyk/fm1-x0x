@@ -39,6 +39,18 @@ int main(void)
     CHECK(clay_form_step(4u << 16, 14u) == 48u);
     CHECK(clay_form_step(4u << 16, 9u) == 22u); /* 64/3, truncated bar */
 
+    /* Every one of JIANT's 25 resolutions lands on its original bar grid. */
+    {
+        static const uint8_t per_bar[CLAY_FORM_RES_N] = {
+            64,32,16,8,4,2,1,0,0,22,11,6,3,2,48,24,12,6,3,5,10,20,7,14,28
+        };
+        uint32_t r;
+        for (r = 0; r < CLAY_FORM_RES_N; ++r)
+            CHECK(clay_form_step(4u << 16, r) == per_bar[r]);
+        CHECK(clay_form_step(8u << 16, 7u) == 1u); /* 2 bars */
+        CHECK(clay_form_step(16u << 16, 8u) == 1u); /* 4 bars */
+    }
+
     /* Original FORM catalogue and the UI's HITS-first permutation. */
     CHECK(clay_form_shape_name(0u) != 0);
     CHECK(clay_form_shape_name(0u)[0] == 'S');
