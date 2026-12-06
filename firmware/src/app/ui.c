@@ -549,7 +549,7 @@ static const char *pref_name(pref_t r)
                                                          {"303 A","A REV","A DLY","A PAN"},
                                                          {"303 B","B REV","B DLY","B PAN"},
                                                          {"DRONE","DRN RV","DRN DL","DRN PAN"}};
-    static const char *const PATN[6][2] = {{"909 LEN", "808 LEN"}, {"909 RATE", "808 RATE"}, {"A LEN", "B LEN"},
+    static const char *const PATN[6][2] = {{"909 LEN", "909 LEN"}, {"909 RATE", "909 RATE"}, {"A LEN", "B LEN"},
                                            {"A RATE", "B RATE"}, {"A DIR", "B DIR"}, {"A TRANSP", "B TRANSP"}};
     static const char *const CHN[MX_NPARAMS] = {"LEVEL", "REV", "DLY", "PAN"};
     const x0x_param_t *d = pref_desc(r);
@@ -788,7 +788,7 @@ static pref_t find_ref(int t, int v, const char *n)
 }
 
 /* a drum track: its sound, four knobs a page (its DRIVE and DIST: SEL's list; its level, pan and sends:
- * MIX's 909 MIX / 808 MIX page) */
+ * MIX page for the selected drum track) */
 static void add_track_pages(int t, int v)
 {
     const char *nm = engine_voice_name(t, v);
@@ -1847,7 +1847,7 @@ static void lock_release(void)                        /* the held step let go: s
     }
 }
 /* probability: SEQ or EDIT, a step held, SELECT sets its chance (5..100 %, a T_PROB lane: motion.h's
- * MOT_NONE = always). Drums: the selected track's step; the 303s and the break: the step */
+ * MOT_NONE = always). Drums: the selected track's step; the 303s: the step */
 static int held_any_step(void)
 {
     if (!steps_view() || ui.overlay != O_NONE) return -1;
@@ -2381,7 +2381,7 @@ static void key_event(int k, int down)
         return;
     }
     if (ui.view == V_MIX || ui.view == V_FX)          /* MASTER, FX: the keys choose nothing (they used to */
-        return;                                       /* play the part's steps or the break's slices) */
+        return;                                       /* play instrument keys do not trigger other parts) */
     if (is_drum() && bl >= 0 && (ui.btn & (1u << B_HOME))) {   /* HOME + black key: mute that track */
         ui.btn_used |= 1u << B_HOME;
         if (down)
@@ -3208,8 +3208,8 @@ static void draw_header(void)
             x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, ui.rec ? "KEYS" : "FREE PLAY", C_AMB) + 6;
     } else {
         x = cv_text(4, vc(&FONT_B, 1, 17), &FONT_B, VIEW_N[ui.view], C_HI) + 6;
-        if (drum_mix_page() >= 0)                     /* MIX: 909 / MIX: 808 (whose tracks these are) */
-            x = cv_text(x - 6, vc(&FONT_B, 1, 17), &FONT_B, drum_mix_page() ? ": 808" : ": 909",
+        if (drum_mix_page() >= 0)                     /* MIX: the selected drum machine */
+            x = cv_text(x - 6, vc(&FONT_B, 1, 17), &FONT_B, ": 909",
                         PART_COL[drum_mix_page()]) + 6;
     }
     {   /* the pattern of the part on screen (else the 909's), its cue; in SONG mode the bar */
