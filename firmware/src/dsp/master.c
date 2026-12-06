@@ -162,8 +162,7 @@ int master_get(const master_t *m, int i) { return (i >= 0 && i < MST_NPARAMS) ? 
 void master_key(master_t *m, int kit, float vel)
 {
     int src = m->pot[MST_PUMPSRC];
-    (void)kit;
-    if (!m->pot[MST_PUMP] || src != PUMP_909)
+    if (kit != 0 || !m->pot[MST_PUMP] || src != PUMP_909)
         return;
     m->pump_tgt = m->pump_db * (0.5f + 0.5f * vel);   /* an accented kick pumps deeper */
 }
