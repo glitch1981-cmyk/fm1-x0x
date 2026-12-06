@@ -104,7 +104,7 @@ static float mix_pl[NPARTS] = {1, 1, 1, 1}, mix_pr[NPARTS] = {1, 1, 1, 1};
 /* ------------------------------------------------------- command queue --- */
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR):
  * type:4 | a:8 | b:8 | c:12 */
-enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_DON, C_DOFF, C_DTRIG, C_NOP };
+enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_DON, C_DOFF, C_DTRIG, C_NOP, C_CLAYKEY };
 #define CQ 1024u
 static uint32_t cq[CQ];
 static volatile uint32_t cq_w, cq_r;
@@ -192,7 +192,13 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
     case T_909: drum909_set(&d909, v, i, val); break;
         case T_303: if (v >= 0 && v < NBASS) bass303_set(&b303[v], i, val); break;
     case T_DRONE: drone_set(&drone, i, val); break;
-    case T_CLAY: clay_set_param(&clay_cfg, v, i, val); break;
+    case T_CLAY:
+        if (v > 0 && v <= CLAY_MODS && i == CLAY_EUCLID) {
+            clay_st.key_line[v - 1] = 0;
+            clay_st.key_line_active[v - 1] = 0;
+        }
+        clay_set_param(&clay_cfg, v, i, val);
+        break;
     case T_FX: fxbus_set(&fx, fx_param_at(v, i), val); break;
     case T_MIX:
         if (v < 0 || v >= NPARTS)
@@ -334,6 +340,12 @@ void engine_bass_on(int part, int note, int accent, int slide)
 }
 void engine_bass_off(int part) { cq_put(C_BOFF, (uint32_t)part, 0, 0); }
 void engine_drone_live(int note, int velocity, int down) { cq_put(down ? C_DON : C_DOFF, (uint32_t)note, (uint32_t)velocity, 0); }
+void engine_clay_key(int mod, int key, int velocity, int record)
+{
+    uint32_t flags = (uint32_t)(velocity < 1 ? 1 : velocity > 127 ? 127 : velocity);
+    if (record) flags |= 0x100u;
+    cq_put(C_CLAYKEY, (uint32_t)mod, (uint32_t)key, flags);
+}
 
 /* ------------------------------------------------------- sequencer sink --- */
 /* probability: each part's (and drum track's) chance on the step playing now, set by its T_PROB lane
@@ -708,6 +720,9 @@ static void drain(void)
             else drone_note_off(&drone);
         }
         else if (type == C_DTRIG) drone_trigger(&drone, (float)v / 4095.0f);
+        else if (type == C_CLAYKEY && a < CLAY_MODS)
+            clay_key_strike(&clay_cfg, &clay_st, (int)a, (int)b,
+                            (int)(v & 0x7Fu), (v & 0x100u) != 0);
     }
     cq_r = r;
     while (guard-- && plat_midi_in(&pkt))
