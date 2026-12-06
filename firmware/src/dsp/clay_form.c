@@ -194,6 +194,7 @@ void clay_gesture_reset(clay_gesture_state_t *s)
         uint32_t i;
         for (i=0;i<CLAY_FORM_GESTURES;i++) s->gesture[i].active=0;
         for (i=0;i<4u;i++) s->modulation[i]=0;
+        s->hit_trigger=0;
         s->clock_q18=0;
     }
 }
@@ -211,6 +212,7 @@ void clay_gesture_spawn(clay_gesture_state_t *s, uint32_t sh, uint32_t mod,
     g->velocity=(uint8_t)(velocity>127u?127u:velocity); g->key=(uint8_t)(key>255u?255u:key);
     g->length=(uint16_t)(64u+(decay>127u?127u:decay)*32u);
     g->active=1; g->start_clock_q18=s->clock_q18;
+    if (g->shape/12u==CLAY_FORM_HIT) s->hit_trigger=1;
 }
 
 static void clay_gesture_eval(clay_gesture_state_t *s, const uint8_t amount[4],
@@ -219,6 +221,8 @@ static void clay_gesture_eval(clay_gesture_state_t *s, const uint8_t amount[4],
 {
     uint32_t i; int32_t M[4]={0,0,0,0};
     o->semitones=o->note_energy=o->hit_pitch_q4=o->hit_amount=o->hit_gain=o->hit_noise=o->hit_cutoff=0;
+    o->hit_trigger=s->hit_trigger;
+    s->hit_trigger=0;
     for(i=0;i<CLAY_FORM_GESTURES;i++) {
         clay_gesture_t *g=&s->gesture[i]; uint32_t m,sh,pg,k,d16,tau,ri; int32_t amt,dec,e,gn;
         if(!g->active) continue;
