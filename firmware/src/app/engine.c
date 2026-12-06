@@ -130,6 +130,7 @@ int engine_nvoices(int t)
     switch (t) {
     case T_909: return DR_NUM + 1;
         case T_303: return NBASS;
+    case T_CLAY: return CLAY_MODS + 1;
     case T_FX: return (fxbus_nparams() + NPARAMS_MAX - 1) / NPARAMS_MAX;
     case T_MIX: return NPARTS;
     default: return 1;
@@ -377,7 +378,7 @@ static void s_bon(void *x, int p, int note, int acc, int sl)
         bass303_note_on(&b303[p], note, acc, sl);
 }
 static void s_boff(void *x, int p) { (void)x; bass303_note_off(&b303[p]); }
-static void s_drone_on(void *x, int note, float velocity) { (void)x; drone_note_on(&drone, note, velocity); }
+static void s_drone_on(void *x, int note, float velocity) { (void)x; if (!clay_cfg.global[CLAY_ON]) drone_note_on(&drone, note, velocity); }
 static void s_drone_off(void *x) { (void)x; if (!clay_cfg.global[CLAY_ON]) drone_note_off(&drone); }
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 {
@@ -823,7 +824,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
     int cm;
     if (clay_cfg.global[CLAY_ON]) {
         if (!clay_was_on) {
-            int note = clay_root_note + 12 * ((int)clay_cfg.global[CLAY_OCT] + 1) +
+            int note = clay_root_note + 12 * ((int)clay_cfg.global[CLAY_OCT] - 1) +
                        (int)clay_cfg.global[CLAY_PITCH] - 24;
             drone_note_on(&drone, note < 0 ? 0 : note > 127 ? 127 : note, 0.86f);
             clay_reset(&clay_st);
