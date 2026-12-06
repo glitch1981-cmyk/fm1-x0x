@@ -36,6 +36,7 @@ typedef struct {
     uint32_t step[CLAY_MODS];
     uint32_t rng;
     uint8_t last_hit[CLAY_MODS];
+    uint8_t drone_hit;
 } clay_state_t;
 
 const x0x_param_t *clay_param(int voice, int index);
