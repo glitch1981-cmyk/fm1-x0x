@@ -34,6 +34,7 @@ static clay_state_t clay_st POOL;
 static uint8_t clay_was_on;
 static int clay_root_note = 48;
 static int clay_note = -1;
+static uint8_t clay_manual_gate;
 static fxbus_t fx POOL;
 static master_t mst;
 #define DLY_LEN 88200
@@ -698,8 +699,14 @@ static void drain(void)
             bass303_note_on(&b303[a], (int)b, (int)(v & 1u), (int)((v >> 1) & 1u));
         else if (type == C_BOFF && a < NBASS)
             bass303_note_off(&b303[a]);
-        else if (type == C_DON) drone_note_on(&drone, (int)a, (float)b / 127.0f);
-        else if (type == C_DOFF) drone_note_off(&drone);
+        else if (type == C_DON) {
+            if (clay_cfg.global[CLAY_ON]) { clay_manual_gate = 1; clay_note = (int)a; }
+            drone_note_on(&drone, (int)a, (float)b / 127.0f);
+        }
+        else if (type == C_DOFF) {
+            if (clay_cfg.global[CLAY_ON]) { clay_manual_gate = 0; clay_note = -1; }
+            else drone_note_off(&drone);
+        }
         else if (type == C_DTRIG) drone_trigger(&drone, (float)v / 4095.0f);
     }
     cq_r = r;
@@ -831,7 +838,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
             clay_reset(&clay_st);
             clay_was_on = 1;
         }
-        if (note != clay_note) {
+        if (!clay_manual_gate && note != clay_note) {
             drone_note_on(&drone, note, 0.86f);
             clay_note = note;
         }
@@ -848,7 +855,9 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         if (clay_was_on) {
             drone_note_off(&drone);
             clay_was_on = 0;
+    clay_manual_gate = 0;
             clay_note = -1;
+            clay_manual_gate = 0;
         }
         for (cm = 0; cm < DRONE_NPARAMS; ++cm)
             drone_modulate(&drone, cm, 0.0f);
