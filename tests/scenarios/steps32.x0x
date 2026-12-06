@@ -12,14 +12,13 @@ tapkey w14
 expect hit0.0.30 1
 # OCT- returns to steps 1-16
 tap OCT-
-tapkey w0
 expect hit0.0.0 1
 # Set the 909 length to its maximum: 32 steps.
 tap SEQ
 spin K1 48
 tap EDIT
 tap PLAY
-wait 4000
+wait 3750
 expect playhead0 32
 tap PLAY
 # Return to the first page and save/reload the pattern.
@@ -31,5 +30,4 @@ wait 300
 expect pattern 1
 tap EDIT
 tap OCT+
-tapkey w15
 expect hit0.0.31 1
