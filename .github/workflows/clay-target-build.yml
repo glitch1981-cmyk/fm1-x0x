@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Full firmware build for the 909 / 303 / Drone / CLAY branch.
-# Current DSP, CLAY/JIANT, sequencer and host-build checks run in grids-core.yml.
-# The old all-scenarios suite still contains tests for the removed 808/BREAK UI and is being ported.
+# Current UI scenarios still need migration from the former 808/BREAK part layout.
 name: Full FM-1 firmware build
 
 on:
@@ -19,8 +18,34 @@ jobs:
       attestations: write
     with:
       sdk: true
+      tests-block: true
       build: |
         set -euo pipefail
         export X0X_JOBS=2
         ./build.sh
+      test: |
+        set -euo pipefail
+        fetch_ref() {
+          local name="$1" dir="build/refs/$1" sha="$2" repo
+          shift 2
+          git init -q "$dir"
+          for repo in "$@"; do
+            if GIT_TERMINAL_PROMPT=0 git -C "$dir" fetch -q --depth 1 "https://github.com/$repo.git" "$sha"; then
+              git -C "$dir" checkout -q --detach FETCH_HEAD
+              test "$(git -C "$dir" rev-parse HEAD)" = "$sha"
+              echo "$name: $sha from $repo"
+              return 0
+            fi
+          done
+          echo "$name: $sha not found in: $*"
+          return 1
+        }
+        fetch_ref schwung-9W9 10cbe5c1e1c9e65b0818bb34644ab1a13092082c charlesvestal/schwung-9W9
+        fetch_ref schwung-303 7680578cdecd91e512cfddb9c9eb07b287fb64f4 charlesvestal/schwung-303
+        fetch_ref schwung-tb3po f49d81d05d1e29ae37728a08e30f193892be3bc9 charlesvestal/schwung-tb3po
+        export NINEW9_DIR="$PWD/build/refs/schwung-9W9"
+        export SCHWUNG303="$PWD/build/refs/schwung-303"
+        export TB3PO_REF="$PWD/build/refs/schwung-tb3po/src/dsp/tb3po.c"
+        python3 -m pip install Pillow
+        X0X_SKIP_SCENARIOS=1 sh tests/run_tests.sh
       packages: build/x0x.fwsc build/x0x.bin
