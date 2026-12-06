@@ -39,6 +39,19 @@ int main(void)
     CHECK(clay_form_step(4u << 16, 14u) == 48u);
     CHECK(clay_form_step(4u << 16, 9u) == 22u); /* 64/3, truncated bar */
 
-    puts("CLAY JIANT hash, Euclid/FUSE patterns and 25-rate timing: PASS");
+    /* Original FORM catalogue and the UI's HITS-first permutation. */
+    CHECK(clay_form_shape_name(0u) != 0);
+    CHECK(clay_form_shape_name(0u)[0] == 'S');
+    CHECK(clay_form_shape_name(12u)[0] == 'K');
+    CHECK(clay_form_shape_name(24u)[0] == 'R');
+    CHECK(clay_form_shape_name(54u)[0] == 'F');
+    CHECK(clay_form_shape_from_ui(0u) == 12u);
+    CHECK(clay_form_shape_from_ui(11u) == 23u);
+    CHECK(clay_form_shape_from_ui(12u) == 0u);
+    CHECK(clay_form_shape_from_ui(23u) == 11u);
+    CHECK(clay_form_shape_from_ui(24u) == 24u);
+    CHECK(clay_form_shape_from_ui(54u) == 54u);
+
+    puts("CLAY JIANT hash, Euclid/FUSE, 25-rate timing and 55-shape catalogue: PASS");
     return 0;
 }
