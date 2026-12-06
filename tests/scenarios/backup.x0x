@@ -64,7 +64,7 @@ expect tempo 120
 expect hit0.0.4 1
 expect hit0.0.2 0
 # ---- a backup of what X0X 0.10 saved (tests/fixtures/v1_store.bin: format 1), restored over this project: loaded
-# as at power-on (migrate.x0x), its steps on 1-32, the SD's pots moved for DECAY, the lanes widened, the song
+# as at power-on (migrate.x0x), its steps on 1-32, the SD's pots moved for DECAY, the 32-step lanes, the song
 storeload tests/fixtures/v1_store.bin
 wait 100
 backup v1.x0b
