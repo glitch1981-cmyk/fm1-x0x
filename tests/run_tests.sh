@@ -119,5 +119,5 @@ for s in tests/scenarios/*.x0x; do
     run "scenario-$n" build/host/x0x_host "$s" "build/scenarios/$n"
 done
 [ $FAIL -eq 0 ] && echo "all tests passed" || echo "TESTS FAILED"
-exit $FAIL
 sh tests/host/run_drum_gen.sh
+exit $FAIL
