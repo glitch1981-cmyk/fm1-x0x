@@ -114,6 +114,25 @@ static void test_zero_fill(void)
         assert(!sm_get(edit.hit[DG_OPEN_HAT], step));
 }
 
+static void test_short_and_invalid_lengths(void)
+{
+    dpart_t d = {0}, before;
+    drum_gen_cfg_t cfg = {0x2468, 0x2468, DG_TECHNO, {72,42,68,42}, {0,0,0,0}};
+    drum_gen_edit_t edit;
+    d.len = 1;
+    d.rate = RATE_16;
+    fill_unrelated(&d);
+    before = d;
+    assert(drum_gen_new(&d, &cfg, &edit) == DG_CHANGED ||
+           drum_gen_new(&d, &cfg, &edit) == DG_UNCHANGED);
+    drum_gen_apply(&d, &cfg, &edit);
+    assert_preserved(&before, &d);
+    d.len = 0;
+    assert(drum_gen_new(&d, &cfg, &edit) == DG_INVALID);
+    d.len = NSTEPS + 1;
+    assert(drum_gen_new(&d, &cfg, &edit) == DG_INVALID);
+}
+
 static void test_mutate(void)
 {
     dpart_t d = {0}, before;
@@ -140,6 +159,7 @@ int main(void)
     test_styles_differ();
     test_zero_fill();
     test_mutate();
+    test_short_and_invalid_lengths();
     puts("808 MAP generator: styles, 16/32/48/64-step lengths, read-only preparation,");
     puts("four target lanes, unrelated voices, shared accents and MUTATE invariants passed");
     return 0;
