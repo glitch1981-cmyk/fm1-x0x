@@ -350,7 +350,7 @@ int project_load(void)
 
 void project_apply_io(void)
 {
-    static const uint8_t DEF[5] = {9, 1, 2, 3, 3};   /* 909 10, 303s 2 / 3, Drone 4; fifth slot reserved */
+    static const uint8_t DEF[NPARTS] = {9, 1, 2, 3};   /* 909 10, 303s 2 / 3, Drone 4 */
     int p;
     seq.send_clock = proj.set.clk_out;
     seq.send_notes = proj.set.notes_out;
