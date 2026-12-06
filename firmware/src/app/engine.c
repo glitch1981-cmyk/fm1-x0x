@@ -844,10 +844,26 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         }
         clay_process(&clay_cfg, &clay_st, seq_tempo_steady(&seq), n, clay_out);
         if (clay_st.drone_hit) drone_trigger(&drone, 0.86f);
+        if (clay_st.gesture_out.hit_trigger)
+            drone_trigger(&drone, 0.72f);
         for (cm = 0; cm < CLAY_MODS; ++cm) {
             int dest = clay_cfg.mod[cm][CLAY_DEST];
             if (dest >= 0 && dest < DRONE_NPARAMS)
                 clay_mod[dest] += clay_out[cm];
+        }
+        /* JIANT HIT bundles: a transient pitch sweep, cutoff movement and noise. */
+        if (clay_st.gesture_out.hit_amount > 0) {
+            float hit = fm_clampf((float)clay_st.gesture_out.hit_amount * (1.0f / 32767.0f), 0.0f, 1.0f);
+            float hit_note = (float)clay_st.gesture_out.hit_pitch_q4 * (1.0f / 16.0f);
+            clay_mod[DRONE_ROOT] += (hit_note - (float)note) * (64.0f / 12.0f) * hit;
+            clay_mod[DRONE_CUTOFF] += fm_clampf((float)clay_st.gesture_out.hit_cutoff * (1.0f / 32767.0f), -1.0f, 1.0f) * 64.0f * hit;
+            clay_mod[DRONE_GRAIN] += fm_clampf((float)clay_st.gesture_out.hit_noise * (1.0f / 32767.0f), 0.0f, 1.0f) * 64.0f * hit;
+        }
+        /* NOTE gestures are pitched two octaves above the Drone root, as in JIANT. */
+        if (clay_st.gesture_out.note_energy > 3000) {
+            int32_t sem_q12 = clay_st.gesture_out.semitones * 32767 /
+                (clay_st.gesture_out.note_energy > 32767 ? 32767 : clay_st.gesture_out.note_energy);
+            clay_mod[DRONE_ROOT] += (24.0f + (float)sem_q12 * (1.0f / 4096.0f)) * (64.0f / 12.0f);
         }
         for (cm = 0; cm < DRONE_NPARAMS; ++cm)
             drone_modulate(&drone, cm, clay_mod[cm] * 63.0f);
