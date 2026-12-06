@@ -1358,7 +1358,6 @@ static void do_undo(int redo)
     }
     if (undo_lanes)
         engine_motion_reset();
-    ui.outline_ok = 0;
     if (ui.song_sel > song()->len)
         ui.song_sel = song()->len;
     build_pages();
@@ -1655,7 +1654,6 @@ static void run_action(int act, int arg)
         engine_apply_sound(&proj.sound);
         palette_set(proj.set.palette);
         mark_dirty();
-        ui.outline_ok = 0;
         cc_snapshot();
         say("FACTORY SOUND + PATTERNS", 0);
         break;
@@ -2756,7 +2754,6 @@ static void input(void)
                 grids_apply_909(1);
                 mark_dirty();
             }
-            ui.outline_ok = 0;
             build_pages();
             if (ui.view == V_MIX) {                   /* MIX follows: a drum machine's tracks, else that part on PARTS */
                 int k;
@@ -3414,6 +3411,69 @@ static void draw_drone(int band)
         }
     }
     cv_text(4,60,&FONT_XS,"DRONE PITCH / STEP",C_GRAY);
+}
+
+/* HOME: pattern bank and a compact view of the four active step lanes. */
+static void draw_home(int band)
+{
+    int p, s;
+    if (band == 0) {
+        int cue = seq_cue_of(&seq, PART_909), c0 = ui.pbank * 16;
+        for (s = c0; s < c0 + 16; s++) {
+            int x = 4 + (s - c0) * 14 + (s - c0 >= 8 ? 4 : 0);
+            int in_chain = seq.chain_a != seq.chain_b &&
+                           s >= (seq.chain_a < seq.chain_b ? seq.chain_a : seq.chain_b) &&
+                           s <= (seq.chain_a < seq.chain_b ? seq.chain_b : seq.chain_a);
+            box(x, 3, 12, 18, pattern_used(&proj.pat[s]) ? C_DIM : C_LINE);
+            for (p = 0; p < NPARTS; p++) {
+                int used = part_used(&proj.pat[s], p);
+                if (used || seq.ppat[p] == s)
+                    rbox(x + 2, 5 + p * 3, 8, 2, 1,
+                         seq.ppat[p] == s ? (used ? PART_COL[p] : dim(PART_COL[p], 4)) : dim(PART_COL[p], 7));
+            }
+            if (s == cue && s != seq.ppat[PART_909] && (ui.frame & 16u))
+                frame(x - 1, 2, 14, 20, C_WHITE);
+            if (in_chain)
+                cv_rect(x, 30, 12, 2, C_AMB);
+            if ((s & 3) == 0) {
+                char t[4];
+                put_i(t, s + 1);
+                cv_text(x + 1, 21, &FONT_XS, t, ui.pbank ? C_AMB : C_GRAY);
+            }
+        }
+        cv_text(4, 42, &FONT_XS, "PATTERNS", C_GRAY);
+        cv_text(4, 54, &FONT_XS, "WHITE: SELECT / CHAIN", C_DIM);
+    } else {
+        const pattern_t *pt;
+        for (p = 0; p < NPARTS; p++) {
+            int y = 5 + p * 16, track = p == PART_909 ? TRK_DRUM :
+                p < PART_DRONE ? TRK_BASS0 + p - NKIT : TRK_DRONE;
+            pt = pat_of(p);
+            text_c(20, y + 1, &FONT_XS, PART_S[p], PART_COL[p]);
+            for (s = 0; s < NSTEPS; s++) {
+                int on = 0, x = 42 + s * 6;
+                if (p == PART_909) {
+                    int v;
+                    for (v = 0; v < NDRUM; v++)
+                        on |= sm_get(pt->drum[0].hit[v], s);
+                } else if (p < PART_DRONE) {
+                    on = bstep_gate(&pt->bass[p - NKIT].step[s]) != G_REST;
+                } else {
+                    on = (int)((pt->drone.steps >> s) & 1u);
+                }
+                cv_rect(x, y, 4, 8, on ? PART_COL[p] : C_LINE);
+                if (seq.playing && eng_step[track] == s)
+                    frame(x - 1, y - 1, 6, 10, C_WHITE);
+            }
+            {
+                char t[4];
+                t[0] = 'P';
+                put_i(t + 1, seq.ppat[p] + 1);
+                text_r(238, y + 1, &FONT_XS, t, C_GRAY);
+            }
+        }
+        cv_text(42, 72, &FONT_XS, "32 STEPS", C_DIM);
+    }
 }
 
 /* SONG: a table of bars, twelve rows across the two bands (the first is the heading) */
@@ -4730,7 +4790,6 @@ void ui_init(void)
     ui.chain_first = -1;
     ui.touched = -1;
     ui.overlay = O_NONE;
-    ui.outline_ok = 0;
     palette_set(proj.set.palette);
     for (i = 0; i < 4; i++)
         blit_hash[i] = 0;
