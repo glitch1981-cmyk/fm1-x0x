@@ -2420,7 +2420,7 @@ static void key_event(int k, int down)
         } else if (bl >= 0 && down) {
             int page = *page_of(V_PART);
             int mod = page >= 3 && page <= 6 ? page - 3 : 0;
-            engine_clay_key(mod, 48 + bl, 100, ui.rec && seq.playing);
+            engine_clay_key(mod, k + 1, 100, ui.rec && seq.playing);
             engine_drone_live(48 + bl, 100, 1);
         } else if (bl >= 0) {
             engine_drone_live(48 + bl, 100, 0);
