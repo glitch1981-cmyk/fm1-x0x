@@ -67,8 +67,13 @@ int main(void)
                 clay_gesture_spawn(&st,sh,0,127,100,0);
                 clay_gesture_advance(&st,sample_q16[q],amount,decay,rate,&out);
                 for(i=0;i<CLAY_FORM_GESTURES;i++) active += st.gesture[i].active;
-                if(sh/12u==CLAY_FORM_HIT) seen |= out.hit_gain>0;
-                else if(sh/12u==CLAY_FORM_NOTE) seen |= out.note_energy>0;
+                if(sh/12u==CLAY_FORM_HIT) {
+                    seen |= out.hit_gain>0;
+                    CHECK(out.hit_trigger==1u);
+                } else if(sh/12u==CLAY_FORM_NOTE) {
+                    seen |= out.note_energy>0;
+                    CHECK(out.hit_trigger==0u);
+                }
                 else seen |= out.modulation[0]!=0;
                 CHECK(out.modulation[0]>=-1024 && out.modulation[0]<=1024);
                 CHECK(active<=1u);
