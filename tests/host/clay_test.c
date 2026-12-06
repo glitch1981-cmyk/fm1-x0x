@@ -37,7 +37,7 @@ int main(void)
         CHECK(a[i] == b[i], "fixed seed is deterministic");
         CHECK(a[i] >= -1.0f && a[i] <= 1.0f, "modulation output is bounded");
     }
-    CHECK(s.env[0] == 1.0f, "HOLD sustains without decay");
+    CHECK(s.last_hit[0] == 1u, "HOLD triggers its gesture once");
 
     clay_reset(&s);
     clay_reset(&t);
