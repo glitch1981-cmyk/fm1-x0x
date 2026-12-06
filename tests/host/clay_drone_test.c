@@ -22,7 +22,7 @@ int main(void)
     cfg.global[CLAY_ON] = 1;
     cfg.mod[0][CLAY_DEST] = DRONE_LEVEL;
     cfg.mod[0][CLAY_SHAPE] = CLAY_SH_RAMP;
-    cfg.mod[0][CLAY_EUCLID] = 16;
+    cfg.mod[0][CLAY_EUCLID] = 2;
     cfg.mod[0][CLAY_AMOUNT] = 127;
     cfg.mod[0][CLAY_DECAY] = 127;
     cfg.mod[0][CLAY_MOD_RATE] = CLAY_RATE_EIGHTH;
