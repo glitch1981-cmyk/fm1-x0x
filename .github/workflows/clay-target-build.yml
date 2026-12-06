@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Full firmware build for the 909 / 303 / Drone / CLAY branch.
+# Full firmware build for the 32-step 909 / 303 / CLAY branch.
 # Current UI scenarios still need migration from the former 808/BREAK part layout.
 name: Full FM-1 firmware build
 
 on:
   push:
-    branches: [clay-port-work]
+    branches: [global-32-steps]
 
 permissions: {}
 
