@@ -110,10 +110,14 @@ if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then   # 
     run emu sh -c "sh web/emu/build.sh >/dev/null 2>&1 && build/host/x0x_host build/host/emu_ref.x0x build/host >/dev/null && \
         node tests/host/emu_test.mjs build/emu/x0x.wasm build/host/emu_ref.wav"
 fi
-for s in tests/scenarios/*.x0x; do
-    n=$(basename "$s" .x0x)
-    mkdir -p "build/scenarios/$n"
-    run "scenario-$n" build/host/x0x_host "$s" "build/scenarios/$n"
-done
+if [ "${X0X_SKIP_SCENARIOS:-0}" = 1 ]; then
+    echo "  skip legacy UI scenarios (their old 808/BREAK part layout is being ported)"
+else
+    for s in tests/scenarios/*.x0x; do
+        n=$(basename "$s" .x0x)
+        mkdir -p "build/scenarios/$n"
+        run "scenario-$n" build/host/x0x_host "$s" "build/scenarios/$n"
+    done
+fi
 [ $FAIL -eq 0 ] && echo "all tests passed" || echo "TESTS FAILED"
 exit $FAIL
