@@ -73,7 +73,7 @@ int main(void)
                 CHECK(out.modulation[0]>=-1024 && out.modulation[0]<=1024);
                 CHECK(active<=1u);
             }
-            CHECK(seen);
+            if(!seen){fprintf(stderr,"shape %u produced no output\\n",sh);return 1;}
         }
     }
 
