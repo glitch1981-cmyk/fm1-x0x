@@ -117,6 +117,27 @@ static struct {
 
 static pattern_t *pat_of(int part) { return &proj.pat[seq.ppat[part]]; }
 static pattern_t *cur_pat(void) { return pat_of(ui.part); }    /* the pattern the part on screen plays */
+
+/* Grids replaces only the 909's BD, SD and closed-HH trigger rows. Its three
+ * accent outputs stay independent; all other 909 voices and their sound data
+ * remain exactly as programmed. */
+static void grids_apply_909(int set_length)
+{
+    pattern_t *p = pat_of(PART_909);
+    dpart_t *d = &p->drum[PART_909];
+    grids_pattern_t generated;
+    static const uint8_t voice[GRIDS_PARTS] = {0, 1, 7}; /* BD, SD, CH */
+    int part, w;
+    grids_generate(&p->grids, &generated, NSTEPS);
+    for (part = 0; part < GRIDS_PARTS; ++part) {
+        for (w = 0; w < NSW; ++w) {
+            d->hit[voice[part]][w] = generated.hit[part][w];
+            p->grids_accent[part][w] = generated.accent[part][w];
+        }
+    }
+    if (set_length)
+        d->len = NSTEPS;
+}
 static int part_view(void) { return ui.view == V_PART || ui.view == V_SEQ || ui.view == V_GEN; }
 static int steps_view(void) { return ui.view == V_PART || ui.view == V_SEQ; }   /* the keys are the part's steps */
 static song_t *song(void) { return &proj.arr.song; }
@@ -180,7 +201,7 @@ static void say(const char *a, const char *b) { say_as(a, b, ANN_NOW); }
 static void warn(const char *a, const char *b) { say_as(a, b, ANN_NOW | ANN_KEEP); }
 
 /* =============================================================== param refs === */
-enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRANS, R_GEN, R_BRKSET,
+enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRANS, R_GEN, R_GRID, R_BRKSET,
        R_BRKSLOT, R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_SBAR, R_SPAT,
        R_SLEN, R_STALLS, R_HDR, R_TAPE, R_MIDICH, R_OUTLOUD, R_SREP, R_BATT, R_USBFULL, R_FREEPLAY, R_CORES, R_CCOUT,
        R_MIXCH };   /* R_TAPE: FX's one-knob TAPE (DIGI .. worn tape) */          /* R_HDR: a list's section header (a = its group), never selected */
@@ -200,6 +221,11 @@ static const char *const ONOFF_N[] = {"OFF", "ON"};
 static const char *const ROOT_N[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const THEME_N[] = {"GREEN", "AMBER", "CYAN", "RED", "MONO"};
 enum { G_DENS, G_ACC, G_SLIDE, G_OCTS, G_ROOT, G_SCALE, G_BASE, G_MUT, NGEN };
+enum { GRID_X, GRID_Y, GRID_RANDOM, GRID_SWING, GRID_KICK, GRID_SNARE, GRID_HIHAT, NGRID };
+static const x0x_param_t GRID_P[NGRID] = {
+    {"MAP X", 127, 64, 0}, {"MAP Y", 127, 64, 0}, {"RANDOM", 127, 0, 0}, {"SWING", 1, 0, ONOFF_N},
+    {"KICK", 127, 64, 0}, {"SNARE", 127, 64, 0}, {"HIHAT", 127, 64, 0},
+};
 static const x0x_param_t GEN_P[NGEN] = {
     {"DENS", 100, 70, 0}, {"ACCENT", 100, 40, 0}, {"SLIDE", 100, 25, 0}, {"OCTS", 2, 1, 0},
     {"ROOT", 11, 9, ROOT_N}, {"SCALE", TB3PO_NSCALES - 1, 0, TB3PO_SCALE_NAMES}, {"OCTAVE", 4, 1, 0},
@@ -267,6 +293,7 @@ static const x0x_param_t *pref_desc(pref_t r)
     switch (r.kind) {
     case R_ENG: return engine_param(r.a, r.b, r.c);
     case R_GEN: return &GEN_P[r.c % NGEN];
+    case R_GRID: return &GRID_P[r.c % NGRID];
     case R_BRKSET: return breaks_param(r.c);
     case R_SWING: return &SEQ_P[SQ_SWING];
     case R_DLEN: return &SEQ_P[SQ_DLEN];
@@ -327,6 +354,18 @@ static int pref_get(pref_t r)
     case R_BRATE: return pat_of(NKIT + r.a)->bass[r.a].rate;
     case R_BDIR: return pat_of(NKIT + r.a)->bass[r.a].dir;
     case R_BTRANS: return pat_of(NKIT + r.a)->bass[r.a].transpose;
+    case R_GRID: {
+        const grids_settings_t *g = &p->grids;
+        switch (r.c) {
+        case GRID_X: return ((uint16_t)g->x * 127u + 127u) / 255u;
+        case GRID_Y: return ((uint16_t)g->y * 127u + 127u) / 255u;
+        case GRID_RANDOM: return ((uint16_t)g->randomness * 127u + 127u) / 255u;
+        case GRID_SWING: return g->swing != 0;
+        case GRID_KICK: return ((uint16_t)g->density[0] * 127u + 127u) / 255u;
+        case GRID_SNARE: return ((uint16_t)g->density[1] * 127u + 127u) / 255u;
+        default: return ((uint16_t)g->density[2] * 127u + 127u) / 255u;
+        }
+    }
     case R_GEN: {
         const tb3po_cfg_t *g = &p->bass[r.a].gen;
         switch (r.c) {
@@ -397,6 +436,21 @@ static void pref_set(pref_t r, int v)
     case R_BRATE: pat_of(NKIT + r.a)->bass[r.a].rate = (uint8_t)v; break;
     case R_BDIR: pat_of(NKIT + r.a)->bass[r.a].dir = (uint8_t)v; break;
     case R_BTRANS: pat_of(NKIT + r.a)->bass[r.a].transpose = (uint8_t)v; break;
+    case R_GRID: {
+        grids_settings_t *g = &p->grids;
+        uint8_t raw = (uint8_t)(((uint16_t)v * 255u + 63u) / 127u);
+        switch (r.c) {
+        case GRID_X: g->x = raw; break;
+        case GRID_Y: g->y = raw; break;
+        case GRID_RANDOM: g->randomness = raw; break;
+        case GRID_SWING: g->swing = (uint8_t)(v != 0); break;
+        case GRID_KICK: g->density[0] = raw; break;
+        case GRID_SNARE: g->density[1] = raw; break;
+        default: g->density[2] = raw; break;
+        }
+        grids_apply_909(0);
+        break;
+    }
     case R_GEN: {
         tb3po_cfg_t *g = &p->bass[r.a].gen;
         switch (r.c) {
@@ -503,7 +557,7 @@ static const char *caps_of(const char *n)
 static int in_pattern(pref_t r)
 {
     switch (r.kind) {
-    case R_SWING: case R_DLEN: case R_DRATE: case R_BLEN: case R_BRATE: case R_BDIR: case R_BTRANS: case R_GEN:
+    case R_SWING: case R_DLEN: case R_DRATE: case R_BLEN: case R_BRATE: case R_BDIR: case R_BTRANS: case R_GEN: case R_GRID:
     case R_BRKSET: case R_BRKSLOT:
         return 1;
     default:
@@ -661,6 +715,11 @@ static void pref_value_of(pref_t r, int v, char *num, char *unit)
         return;
     }
     case R_SWING: put_i(num, 50 + v / 4); put_s(unit, "%"); return;
+    case R_GRID:
+        put_i(num, v);
+        if (r.c >= GRID_RANDOM && r.c != GRID_SWING)
+            put_s(unit, "%");
+        return;
     case R_GEN:
         if (r.c == G_OCTS || r.c == G_BASE)
             put_i(num, v + 1);
@@ -851,10 +910,17 @@ static void build_pages(void)
         break;
     case V_GEN:
         pg_grp = GR_PAT;
-        add_page("GENERATE", PR(R_GEN, b, 0, G_DENS), PR(R_GEN, b, 0, G_ACC), PR(R_GEN, b, 0, G_SLIDE),
-                 PR(R_GEN, b, 0, G_OCTS));
-        add_page("SCALE", PR(R_GEN, b, 0, G_ROOT), PR(R_GEN, b, 0, G_SCALE), PR(R_GEN, b, 0, G_BASE),
-                 PR(R_GEN, b, 0, G_MUT));
+        if (p == PART_909) {
+            add_page("MAP", PR(R_GRID, 0, 0, GRID_X), PR(R_GRID, 0, 0, GRID_Y),
+                     PR(R_GRID, 0, 0, GRID_RANDOM), PR(R_GRID, 0, 0, GRID_SWING));
+            add_page("DENSITY", PR(R_GRID, 0, 0, GRID_KICK), PR(R_GRID, 0, 0, GRID_SNARE),
+                     PR(R_GRID, 0, 0, GRID_HIHAT), NONE);
+        } else {
+            add_page("GENERATE", PR(R_GEN, b, 0, G_DENS), PR(R_GEN, b, 0, G_ACC), PR(R_GEN, b, 0, G_SLIDE),
+                     PR(R_GEN, b, 0, G_OCTS));
+            add_page("SCALE", PR(R_GEN, b, 0, G_ROOT), PR(R_GEN, b, 0, G_SCALE), PR(R_GEN, b, 0, G_BASE),
+                     PR(R_GEN, b, 0, G_MUT));
+        }
         break;
     case V_FX:                                         /* (each part's sends: MIX's PARTS) */
         add_page("REVERB", PR(R_ENG, T_FX, 0, FX_RV_DECAY), PR(R_ENG, T_FX, 0, FX_RV_TONE), NONE, NONE);
@@ -1193,8 +1259,16 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     }
     case B_ARP:
-        L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)");
-        if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
+        if (ui.part == PART_909) {
+            L("GRIDS: 909 RHYTHM MAP");
+            L("MAP X/Y: BLEND 25 NODES");
+            L("DENSITY: KICK / SNARE / HH");
+            L("RANDOM: MAP PERTURBATION");
+            L("SWING: DISABLES PERTURBATION");
+        } else {
+            L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)");
+            if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
+        }
         L("AGAIN: THE NEXT PAGE");
         break;
     case B_SEQ:
@@ -2553,14 +2627,19 @@ static void button_tap(int b)
             set_view(V_PART);
         break;
     case B_ARP:
-        if (!is_303()) {
-            warn("TB-3PO: PICK 303A OR 303B", 0);
+        if (!is_303() && ui.part != PART_909) {
+            warn("ARP: PICK 909 OR A 303", 0);
             break;
         }
-        if (ui.view == V_GEN && ui.overlay == O_NONE)  /* the generator; again: its next page */
+        if (ui.view == V_GEN && ui.overlay == O_NONE)
             *page_of(V_GEN) = (uint8_t)((cur_page() + 1) % pg.n);
-        else
+        else {
             set_view(V_GEN);
+            if (ui.part == PART_909) {
+                grids_apply_909(1);
+                mark_dirty();
+            }
+        }
         break;
     case B_FX:
         if (ui.view == V_FX && ui.overlay == O_NONE)
@@ -2599,6 +2678,8 @@ static void button_tap(int b)
             ui.help = 0;
         } else if (steps_view() && is_303() && !ui.rec && ui.held_step >= 0) {   /* a held step: its octave */
             held_note_by(up ? 12 : -12);
+        } else if (ui.view == V_GEN && ui.part == PART_909) {
+            say("GRIDS: USE THE KNOBS", 0);
         } else if (ui.view == V_GEN) {
             bpart_t *bp = &cur_pat()->bass[bidx()];
             if (up) {
@@ -2755,7 +2836,7 @@ static void input(void)
         } else {
             int p = ui.part + (e > 0 ? 1 : -1);
             ui.part = (uint8_t)(p < 0 ? 0 : p >= NPARTS ? NPARTS - 1 : p);
-            if (ui.view == V_GEN && !is_303())         /* TB-3PO is a 303's */
+            if (ui.view == V_GEN && !is_303() && ui.part != PART_909)
                 set_view(V_PART);
             ui.outline_ok = 0;
             build_pages();
@@ -3201,7 +3282,7 @@ static void draw_header(void)
         cv_text(6, vc(&FONT_B, 1, 17), &FONT_B, PART_N[ui.part], C_BLACK);
         x = w + 6;
         if (ui.view == V_GEN)
-            x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, "TB-3PO", C_HI) + 6;
+            x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, ui.part == PART_909 ? "GRIDS" : "TB-3PO", C_HI) + 6;
         else if (ui.view == V_SEQ)
             x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, !kbd_on() ? "SEQ" : ui.rec ? "SEQ KEYS" : "FREE PLAY",
                         kbd_on() ? C_AMB : C_HI) + 6;
@@ -4041,6 +4122,10 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
     } else if (ui.view == V_FX || ui.view == V_MIX) {
         *a = "AGAIN: NEXT PAGE";
         *b = "SEL: ALL AS A LIST";
+    } else if (ui.view == V_GEN && ui.part == PART_909) {
+        *a = "KNOBS: MAP / DENSITY";
+        *b = "ARP: NEXT PAGE";
+        return C_AMB;
     } else if (ui.view == V_GEN) {
         *a = ui.gen_stale[bidx()] ? "OCT+: NEW LINE *" : "OCT+: NEW LINE";
         *b = "OCT-: MUTATE";
@@ -4470,7 +4555,7 @@ static void sp_screen(void)
     if (part_view()) {
         sp_cat(PART_N[ui.part]);
         if (ui.view == V_GEN)
-            sp_cat(" TB-3PO");
+            sp_cat(ui.part == PART_909 ? " GRIDS" : " TB-3PO");
         else if (ui.view == V_SEQ)
             sp_cat(!kbd_on() ? " SEQ" : ui.rec ? " SEQ KEYS" : " FREE PLAY");
         else if (kbd_on())
