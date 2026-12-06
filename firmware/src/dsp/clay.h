@@ -51,6 +51,7 @@ void clay_set_param(clay_config_t *cfg, int voice, int index, int value);
 void clay_defaults(clay_config_t *cfg);
 void clay_init(clay_state_t *st, uint32_t seed);
 void clay_reset(clay_state_t *st);
+int clay_should_run(const clay_config_t *cfg, int transport_playing);
 void clay_key_strike(const clay_config_t *cfg, clay_state_t *st,
                      int mod, int key, int velocity, int record);
 void clay_process(const clay_config_t *cfg, clay_state_t *st,
