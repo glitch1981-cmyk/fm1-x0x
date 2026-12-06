@@ -119,12 +119,13 @@ static void test_short_and_invalid_lengths(void)
     dpart_t d = {0}, before;
     drum_gen_cfg_t cfg = {0x2468, 0x2468, DG_TECHNO, {72,42,68,42}, {0,0,0,0}};
     drum_gen_edit_t edit;
+    int result;
     d.len = 1;
     d.rate = RATE_16;
     fill_unrelated(&d);
     before = d;
-    assert(drum_gen_new(&d, &cfg, &edit) == DG_CHANGED ||
-           drum_gen_new(&d, &cfg, &edit) == DG_UNCHANGED);
+    result = drum_gen_new(&d, &cfg, &edit);
+    assert(result == DG_CHANGED || result == DG_UNCHANGED);
     drum_gen_apply(&d, &cfg, &edit);
     assert_preserved(&before, &d);
     d.len = 0;
