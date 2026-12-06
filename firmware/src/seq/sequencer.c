@@ -165,9 +165,15 @@ static void fire_drum(seq_t *s, int k, int p, const seq_sink_t *o)
     const dpart_t *d = dpart(s, k);
     uint32_t bit = 1u << (p & 31);
     int w = p >> 5;
-    float vel = (d->accent[w] & bit) ? 1.0f : (float)s->accent_q7 / 127.0f;
+    const pattern_t *pat = &s->pat[s->ppat[k]];
     int v;
     for (v = 0; v < NDRUM; v++) {
+        int grid_part = k == 0 ? (v == 0 ? 0 : v == 1 ? 1 : v == 7 ? 2 : -1) : -1;
+        int accented = (d->accent[w] & bit) != 0;
+        float vel;
+        if (grid_part >= 0)
+            accented |= (pat->grids_accent[grid_part][w] & bit) != 0;
+        vel = accented ? 1.0f : (float)s->accent_q7 / 127.0f;
         if (!(d->hit[v][w] & bit) || ((s->mute | s->vmute) & (1u << (k * NDRUM + v))))
             continue;
         if (!o->drum(o->ctx, k, v, vel))
