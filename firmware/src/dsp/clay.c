@@ -12,6 +12,11 @@
 
 static const char *const CLAY_ON_NAMES[] = {"OFF", "ON", 0};
 static const char *const CLAY_RUN_NAMES[] = {"SONG", "FREE", 0};
+static const char *const CLAY_MOD_RATE_NAMES[] = {
+    "HOLD","1 BAR","1/2","1/4","1/8","1/16","1/32","1/64","2 BAR","4 BAR",
+    "1/32D","1/16D","1/8D","1/4D","1/2D","1/32T","1/16T","1/8T","1/4T","1/2T",
+    "1/5","1/10","1/20","1/7","1/14","1/28",0
+};
 static const char *const CLAY_RATE_NAMES[] = {"HOLD", "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64", 0};
 static const char *const CLAY_SHAPE_NAMES[] = {
     "KICK","SNARE","HAT","OPEN HAT","CLAP","RIM","TOM","ZAP","BITHAT","NOISE DN","SWELL","CRASH",
@@ -33,7 +38,7 @@ static const x0x_param_t CLAY_MOD_P[CLAY_MODS][CLAY_FIELDS] = {
     {
         {"DEST", 15, 10, CLAY_DEST_NAMES}, {"SHAPE", CLAY_SH_N - 1, CLAY_SH_SINE, CLAY_SHAPE_NAMES},
         {"EUCLID", CLAY_FORM_EU_N - 1, 4, CLAY_EU_NAMES}, {"AMOUNT", 127, 0, 0}, {"DECAY", 127, 80, 0},
-        {"RATE", CLAY_RATE_N - 1, CLAY_RATE_EIGHTH, CLAY_RATE_NAMES}
+        {"RATE", CLAY_MOD_RATE_N - 1, CLAY_RATE_EIGHTH, CLAY_MOD_RATE_NAMES}
     },
     {
         {"DEST", 15, 2, CLAY_DEST_NAMES}, {"SHAPE", CLAY_SH_N - 1, CLAY_SH_RAMP, CLAY_SHAPE_NAMES},
@@ -141,16 +146,13 @@ static float rate_hz(int rate, float bpm)
 
 static uint32_t clay_form_rate_from_x0x(int rate)
 {
-    switch (rate) {
-    case CLAY_RATE_SIXTYFOURTH: return 0u;
-    case CLAY_RATE_THIRTYSECOND: return 1u;
-    case CLAY_RATE_SIXTEENTH: return 2u;
-    case CLAY_RATE_EIGHTH: return 3u;
-    case CLAY_RATE_QUARTER: return 4u;
-    case CLAY_RATE_HALF: return 5u;
-    case CLAY_RATE_BAR: return 6u;
-    default: return 6u; /* HOLD fires once; its gesture fades on a one-bar time base. */
-    }
+    /* Preserve XOX's original first eight choices; append JIANT's dotted,
+     * triplet and polymetric resolutions without changing existing projects. */
+    static const uint8_t map[CLAY_MOD_RATE_N] = {
+        6,6,5,4,3,2,1,0,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24
+    };
+    if (rate < 0 || rate >= CLAY_MOD_RATE_N) rate = 0;
+    return map[rate];
 }
 
 void clay_process(const clay_config_t *c, clay_state_t *s, float bpm,
