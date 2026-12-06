@@ -718,8 +718,12 @@ static void drain(void)
             drone_note_on(&drone, (int)a, (float)b / 127.0f);
         }
         else if (type == C_DOFF) {
-            if (clay_cfg.global[CLAY_ON]) { clay_manual_gate = 0; clay_note = -1; }
-            else drone_note_off(&drone);
+            if (clay_cfg.global[CLAY_ON]) {
+                clay_manual_gate = 0;
+                clay_note = -1;
+                if (!clay_should_run(&clay_cfg, seq.playing))
+                    drone_note_off(&drone);
+            } else drone_note_off(&drone);
         }
         else if (type == C_DTRIG) drone_trigger(&drone, (float)v / 4095.0f);
         else if (type == C_CLAYKEY && a < CLAY_MODS) {
