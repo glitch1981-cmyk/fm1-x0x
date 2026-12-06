@@ -13,6 +13,17 @@ int main(void)
     unsigned i;
     clay_defaults(&c);
     CHECK(c.global[CLAY_PITCH] == clay_param(0, CLAY_PITCH)->def, "global defaults match UI descriptors");
+    CHECK(clay_should_run(&c, 0) == 0, "CLAY is disabled by default");
+    c.global[CLAY_ON] = 1;
+    c.global[CLAY_RUN] = 0;
+    CHECK(clay_should_run(&c, 0) == 0, "SONG mode waits for transport");
+    CHECK(clay_should_run(&c, 1) == 1, "SONG mode runs with transport");
+    c.global[CLAY_RUN] = 1;
+    CHECK(clay_should_run(&c, 0) == 1, "FREE mode runs while transport is stopped");
+    c.global[CLAY_ON] = 0;
+    CHECK(clay_should_run(&c, 1) == 0, "CLAY OFF always stops the engine");
+    c.global[CLAY_ON] = 0;
+    c.global[CLAY_RUN] = 0;
     CHECK(c.global[CLAY_KEYS] == 1 && clay_param(0, CLAY_KEYS)->max == 1, "keyboard gestures default on, matching JIANT");
     CHECK(clay_param(1, CLAY_SHAPE)->max == 54, "all 55 original shapes are selectable");
     CHECK(clay_param(1, CLAY_EUCLID)->max == 25, "all 26 Euclid/FUSE patterns are selectable");
