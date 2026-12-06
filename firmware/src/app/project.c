@@ -375,7 +375,7 @@ int project_save(void)
     int p;
     for (p = 0; p < NPARTS; p++)
         proj.set.midi_ch[p] = (uint8_t)(seq.ch[p] == SEQ_CH_OFF ? 17 : seq.ch[p] + 1);
-    proj.set.midi_ch[4] = 17;             /* legacy BREAK channel: always OFF */
+    proj.set.midi_ch[4] = 17;             /* old fifth part channel: always OFF */
     proj.set.bpm_x10 = (uint16_t)(seq.bpm * 10.0f + 0.5f);
     proj.set.accent_q7 = seq.accent_q7;
     proj.set.clk_out = seq.send_clock;
