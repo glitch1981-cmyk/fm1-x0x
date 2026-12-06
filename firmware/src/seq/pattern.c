@@ -22,7 +22,6 @@ void pattern_init(pattern_t *p, uint32_t seed_a, uint32_t seed_b)
     p->grids.x = 128;
     p->grids.y = 128;
     p->grids.randomness = 0;
-    p->grids.swing = 0;
     p->grids.density[0] = 128;
     p->grids.density[1] = 128;
     p->grids.density[2] = 128;
