@@ -1,3 +1,5 @@
+> **Reference only:** this is the upstream Felucca protocol specification, not the current X0X editor implementation. This X0X branch answers only `INFO` and `PING` (plus development-only debug commands). Track, preset, sample-slot and live-sync commands below are not implemented here; there is no 808 or BREAK sample-slot subsystem.
+
 # Felucca editor protocol (SysEx over USB-MIDI)
 
 The firmware side is `firmware/src/editor.c`. Commands 16-26 (user presets and live sync) form protocol v2; commands 27-30 (tracks) form protocol v3; commands 31-32 (any track's parameters) form protocol v4.
