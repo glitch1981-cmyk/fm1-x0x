@@ -21,6 +21,7 @@ typedef struct {
     uint8_t x;                 /* map X: 0..255 */
     uint8_t y;                 /* map Y: 0..255 */
     uint8_t randomness;        /* map perturbation: 0..255 */
+    uint8_t swing;             /* original Grids swing switch: disables map perturbation */
     uint8_t density[GRIDS_PARTS]; /* BD, SD, HH: 0..255 */
     uint32_t seed;             /* deterministic seed; zero is treated as one */
 } grids_settings_t;
