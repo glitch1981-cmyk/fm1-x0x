@@ -35,6 +35,7 @@ int main(void)
 
     clay_reset(&s);
     clay_reset(&t);
+    c.global[CLAY_RUN] = 1;
     c.mod[0][CLAY_MOD_RATE] = CLAY_RATE_SIXTEENTH;
     c.mod[1][CLAY_MOD_RATE] = CLAY_RATE_BAR;
     c.mod[0][CLAY_SHAPE] = CLAY_SH_RAMP;
@@ -46,9 +47,12 @@ int main(void)
     CHECK(s.step[0] > s.step[1], "each lane advances at its own rate");
     CHECK(s.step[0] == t.step[0], "FREE mode is independent of host BPM");
     c.global[CLAY_RUN] = 0;
+    clay_reset(&s);
     clay_reset(&t);
-    for (i = 0; i < 2000u; ++i)
+    for (i = 0; i < 2000u; ++i) {
+        clay_process(&c, &s, 120.0f, 256u, a);
         clay_process(&c, &t, 90.0f, 256u, b);
+    }
     CHECK(s.step[0] != t.step[0], "SONG mode follows host BPM");
     printf("CLAY modulation core: 4 lanes, HOLD, independent rates, FREE/SONG sync OK\n");
     return 0;
