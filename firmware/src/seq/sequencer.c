@@ -72,9 +72,17 @@ static int part_rate(const seq_t *s, int t)
 }
 
 /* swing offset of a step, Q8: odd 16ths / 32nds come late; triplets are never swung */
-static uint32_t swing_q8(const seq_t *s, int rate, uint32_t step_q8)
+static uint32_t swing_q8(const seq_t *s, int t, int rate, uint32_t step_q8)
 {
-    uint32_t sw = s->pat[s->ppat[TRK_DRUM]].swing;   /* the 909 is the bar: its pattern's groove */
+    const pattern_t *p = &s->pat[s->ppat[TRK_DRUM]];
+    uint32_t sw = p->swing;                         /* native XOX groove */
+    if (t == TRK_DRUM && p->grids.swing) {
+        /* Grids' swing_amount is U8U8MulShift8(randomness, 43). Translate its
+         * phase offset to XOX's sample-grid swing scale; with Grids swing on,
+         * its randomness knob becomes the swing amount and map perturbation is off. */
+        uint32_t amount = ((uint16_t)p->grids.randomness * 43u) >> 8;
+        sw = (amount * 200u + 64u) / 128u;
+    }
     if (rate == RATE_16T || rate == RATE_8T || !sw)
         return 0;
     if (sw > 100u)
@@ -136,7 +144,7 @@ static uint32_t next_swing_delay(seq_t *s, int t, int p, int rate, uint32_t L)
         odd = next_pos(s, t, p, 0) & 1;
         break;
     }
-    return odd ? swing_q8(s, rate, L) : 0;
+    return odd ? swing_q8(s, t, rate, L) : 0;
 }
 
 static void midi(const seq_sink_t *o, uint8_t st, uint8_t d1, uint8_t d2)
