@@ -14,6 +14,8 @@
 #include "../dsp/fastmath.h"
 #include "../dsp/master.h"
 #include "../dsp/bass303.h"                    /* BASS303_* (the 303's pages) */
+#include "../dsp/drone.h"                     /* DRONE_* (the Drone pages) */
+#include "../dsp/clay.h"                      /* CLAY_* (the four modulation lanes) */
 #include "undo.c"
 
 /* ================================================================ model === */
@@ -855,6 +857,21 @@ static void build_pages(void)
             more(PR(R_ENG,T_DRONE,0,DRONE_GRAIN)); more(PR(R_ENG,T_DRONE,0,DRONE_ATTACK));
             more(PR(R_ENG,T_DRONE,0,DRONE_RELEASE)); more(PR(R_ENG,T_DRONE,0,DRONE_MOTION));
             more(PR(R_ENG,T_DRONE,0,DRONE_TIDE)); more(PR(R_ENG,T_DRONE,0,DRONE_DRIFT));
+            add_page("CLAY", PR(R_ENG,T_CLAY,0,CLAY_ON), PR(R_ENG,T_CLAY,0,CLAY_OCT),
+                     PR(R_ENG,T_CLAY,0,CLAY_RATE), PR(R_ENG,T_CLAY,0,CLAY_RUN));
+            more(PR(R_ENG,T_CLAY,0,CLAY_PITCH)); more(PR(R_ENG,T_CLAY,0,CLAY_SEED));
+            add_page("MOD 1", PR(R_ENG,T_CLAY,1,CLAY_DEST), PR(R_ENG,T_CLAY,1,CLAY_SHAPE),
+                     PR(R_ENG,T_CLAY,1,CLAY_EUCLID), PR(R_ENG,T_CLAY,1,CLAY_AMOUNT));
+            more(PR(R_ENG,T_CLAY,1,CLAY_DECAY)); more(PR(R_ENG,T_CLAY,1,CLAY_MOD_RATE));
+            add_page("MOD 2", PR(R_ENG,T_CLAY,2,CLAY_DEST), PR(R_ENG,T_CLAY,2,CLAY_SHAPE),
+                     PR(R_ENG,T_CLAY,2,CLAY_EUCLID), PR(R_ENG,T_CLAY,2,CLAY_AMOUNT));
+            more(PR(R_ENG,T_CLAY,2,CLAY_DECAY)); more(PR(R_ENG,T_CLAY,2,CLAY_MOD_RATE));
+            add_page("MOD 3", PR(R_ENG,T_CLAY,3,CLAY_DEST), PR(R_ENG,T_CLAY,3,CLAY_SHAPE),
+                     PR(R_ENG,T_CLAY,3,CLAY_EUCLID), PR(R_ENG,T_CLAY,3,CLAY_AMOUNT));
+            more(PR(R_ENG,T_CLAY,3,CLAY_DECAY)); more(PR(R_ENG,T_CLAY,3,CLAY_MOD_RATE));
+            add_page("MOD 4", PR(R_ENG,T_CLAY,4,CLAY_DEST), PR(R_ENG,T_CLAY,4,CLAY_SHAPE),
+                     PR(R_ENG,T_CLAY,4,CLAY_EUCLID), PR(R_ENG,T_CLAY,4,CLAY_AMOUNT));
+            more(PR(R_ENG,T_CLAY,4,CLAY_DECAY)); more(PR(R_ENG,T_CLAY,4,CLAY_MOD_RATE));
         }
         break;
     case V_GEN:
