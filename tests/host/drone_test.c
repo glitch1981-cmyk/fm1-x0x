@@ -52,6 +52,6 @@ int main(void)
     (void)render_energy(&a, 44100, &peak_a);
     CHECK(drone_active(&a), "release does not cut the drone abruptly");
     printf("Drone DSP: CHOIR/PARTIALS/BREATH, deterministic render, trigger and release OK (rms %.6f)\n",
-           rms_a);
+           (double)rms_a);
     return 0;
 }
