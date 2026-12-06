@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* X0X pattern model: 32 patterns, each holding the 909, the 808, two 303s and the break.
+/* X0X pattern model: 32 patterns, each holding the 909, two 303s and Drone.
  *
  * Plain data, no pointers, so a pattern copies with an assignment and the project
  * stores the bytes. The UI edits these in place from the main loop while the
