@@ -14,6 +14,7 @@
 #include "../dsp/fastmath.h"
 #include "../dsp/master.h"
 #include "../dsp/bass303.h"                    /* BASS303_* (the 303's pages) */
+#include "../seq/drum_gen.h"
 #include "undo.c"
 
 /* ================================================================ model === */
@@ -183,7 +184,7 @@ static void warn(const char *a, const char *b) { say_as(a, b, ANN_NOW | ANN_KEEP
 enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRANS, R_GEN, R_BRKSET,
        R_BRKSLOT, R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_SBAR, R_SPAT,
        R_SLEN, R_STALLS, R_HDR, R_TAPE, R_MIDICH, R_OUTLOUD, R_SREP, R_BATT, R_USBFULL, R_FREEPLAY, R_CORES, R_CCOUT,
-       R_MIXCH };   /* R_TAPE: FX's one-knob TAPE (DIGI .. worn tape) */          /* R_HDR: a list's section header (a = its group), never selected */
+       R_MIXCH, R_DGEN };   /* R_DGEN: transient 808 MAP generator settings */          /* R_HDR: a list's section header (a = its group), never selected */
 typedef struct { uint8_t kind, a, b, c; } pref_t;
 #define PR(k, a, b, c) ((pref_t){(k), (a), (b), (c)})
 #define NONE PR(R_NONE, 0, 0, 0)
@@ -204,6 +205,17 @@ static const x0x_param_t GEN_P[NGEN] = {
     {"DENS", 100, 70, 0}, {"ACCENT", 100, 40, 0}, {"SLIDE", 100, 25, 0}, {"OCTS", 2, 1, 0},
     {"ROOT", 11, 9, ROOT_N}, {"SCALE", TB3PO_NSCALES - 1, 0, TB3PO_SCALE_NAMES}, {"OCTAVE", 4, 1, 0},
     {"MUTATE", 16, 0, 0},
+};
+enum { D_STYLE = __builtin_offsetof(drum_gen_cfg_t, style),
+       D_FILL = __builtin_offsetof(drum_gen_cfg_t, fill),
+       D_OFFSET = __builtin_offsetof(drum_gen_cfg_t, offset) };
+static const char *const D_STYLE_N[] = {"TECHNO", "BREAKBEAT", "IDM"};
+static const x0x_param_t DGEN_P[] = {
+    {"STYLE", 2, 0, D_STYLE_N},
+    {"FILL K", 100, 72, 0}, {"FILL S", 100, 42, 0},
+    {"FILL CH", 100, 68, 0}, {"FILL OH", 100, 42, 0},
+    {"OFF K", 15, 0, 0}, {"OFF S", 15, 0, 0},
+    {"OFF CH", 15, 0, 0}, {"OFF OH", 15, 0, 0},
 };
 enum { SQ_SWING, SQ_DLEN, SQ_DRATE, SQ_BLEN, SQ_BRATE, SQ_BDIR, SQ_BTRANS, SQ_TEMPO, SQ_ACCENT, SQ_CLK, SQ_NOTES,
        SQ_THEME, SQ_KEYLED, SQ_KEYSOUND, SQ_AUTOSAVE, NSQ };
@@ -267,6 +279,15 @@ static const x0x_param_t *pref_desc(pref_t r)
     switch (r.kind) {
     case R_ENG: return engine_param(r.a, r.b, r.c);
     case R_GEN: return &GEN_P[r.c % NGEN];
+    case R_DGEN: {
+        static x0x_param_t d;
+        d = DGEN_P[r.c - D_STYLE];
+        if (r.c >= D_OFFSET) {
+            int len = cur_pat()->drum[PART_808].len;
+            d.max = (uint8_t)(len < 16 ? len - 1 : 15);
+        }
+        return &d;
+    }
     case R_BRKSET: return breaks_param(r.c);
     case R_SWING: return &SEQ_P[SQ_SWING];
     case R_DLEN: return &SEQ_P[SQ_DLEN];
@@ -340,6 +361,7 @@ static int pref_get(pref_t r)
         default: return g->mutate_bars;
         }
     }
+    case R_DGEN: return ((const uint8_t *)&drum_gen_session)[r.c];
     case R_BRKSET: return p->brk.set[r.c];
     case R_BRKSLOT: return r.a ? p->brk.slot_b : p->brk.slot_a;
     case R_TEMPO: return (int)(seq.bpm + 0.5f) - 20;
@@ -379,7 +401,7 @@ static void pref_set(pref_t r, int v)
     if (!d || r.kind == R_ACT)
         return;
     v = v < 0 ? 0 : v > d->max ? d->max : v;
-    mark_dirty();
+    if (r.kind != R_DGEN) mark_dirty();
     switch (r.kind) {
     case R_ENG:
         proj.sound.v[r.a][r.b][r.c] = (uint8_t)v;
@@ -413,6 +435,10 @@ static void pref_set(pref_t r, int v)
             ui.gen_stale[r.a] = 1;
         break;
     }
+    case R_DGEN:
+        ((uint8_t *)&drum_gen_session)[r.c] = (uint8_t)v;
+        drum_gen_normalize(&drum_gen_session, cur_pat()->drum[PART_808].len);
+        break;
     case R_BRKSET: p->brk.set[r.c] = (uint8_t)v; break;
     case R_BRKSLOT:
         if (r.a)
@@ -483,7 +509,7 @@ static void pref_set(pref_t r, int v)
         break;
     default: break;
     }
-    cc_out_pref(r);
+    if (r.kind != R_DGEN) cc_out_pref(r);
 }
 
 /* a name in capitals (the engines' own are mixed case): two at a time */
@@ -661,6 +687,11 @@ static void pref_value_of(pref_t r, int v, char *num, char *unit)
         return;
     }
     case R_SWING: put_i(num, 50 + v / 4); put_s(unit, "%"); return;
+    case R_DGEN:
+        if (r.c == D_STYLE) put_s(num, D_STYLE_N[v]);
+        else if (r.c < D_OFFSET) { put_i(num, v); put_s(unit, "%"); }
+        else { put_i(num, v); put_s(unit, "st"); }
+        return;
     case R_GEN:
         if (r.c == G_OCTS || r.c == G_BASE)
             put_i(num, v + 1);
@@ -851,10 +882,18 @@ static void build_pages(void)
         break;
     case V_GEN:
         pg_grp = GR_PAT;
-        add_page("GENERATE", PR(R_GEN, b, 0, G_DENS), PR(R_GEN, b, 0, G_ACC), PR(R_GEN, b, 0, G_SLIDE),
-                 PR(R_GEN, b, 0, G_OCTS));
-        add_page("SCALE", PR(R_GEN, b, 0, G_ROOT), PR(R_GEN, b, 0, G_SCALE), PR(R_GEN, b, 0, G_BASE),
-                 PR(R_GEN, b, 0, G_MUT));
+        if (p == PART_808) {
+            add_page("STYLE", PR(R_DGEN, 0, 0, D_STYLE), NONE, NONE, NONE);
+            add_page("FILL", PR(R_DGEN, 0, 0, D_FILL), PR(R_DGEN, 0, 0, D_FILL + 1),
+                     PR(R_DGEN, 0, 0, D_FILL + 2), PR(R_DGEN, 0, 0, D_FILL + 3));
+            add_page("OFFSET", PR(R_DGEN, 0, 0, D_OFFSET), PR(R_DGEN, 0, 0, D_OFFSET + 1),
+                     PR(R_DGEN, 0, 0, D_OFFSET + 2), PR(R_DGEN, 0, 0, D_OFFSET + 3));
+        } else {
+            add_page("GENERATE", PR(R_GEN, b, 0, G_DENS), PR(R_GEN, b, 0, G_ACC), PR(R_GEN, b, 0, G_SLIDE),
+                     PR(R_GEN, b, 0, G_OCTS));
+            add_page("SCALE", PR(R_GEN, b, 0, G_ROOT), PR(R_GEN, b, 0, G_SCALE), PR(R_GEN, b, 0, G_BASE),
+                     PR(R_GEN, b, 0, G_MUT));
+        }
         break;
     case V_FX:                                         /* (each part's sends: MIX's PARTS) */
         add_page("REVERB", PR(R_ENG, T_FX, 0, FX_RV_DECAY), PR(R_ENG, T_FX, 0, FX_RV_TONE), NONE, NONE);
@@ -1193,8 +1232,13 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     }
     case B_ARP:
-        L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)");
-        if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
+        if (ui.part == PART_808) {
+            L("GRIDS: 808 MAP GENERATOR");
+            if (gen) { L("OCT+: NEW GROOVE"); L("OCT-: MUTATE"); }
+        } else {
+            L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)");
+            if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
+        }
         L("AGAIN: THE NEXT PAGE");
         break;
     case B_SEQ:
@@ -1208,7 +1252,8 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     case B_OCTDN:
     case B_OCTUP:
-        if (gen) L(b == B_OCTUP ? "A NEW 303 LINE" : "MUTATE THE LINE");
+        if (gen && ui.part == PART_808) L(b == B_OCTUP ? "NEW 808 GROOVE" : "MUTATE 808");
+        else if (gen) L(b == B_OCTUP ? "A NEW 303 LINE" : "MUTATE THE LINE");
         else if (kbd) { L("THE KEYBOARD'S OCTAVE"); L("LFO + OCT: A TIE  ENV + OCT: A REST"); }
         else if (ui.view == V_HOME || ui.view == V_SONG) L(b == B_OCTUP ? "PATTERNS 17-32" : "PATTERNS 1-16");
         else {
@@ -1420,6 +1465,35 @@ static void perf_window(int force)
         for (k = 0; k < 3; k++)
             perf.st[k] = st[k];
     perf.have = 1;
+}
+
+/* Generate a replacement off the audio path, then publish the four 808 rows as one short edit. */
+static void drum_generate(int up)
+{
+    dpart_t *d = &cur_pat()->drum[PART_808];
+    drum_gen_cfg_t *g = &drum_gen_session;
+    drum_gen_edit_t edit;
+    int result;
+    drum_gen_normalize(g, d->len);
+    if (up) {
+        g->rng ^= (uint16_t)(plat_ms() ^ (ui.frame << 7));
+        if (!g->rng) g->rng = 0xACE1u;
+    }
+    result = up ? drum_gen_new(d, g, &edit) : drum_gen_mutate(d, g, &edit);
+    if (result == DG_CHANGED) {
+        undo_commit(&undo);
+        plat_edit_lock();
+        drum_gen_apply(d, g, &edit);
+        plat_edit_unlock();
+        undo_commit(&undo);
+        mark_dirty();
+    } else if (up && result == DG_UNCHANGED) {
+        *g = edit.cfg;
+    }
+    say(result == DG_CHANGED ? (up ? "NEW 808" : "MUTATED") :
+        result == DG_NEW_FIRST ? "NEW FIRST" : result == DG_UNCHANGED ? "NO CHANGE" : "INVALID", 0);
+    ui.touched = -1;
+    ui.spage = 0;
 }
 
 /* the test's patterns: 0 the factory loop (909 kick, clap, open hats; 303 A; the break), 1 all five,
@@ -2553,6 +2627,13 @@ static void button_tap(int b)
             set_view(V_PART);
         break;
     case B_ARP:
+        if (ui.part == PART_808) {
+            if (ui.view == V_GEN && ui.overlay == O_NONE)
+                *page_of(V_GEN) = (uint8_t)((cur_page() + 1) % pg.n);
+            else
+                set_view(V_GEN);
+            break;
+        }
         if (!is_303()) {
             warn("TB-3PO: PICK 303A OR 303B", 0);
             break;
@@ -2600,6 +2681,10 @@ static void button_tap(int b)
         } else if (steps_view() && is_303() && !ui.rec && ui.held_step >= 0) {   /* a held step: its octave */
             held_note_by(up ? 12 : -12);
         } else if (ui.view == V_GEN) {
+            if (ui.part == PART_808) {
+                drum_generate(up);
+                break;
+            }
             bpart_t *bp = &cur_pat()->bass[bidx()];
             if (up) {
                 char t[20];
@@ -4470,7 +4555,7 @@ static void sp_screen(void)
     if (part_view()) {
         sp_cat(PART_N[ui.part]);
         if (ui.view == V_GEN)
-            sp_cat(" TB-3PO");
+            sp_cat(ui.part == PART_808 ? " GRIDS" : " TB-3PO");
         else if (ui.view == V_SEQ)
             sp_cat(!kbd_on() ? " SEQ" : ui.rec ? " SEQ KEYS" : " FREE PLAY");
         else if (kbd_on())
@@ -4748,7 +4833,7 @@ static void speak_dump(void)
             ui.part = (uint8_t)p;
             ui.overlay = O_NONE;
             ui.help = 0;
-            if ((ui.view == V_GEN && !is_303()) || (!part_view() && p))
+            if ((ui.view == V_GEN && !is_303() && p != PART_808) || (!part_view() && p))
                 continue;
             build_pages();
             for (q = 0; q < pg.n; q++) {
@@ -4828,6 +4913,7 @@ void ui_init(void)
             BLACK_KEY[KEY_BLACK[i]] = (uint8_t)i;
     }
     corners_init();
+    drum_gen_init((uint16_t)(plat_ms() ^ 0xACE1u));
     ui.view = V_PART;
     ui.prev_view = V_PART;
     ui.part = PART_909;
