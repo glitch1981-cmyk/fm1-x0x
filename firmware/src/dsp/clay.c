@@ -226,7 +226,7 @@ void clay_process(const clay_config_t *c, clay_state_t *s, float bpm,
             s->last_hit[m] = 1;
             if (amount[m] && (s->key_line_active[m] ?
                     ((s->key_line[m] >> (step & 31u)) & 1u) :
-                    clay_form_euclid(eu, step, (uint32_t)c->global[CLAY_SEED], m)))
+                    (uint32_t)clay_form_euclid(eu, step, (uint32_t)c->global[CLAY_SEED], m)))
                 clay_gesture_spawn(&s->gesture, shape, m,
                     (step & 3u) ? 90u : 127u, decay[m], 0u);
         }
