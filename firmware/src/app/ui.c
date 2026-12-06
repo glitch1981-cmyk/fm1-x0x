@@ -549,7 +549,7 @@ static const char *pref_name(pref_t r)
                                                          {"303 A","A REV","A DLY","A PAN"},
                                                          {"303 B","B REV","B DLY","B PAN"},
                                                          {"DRONE","DRN RV","DRN DL","DRN PAN"}};
-    static const char *const PATN[6][2] = {{"909 LEN", "909 LEN"}, {"909 RATE", "909 RATE"}, {"A LEN", "B LEN"},
+    static const char *const PATN[6][2] = {{"909 LEN", "—"}, {"909 RATE", "—"}, {"A LEN", "B LEN"},
                                            {"A RATE", "B RATE"}, {"A DIR", "B DIR"}, {"A TRANSP", "B TRANSP"}};
     static const char *const CHN[MX_NPARAMS] = {"LEVEL", "REV", "DLY", "PAN"};
     const x0x_param_t *d = pref_desc(r);
