@@ -36,7 +36,7 @@ enum { ACT_NONE, ACT_SAVE, ACT_CLEAR_PART, ACT_CLEAR_PAT, ACT_COPY, ACT_RESET, A
 
 typedef struct {
     uint8_t view, part, prev_view;
-    uint8_t sel[NKIT];
+    uint8_t sel[NPARTS];
     uint8_t page[NVIEWS][NPARTS];
     uint8_t spage;                     /* the 16 steps the white keys show: 0 = 1-16, 1 = 17-32 */
     uint8_t pbank;                     /* the 16 patterns HOME's white keys choose: 0 = 1-16, 1 = 17-32 */
@@ -4092,7 +4092,7 @@ static uint32_t knobs_sig(void)
     MIXIN(ui.held_step);
     MIXIN(lock_step() + 1);
     MIXIN(proj.set.palette);
-    MIXIN(ui.sel[0] | ui.sel[1] << 8);
+    MIXIN(ui.sel[0]);
     MIXIN(seq.ppat[ui.part]);
     MIXIN(ui.song_sel);
     {
