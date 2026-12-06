@@ -73,6 +73,14 @@ static float midi_hz(int note)
     return 440.0f * fm_exp2f(((float)note - 69.0f) * (1.0f / 12.0f));
 }
 
+static float drone_hz(const drone_t *d)
+{
+    int note = (int)d->note + (int)(d->mod[DRONE_ROOT] * (12.0f / 64.0f));
+    if (note < 0) note = 0;
+    if (note > 127) note = 127;
+    return midi_hz(note);
+}
+
 static void partial_setup(drone_t *d, float hz)
 {
     int k;
@@ -170,8 +178,8 @@ void drone_note_on(drone_t *d, int note, float velocity)
     d->gate = 1.0f;
     d->active = 1;
     drone_trigger(d, velocity);
-    partial_setup(d, midi_hz(note));
-    resonator_setup(d, midi_hz(note));
+    partial_setup(d, drone_hz(d));
+    resonator_setup(d, drone_hz(d));
 }
 
 void drone_note_off(drone_t *d) { d->gate = 0.0f; }
@@ -188,7 +196,7 @@ int drone_active(const drone_t *d) { return d->active != 0; }
 void drone_render(drone_t *d, float *out, int n)
 {
     int i, k;
-    float hz = midi_hz(d->note);
+    float hz = drone_hz(d);
     float choir = drone_value(d, DRONE_CHOIR) * (1.0f / 127.0f);
     float partials = drone_value(d, DRONE_PARTIALS) * (1.0f / 127.0f);
     float breath = drone_value(d, DRONE_BREATH) * (1.0f / 127.0f);
