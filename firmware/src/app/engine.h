@@ -1,17 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* X0X audio engine: the five parts, the mixer, the send FX and the master, driven by
+/* X0X audio engine: the four parts, the mixer, the send FX and the master, driven by
  * the sequencer. engine_render() runs in the audio ISR; everything else is called
  * from the main loop and reaches the ISR only through the command queue, so the
  * engines' state is only ever touched by one context.
  *
  * Parameters are addressed as (target, voice, index) -> pot value, the same triple
  * the UI pages, the project file and the command queue use:
- *   T_909 / T_808   voice = track 0..10, or DR_KIT / D8_KIT (= 11) for the kit
+ *   T_909           voice = track 0..10, or DR_KIT (= 11) for the kit
  *   T_303           voice = 0 / 1 (303 A / B)
- *   T_BRK           voice 0: breaks.h params (the per-pattern ones live in the pattern)
+ *   T_DRONE         voice 0: the continuous Drone instrument
  *   T_FX            fxbus.h params (reverb, delay, master drive / comp), 16 a voice: param k is voice
  *                   k / 16, index k % 16 (voice 0: the first 16; voice 1: TAPE, and those added since)
- *   T_MIX           voice = part 0..4: Level, Rev send, Dly send (drums: on top of the per-voice sends)
+ *   T_MIX           voice = part 0..3: Level, Rev send, Dly send
  *   T_MST           voice 0: master filter + limiter
  */
 #pragma once
@@ -20,10 +20,10 @@
 #include "../seq/sequencer.h"
 #include "../seq/motion.h"
 
-enum { T_909, T_808, T_303, T_BRK, T_FX, T_MIX, T_MST, NTARGETS };
+enum { T_909, T_303, T_DRONE, T_FX, T_MIX, T_MST, NTARGETS };
 #define T_PROB NTARGETS                /* a lane's pseudo-target: a step's chance, 5..100 % (not in sound_t);
                                         * voice = part << 4 | drum track (0 on the 303s and the break) */
-enum { PART_909, PART_808, PART_303A, PART_303B, PART_BRK, NPARTS };
+enum { PART_909, PART_303A, PART_303B, PART_DRONE, NPARTS };
 /* T_MIX, per part: level, reverb send, delay send, pan (64 = centre) */
 enum { MX_LEVEL, MX_REV, MX_DLY, MX_PAN, MX_NPARAMS };
 #define NVOICES_MAX 12                 /* a drum machine: 11 tracks + the kit */
@@ -37,8 +37,8 @@ typedef struct {
 } sound_t;
 
 extern seq_t seq;                      /* the sequencer (its pattern pointer is the project's) */
-/* render stages (the PERF screen): 909, 808, 303 A, 303 B, BREAK, FX, MASTER, SEQ */
-enum { PR_909, PR_808, PR_303A, PR_303B, PR_BRK, PR_FX, PR_MST, PR_SEQ, ENG_PROF_N };
+/* render stages (the PERF screen): 909, 303 A, 303 B, DRONE, FX, MASTER, SEQ */
+enum { PR_909, PR_303A, PR_303B, PR_DRONE, PR_FX, PR_MST, PR_SEQ, ENG_PROF_N };
 extern volatile uint32_t eng_prof[ENG_PROF_N], eng_prof_frames;
 void engine_motion_enable(int on);                          /* off: lanes do not play (the PERF test) */
 void engine_motion_reset(void);                             /* lanes replaced (undo): knobs to their own values */
@@ -76,11 +76,7 @@ void engine_sound_centre_drum_pans(sound_t *s);             /* every drum voice'
 void engine_drum(int kit, int voice, float vel);            /* play now (keys) */
 void engine_bass_on(int part, int note, int accent, int slide);
 void engine_bass_off(int part);
-void engine_brk_live(int key, int down);
-void engine_brk_loops(void);                                /* (re)read the A / B loops of the current pattern */
-int engine_brk_slice(void);                                 /* slice sounding now, -1 none (UI) */
-void engine_brk_state(int *slice, int *bank, int *div, int *running);
-int engine_brk_outline(int which, uint8_t *peaks, int n);   /* the loop's peaks for the screen (main loop) */
+void engine_drone_live(int note, int velocity, int down);
 /* motion (seq/motion.h): lanes play into the engine, never into the sound_t mirror */
 int engine_motion_part(int target, int voice);              /* the part a parameter's lane follows */
 int engine_motion_value(int lane);                          /* what the lane plays now, -1 none */
@@ -100,5 +96,3 @@ int engine_cc_send(int t, int v, int i, int val);           /* main loop: the po
                                                              * left for the notes): packets sent */
 int engine_cc_take(uint32_t *pkt);                          /* main loop: a CC that came in (USB-MIDI), 0 none */
 int engine_cc_echo(uint32_t pkt);                           /* 1: a CC the lanes just sent (ALL), come back */
-int engine_brk_nslots(void);                                /* built-in loops + user slots */
-const char *const *engine_brk_slot_names(void);
