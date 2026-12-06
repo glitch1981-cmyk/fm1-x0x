@@ -33,7 +33,7 @@ static uint32_t random_u32(drone_t *d)
 
 static float random_bipolar(drone_t *d)
 {
-    return (float)(int32_t)(random_u32(d) >> 1) * (1.0f / 1073741824.0f) - 1.0f;
+    return (float)(int32_t)random_u32(d) * (1.0f / 2147483648.0f);
 }
 
 static float poly_blep(float t, float dt)
@@ -182,7 +182,7 @@ void drone_render(drone_t *d, float *out, int n)
     float detune = d->p[DRONE_DETUNE] * (1.0f / 127.0f);
     float grain = d->p[DRONE_GRAIN] * (1.0f / 127.0f);
     float attack = 0.00002f + d->p[DRONE_ATTACK] * (1.0f / 127.0f) * 0.0018f;
-    float release = 0.000004f + d->p[DRONE_RELEASE] * (1.0f / 127.0f) * 0.00045f;
+    float release = 0.0000008f + d->p[DRONE_RELEASE] * (1.0f / 127.0f) * 0.0000018f;
     float base_inc = hz * INV_FS;
     float cutoff_hz = 120.0f + d->p[DRONE_CUTOFF] * (1.0f / 127.0f) * 11800.0f;
     float motion_amt = d->p[DRONE_MOTION] * (1.0f / 127.0f);
@@ -247,7 +247,7 @@ void drone_render(drone_t *d, float *out, int n)
 
             x = (float)((int32_t)(random_u32(d) >> 8) - 0x800000) * (1.0f / 8388608.0f);
             if (grain > 0.001f) {
-                uint32_t threshold = (uint32_t)(grain * grain * 0xFFFFFFFFu);
+                uint32_t threshold = (uint32_t)(grain * grain * 4294967040.0f);
                 if ((random_u32(d) & 0xFFFFFFFFu) > threshold)
                     x *= 0.08f;
             }
