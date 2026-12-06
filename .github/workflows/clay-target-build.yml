@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Isolated AC79 target-object validation for CLAY and its audio integration.
-# The complete app build is separately blocked by existing BREAK/UI source errors.
-name: CLAY target object validation
+# Full FM-1 build for the active 909 / 303 / Drone / CLAY firmware branch.
+name: Full FM-1 firmware build
 
 on:
   push:
@@ -17,18 +16,8 @@ jobs:
       id-token: write
       attestations: write
     with:
-      sdk: false
+      sdk: true
       build: |
         set -euo pipefail
-        mkdir -p build/gen build/clay-validation
-        python3 tools/gen_drum_samples.py build/gen/x0x_drum_samples.h
-        FLAGS="-target pi32v2 -O2 -ffunction-sections -fno-builtin -Wall -Wno-unused-function -mcpu=r3 -mfprev1 -ffp-contract=off -Ifirmware/hal -Ifirmware/src -Ifirmware/src/dsp -Ibuild/gen"
-        for unit in drone clay clay_form; do
-          "$JIELI_TOOLCHAIN/pi32v2/bin/clang" $FLAGS -c "firmware/src/dsp/$unit.c" -o "build/clay-validation/$unit.o"
-        done
-        "$JIELI_TOOLCHAIN/pi32v2/bin/clang" $FLAGS -c firmware/src/app/engine.c -o build/clay-validation/engine.o
-        for obj in build/clay-validation/*.o; do
-          "$JIELI_TOOLCHAIN/common/bin/objdump" -h "$obj"
-        done > build/clay-validation/target-sections.txt
-        "$JIELI_TOOLCHAIN/common/bin/objdump" -t build/clay-validation/clay.o > build/clay-validation/clay-symbols.txt
-      packages: build/clay-validation/*
+        ./build.sh
+      packages: build/x0x.fwsc build/x0x.bin
