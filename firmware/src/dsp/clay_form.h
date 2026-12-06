@@ -27,11 +27,13 @@ typedef struct {
     int16_t modulation[4];
     int32_t semitones, note_energy;
     int32_t hit_pitch_q4, hit_amount, hit_gain, hit_noise, hit_cutoff;
+    uint8_t hit_trigger;
 } clay_gesture_out_t;
 typedef struct {
     uint32_t clock_q18;
     clay_gesture_t gesture[CLAY_FORM_GESTURES];
     int16_t modulation[4];
+    uint8_t hit_trigger;
 } clay_gesture_state_t;
 void clay_gesture_reset(clay_gesture_state_t *state);
 void clay_gesture_spawn(clay_gesture_state_t *state, uint32_t shape, uint32_t mod,
