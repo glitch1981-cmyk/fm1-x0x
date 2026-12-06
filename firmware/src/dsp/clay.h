@@ -2,6 +2,7 @@
 #pragma once
 #include <stdint.h>
 #include "x0x_param.h"
+#include "clay_form.h"
 
 #define CLAY_MODS 4
 #define CLAY_FIELDS 6
@@ -14,8 +15,8 @@ enum {
     CLAY_DEST, CLAY_SHAPE, CLAY_EUCLID, CLAY_AMOUNT, CLAY_DECAY, CLAY_MOD_RATE
 };
 enum {
-    CLAY_SH_SINE, CLAY_SH_RAMP, CLAY_SH_TRIANGLE, CLAY_SH_PULSE,
-    CLAY_SH_RANDOM, CLAY_SH_HOLD, CLAY_SH_N
+    CLAY_SH_KICK=0, CLAY_SH_SINE=12, CLAY_SH_RAMP=24,
+    CLAY_SH_TRIANGLE=26, CLAY_SH_PULSE=27, CLAY_SH_N=CLAY_FORM_SHAPE_N
 };
 enum {
     CLAY_RATE_HOLD, CLAY_RATE_BAR, CLAY_RATE_HALF, CLAY_RATE_QUARTER,
@@ -37,6 +38,9 @@ typedef struct {
     uint32_t rng;
     uint8_t last_hit[CLAY_MODS];
     uint8_t drone_hit;
+    uint32_t beat_q16;
+    clay_gesture_state_t gesture;
+    clay_gesture_out_t gesture_out;
 } clay_state_t;
 
 const x0x_param_t *clay_param(int voice, int index);
