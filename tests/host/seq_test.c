@@ -113,7 +113,7 @@ static void test_grids_accent_is_per_voice(void)
 
 static void test_grids_swing_uses_randomness(void)
 {
-    int i, first_odd = -1;
+    int i, k, first_odd = -1;
     uint32_t step;
     reset();
     S.bpm = 120.0f;
@@ -123,10 +123,12 @@ static void test_grids_swing_uses_randomness(void)
     step = seq_step_q8(&S, RATE_16);
     seq_start(&S);
     run(44100);
-    for (i = 0; i < nev; ++i)
-        if (evs[i].kind == E_DRUM && evs[i].a == 7 && (i % 2)) {
-            first_odd = (int)evs[i].t;
-            break;
+    for (i = 0, k = 0; i < nev; ++i)
+        if (evs[i].kind == E_DRUM && evs[i].a == 7) {
+            if (k++ == 1) {
+                first_odd = (int)evs[i].t;
+                break;
+            }
         }
     CHECK(first_odd >= 0, "Grids swing should produce the second HH step");
     CHECK(first_odd > (int)(step >> 8), "Grids swing should delay the odd 16th");
@@ -140,10 +142,12 @@ static void test_grids_swing_uses_randomness(void)
     seq_start(&S);
     run(44100);
     first_odd = -1;
-    for (i = 0; i < nev; ++i)
-        if (evs[i].kind == E_DRUM && evs[i].a == 7 && (i % 2)) {
-            first_odd = (int)evs[i].t;
-            break;
+    for (i = 0, k = 0; i < nev; ++i)
+        if (evs[i].kind == E_DRUM && evs[i].a == 7) {
+            if (k++ == 1) {
+                first_odd = (int)evs[i].t;
+                break;
+            }
         }
     CHECK(first_odd == (int)(step >> 8), "zero Grids randomness must produce straight timing");
     printf("  Grids swing: randomness controls 909 shuffle amount\\n");
