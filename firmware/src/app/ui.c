@@ -1171,8 +1171,14 @@ static int copy_part(int dst, int src, int part)
     int k, rc = 0;
     if (part < NKIT) {
         d->drum[part] = a->drum[part];
-        if (part == PART_909)
-            d->swing = a->swing;                      /* the 909 is the bar: its groove goes with it */
+        if (part == PART_909) {
+            int g, w;
+            d->swing = a->swing;
+            d->grids = a->grids;
+            for (g = 0; g < GRIDS_PARTS; ++g)
+                for (w = 0; w < NSW; ++w)
+                    d->grids_accent[g][w] = a->grids_accent[g][w];
+        }
     } else if (part < PART_BRK)
         d->bass[part - NKIT] = a->bass[part - NKIT];
     else
@@ -1202,6 +1208,11 @@ static void clear_part(pattern_t *p, int part)
             for (i = 0; i < NDRUM; i++)
                 p->drum[part].hit[i][w] = 0;
             p->drum[part].accent[w] = 0;
+            if (part == PART_909) {
+                int g;
+                for (g = 0; g < GRIDS_PARTS; ++g)
+                    p->grids_accent[g][w] = 0;
+            }
         }
     } else if (part < PART_BRK) {
         for (i = 0; i < NSTEPS; i++)
@@ -2838,6 +2849,10 @@ static void input(void)
             ui.part = (uint8_t)(p < 0 ? 0 : p >= NPARTS ? NPARTS - 1 : p);
             if (ui.view == V_GEN && !is_303() && ui.part != PART_909)
                 set_view(V_PART);
+            else if (ui.view == V_GEN && ui.part == PART_909) {
+                grids_apply_909(1);
+                mark_dirty();
+            }
             ui.outline_ok = 0;
             build_pages();
             if (ui.view == V_MIX) {                   /* MIX follows: a drum machine's tracks, else that part on PARTS */
