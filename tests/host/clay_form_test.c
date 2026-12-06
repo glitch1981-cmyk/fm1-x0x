@@ -1,23 +1,44 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include <stdio.h>
+#include <stdint.h>
 #include "clay_form.h"
-#define CHECK(x) do { if (!(x)) { fprintf(stderr,"FAIL: %s\n",#x); return 1; } } while(0)
+#define CHECK(x) do { if (!(x)) { fprintf(stderr,"FAIL: %s\\n",#x); return 1; } } while(0)
+
+static uint64_t bits(uint32_t euclid, uint32_t seed, uint32_t lane, uint32_t n)
+{
+    uint32_t i;
+    uint64_t out = 0;
+    for (i = 0; i < n; i++)
+        if (clay_form_euclid(euclid, i, seed, lane)) out |= (uint64_t)1u << i;
+    return out;
+}
+
 int main(void)
 {
- uint32_t i;
- CHECK(clay_form_step(0,0)==0);
- CHECK(clay_form_step(1u<<16,0)==16);
- CHECK(clay_form_step(0,6)==0);
- CHECK(clay_form_step(4u<<16,6)==1);
- CHECK(clay_form_step(0,7)==0);
- CHECK(clay_form_step(8u<<16,7)==1);
- CHECK(clay_form_euclid(0,0,1,0)==0);
- for(i=0;i<26;i++){
-  uint32_t s;
-  for(s=0;s<4096;s++)
-   CHECK(clay_form_euclid(i,s,1234,2)==0 || clay_form_euclid(i,s,1234,2)==1);
- }
- for(i=0;i<4096;i++) CHECK(clay_form_hash(i)==clay_form_hash(i));
- puts("CLAY original Euclid and 25-grid timing primitives: OK");
- return 0;
+    CHECK(clay_form_hash(0u) == 0u);
+    CHECK(clay_form_hash(1u) == 1561565218u);
+    CHECK(clay_form_hash(1234u) == 1249915542u);
+    CHECK(clay_form_hash(0xffffffffu) == 4093904431u);
+
+    /* Exact JIANT Euclidean patterns, not merely a 0/1 range check. */
+    CHECK(bits(0, 1, 0, 32) == 0u);
+    CHECK(bits(2, 1, 0, 32) == 0xffffffffu);
+    CHECK(bits(3, 1, 0, 32) == 0x11111111u);
+    CHECK(bits(4, 1, 0, 32) == 0x55555555u);
+    CHECK(bits(8, 1, 0, 32) == 0x49492492u);
+    CHECK(bits(1, 1, 0, 64) == 0x7df7df7df7df7df7ull);
+
+    /* Q16 beat positions against JIANT's 25-rate grid. */
+    CHECK(clay_form_step(0u, 0u) == 0u);
+    CHECK(clay_form_step(1u << 16, 0u) == 16u); /* 1/64 */
+    CHECK(clay_form_step(0u, 6u) == 0u);        /* 1 bar */
+    CHECK(clay_form_step(4u << 16, 6u) == 1u);
+    CHECK(clay_form_step(0u, 7u) == 0u);        /* 2 bars */
+    CHECK(clay_form_step(8u << 16, 7u) == 1u);
+    CHECK(clay_form_step(1u << 16, 14u) == 12u);/* 48/bar */
+    CHECK(clay_form_step(4u << 16, 14u) == 48u);
+    CHECK(clay_form_step(4u << 16, 9u) == 22u); /* 64/3, truncated bar */
+
+    puts("CLAY JIANT hash, Euclid/FUSE patterns and 25-rate timing: PASS");
+    return 0;
 }
