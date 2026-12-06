@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Temporary validation build for the CLAY port. This does not publish a release.
+name: CLAY target firmware validation
+
+on:
+  push:
+    branches: [clay-port-work]
+
+permissions: {}
+
+jobs:
+  firmware:
+    uses: zvenson/fm1-build/.github/workflows/build.yml@v1
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    with:
+      sdk: true
+      build: |
+        set -euo pipefail
+        export X0X_JOBS=2
+        sudo apt-get install -y -qq libfribidi0
+        python3 -c "from PIL import features; assert features.check('raqm'), 'Pillow without raqm'"
+        test "$(git -C "$AC79_SDK" rev-parse HEAD)" = d179b4484759423312073f5fbb232501aa491047
+        ./build.sh
+        mkdir -p build/clay-validation
+        cp build/x0x.fwsc build/clay-validation/
+        cp build/x0x.bin build/clay-validation/
+        cp build/x0x.dis build/clay-validation/
+        cp build/loader/ota.bin build/clay-validation/loader-ota.bin
+      packages: build/clay-validation/*
