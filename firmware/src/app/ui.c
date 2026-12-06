@@ -221,9 +221,9 @@ static const char *const ONOFF_N[] = {"OFF", "ON"};
 static const char *const ROOT_N[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const THEME_N[] = {"GREEN", "AMBER", "CYAN", "RED", "MONO"};
 enum { G_DENS, G_ACC, G_SLIDE, G_OCTS, G_ROOT, G_SCALE, G_BASE, G_MUT, NGEN };
-enum { GRID_X, GRID_Y, GRID_RANDOM, GRID_SWING, GRID_KICK, GRID_SNARE, GRID_HIHAT, NGRID };
+enum { GRID_X, GRID_Y, GRID_RANDOM, GRID_KICK, GRID_SNARE, GRID_HIHAT, NGRID };
 static const x0x_param_t GRID_P[NGRID] = {
-    {"MAP X", 127, 64, 0}, {"MAP Y", 127, 64, 0}, {"RANDOM", 127, 0, 0}, {"SWING", 1, 0, ONOFF_N},
+    {"MAP X", 127, 64, 0}, {"MAP Y", 127, 64, 0}, {"RANDOM", 127, 0, 0},
     {"KICK", 127, 64, 0}, {"SNARE", 127, 64, 0}, {"HIHAT", 127, 64, 0},
 };
 static const x0x_param_t GEN_P[NGEN] = {
@@ -360,7 +360,6 @@ static int pref_get(pref_t r)
         case GRID_X: return ((uint16_t)g->x * 127u + 127u) / 255u;
         case GRID_Y: return ((uint16_t)g->y * 127u + 127u) / 255u;
         case GRID_RANDOM: return ((uint16_t)g->randomness * 127u + 127u) / 255u;
-        case GRID_SWING: return g->swing != 0;
         case GRID_KICK: return ((uint16_t)g->density[0] * 127u + 127u) / 255u;
         case GRID_SNARE: return ((uint16_t)g->density[1] * 127u + 127u) / 255u;
         default: return ((uint16_t)g->density[2] * 127u + 127u) / 255u;
@@ -443,7 +442,6 @@ static void pref_set(pref_t r, int v)
         case GRID_X: g->x = raw; break;
         case GRID_Y: g->y = raw; break;
         case GRID_RANDOM: g->randomness = raw; break;
-        case GRID_SWING: g->swing = (uint8_t)(v != 0); break;
         case GRID_KICK: g->density[0] = raw; break;
         case GRID_SNARE: g->density[1] = raw; break;
         default: g->density[2] = raw; break;
@@ -717,7 +715,7 @@ static void pref_value_of(pref_t r, int v, char *num, char *unit)
     case R_SWING: put_i(num, 50 + v / 4); put_s(unit, "%"); return;
     case R_GRID:
         put_i(num, v);
-        if (r.c >= GRID_RANDOM && r.c != GRID_SWING)
+        if (r.c >= GRID_RANDOM)
             put_s(unit, "%");
         return;
     case R_GEN:
@@ -912,7 +910,7 @@ static void build_pages(void)
         pg_grp = GR_PAT;
         if (p == PART_909) {
             add_page("MAP", PR(R_GRID, 0, 0, GRID_X), PR(R_GRID, 0, 0, GRID_Y),
-                     PR(R_GRID, 0, 0, GRID_RANDOM), PR(R_GRID, 0, 0, GRID_SWING));
+                     PR(R_GRID, 0, 0, GRID_RANDOM), NONE);
             add_page("DENSITY", PR(R_GRID, 0, 0, GRID_KICK), PR(R_GRID, 0, 0, GRID_SNARE),
                      PR(R_GRID, 0, 0, GRID_HIHAT), NONE);
         } else {
@@ -1275,7 +1273,6 @@ static int help_lines(int b, const char *l[HELP_LINES])
             L("MAP X/Y: BLEND 25 NODES");
             L("DENSITY: KICK / SNARE / HH");
             L("RANDOM: MAP PERTURBATION");
-            L("SWING: RANDOM SETS SHUFFLE AMOUNT");
         } else {
             L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)");
             if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
