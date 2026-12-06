@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - grids-909-generator
+      - global-32-steps
   pull_request:
     branches:
       - main
