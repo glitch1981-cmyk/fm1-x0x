@@ -5,13 +5,13 @@
  * stores the bytes. The UI edits these in place from the main loop while the
  * sequencer reads them in the audio ISR: every field the sequencer reads is a
  * single byte or an aligned 32-bit word, so a read never sees half a write. A drum row is
- * two words (steps 1-32, 33-64): sm_get / sm_flip below. */
+ * one word (steps 1-32): sm_get / sm_flip below. */
 #pragma once
 #include <stdint.h>
 #include "grids.h"
 
 #define NPAT 32
-#define NSTEPS 64
+#define NSTEPS 32
 #define NSW (NSTEPS / 32)            /* 32-bit words in a row of steps */
 #define NDRUM 11                     /* tracks per drum machine: the 11 black keys */
 #define NKIT 2                       /* 0 = 909 (drum909.h order), 1 = 808 (drum808.h order) */
@@ -43,7 +43,7 @@ typedef struct {
 
 typedef struct {
     bstep_t step[NSTEPS];
-    uint8_t len;                      /* 1..64 */
+    uint8_t len;                      /* 1..32 */
     uint8_t rate;                     /* RATE_* */
     uint8_t dir;                      /* DIR_* */
     uint8_t transpose;                /* semitones + 24 (24 = none), applied when played */
