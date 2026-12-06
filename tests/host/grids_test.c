@@ -43,13 +43,12 @@ int main(void)
     CHECK(count_bits(a.hit[1]) > 0, "snare map should produce hits at full density");
     CHECK(count_bits(a.hit[2]) > 0, "hat map should produce hits at full density");
 
-    /* Original Grids' swing switch disables map perturbation, regardless of
-     * the randomness knob. With randomness at zero both modes are identical. */
+    /* Randomness controls map perturbation only; it never changes XOX timing. */
     s.randomness = 255;
     grids_generate(&s, &b, 64);
     s.randomness = 0;
     grids_generate(&s, &c, 64);
-    CHECK(memcmp(&b, &c, sizeof(b)) == 0, "Grids swing switch must suppress perturbation");
+    CHECK(memcmp(&b, &c, sizeof(b)) != 0, "randomness should perturb the Grids maps");
 
     s.density[0] = 255;
     s.density[1] = 0;
