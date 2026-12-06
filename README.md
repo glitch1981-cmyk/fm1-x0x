@@ -22,7 +22,7 @@ X0X is based on [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita 
 [BUILDING.md](BUILDING.md) explains the toolchain.
 
 ```sh
-tests/run_tests.sh      # host-side DSP, sequencer, storage and application tests
+X0X_SKIP_SCENARIOS=1 tests/run_tests.sh  # unit, DSP, sequencer, storage and host-app tests
 ./build.sh              # build the firmware package (requires the JieLi toolchain and SDK)
 ```
 
