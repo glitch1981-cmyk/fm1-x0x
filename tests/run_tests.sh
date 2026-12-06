@@ -120,3 +120,4 @@ for s in tests/scenarios/*.x0x; do
 done
 [ $FAIL -eq 0 ] && echo "all tests passed" || echo "TESTS FAILED"
 exit $FAIL
+sh tests/host/run_drum_gen.sh
