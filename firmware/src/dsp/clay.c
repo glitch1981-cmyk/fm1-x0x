@@ -17,10 +17,27 @@ static const x0x_param_t CLAY_GLOBAL_P[CLAY_GLOBAL_N] = {
     {"ON", 1, 0, CLAY_ON_NAMES}, {"OCT", 3, 1, 0}, {"RATE", CLAY_RATE_N - 1, 0, CLAY_RATE_NAMES},
     {"RUN", 1, 0, CLAY_RUN_NAMES}, {"PITCH", 60, 24, 0}, {"SEED", 127, 37, 0}
 };
-static const x0x_param_t CLAY_MOD_P[CLAY_FIELDS] = {
-    {"DEST", 15, 10, CLAY_DEST_NAMES}, {"SHAPE", CLAY_SH_N - 1, 0, CLAY_SHAPE_NAMES},
-    {"EUCLID", 16, 4, 0}, {"AMOUNT", 127, 0, 0}, {"DECAY", 127, 80, 0},
-    {"RATE", CLAY_RATE_N - 1, 4, CLAY_RATE_NAMES}
+static const x0x_param_t CLAY_MOD_P[CLAY_MODS][CLAY_FIELDS] = {
+    {
+        {"DEST", 15, 10, CLAY_DEST_NAMES}, {"SHAPE", CLAY_SH_N - 1, CLAY_SH_SINE, CLAY_SHAPE_NAMES},
+        {"EUCLID", 16, 4, 0}, {"AMOUNT", 127, 0, 0}, {"DECAY", 127, 80, 0},
+        {"RATE", CLAY_RATE_N - 1, CLAY_RATE_EIGHTH, CLAY_RATE_NAMES}
+    },
+    {
+        {"DEST", 15, 2, CLAY_DEST_NAMES}, {"SHAPE", CLAY_SH_N - 1, CLAY_SH_RAMP, CLAY_SHAPE_NAMES},
+        {"EUCLID", 16, 3, 0}, {"AMOUNT", 127, 0, 0}, {"DECAY", 127, 80, 0},
+        {"RATE", CLAY_RATE_N - 1, CLAY_RATE_QUARTER, CLAY_RATE_NAMES}
+    },
+    {
+        {"DEST", 15, 7, CLAY_DEST_NAMES}, {"SHAPE", CLAY_SH_N - 1, CLAY_SH_TRIANGLE, CLAY_SHAPE_NAMES},
+        {"EUCLID", 16, 5, 0}, {"AMOUNT", 127, 0, 0}, {"DECAY", 127, 80, 0},
+        {"RATE", CLAY_RATE_N - 1, CLAY_RATE_BAR, CLAY_RATE_NAMES}
+    },
+    {
+        {"DEST", 15, 8, CLAY_DEST_NAMES}, {"SHAPE", CLAY_SH_N - 1, CLAY_SH_PULSE, CLAY_SHAPE_NAMES},
+        {"EUCLID", 16, 2, 0}, {"AMOUNT", 127, 0, 0}, {"DECAY", 127, 80, 0},
+        {"RATE", CLAY_RATE_N - 1, CLAY_RATE_HALF, CLAY_RATE_NAMES}
+    }
 };
 
 const x0x_param_t *clay_param(int voice, int index)
@@ -28,7 +45,7 @@ const x0x_param_t *clay_param(int voice, int index)
     if (voice == 0)
         return index >= 0 && index < CLAY_GLOBAL_N ? &CLAY_GLOBAL_P[index] : 0;
     if (voice >= 1 && voice <= CLAY_MODS)
-        return index >= 0 && index < CLAY_FIELDS ? &CLAY_MOD_P[index] : 0;
+        return index >= 0 && index < CLAY_FIELDS ? &CLAY_MOD_P[voice - 1][index] : 0;
     return 0;
 }
 
