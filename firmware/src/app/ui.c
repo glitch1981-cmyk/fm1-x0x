@@ -1174,7 +1174,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         L("HOLD A STEP + SELECT: ITS CHANCE"); break;
     case B_GLO: L("SETTINGS, SAVE, CLEAR,"); L("FACTORY RESET, PERFORMANCE"); L("AGAIN: CLOSE"); break;
     case B_HOME:
-        L("THE PATTERN: ALL FIVE PARTS"); L("AGAIN: THE SONG   + SELECT: TEMPO"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
+        L("THE PATTERN: FOUR PARTS"); L("AGAIN: THE SONG   + SELECT: TEMPO"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
         if (is_drum() && part_view()) L("+ BLACK KEY: MUTE THE TRACK");
         L("+ REC: UNDO   + PLAY: REDO"); L("LIST: BACK   QUESTION: NO");
         break;
@@ -1311,10 +1311,10 @@ static void undo_name(uint32_t lo, uint32_t hi, char *t)
     } else if (a >= p0 && b < a0 && (a - p0) / sizeof(pattern_t) == (b - p0) / sizeof(pattern_t)) {
         uint32_t pi = (a - p0) / sizeof(pattern_t), x = (a - p0) % sizeof(pattern_t), y = (b - p0) % sizeof(pattern_t);
         int pa = (int)(x < __builtin_offsetof(pattern_t, bass) ? x / sizeof(dpart_t)
-                       : x < __builtin_offsetof(pattern_t, brk) ? NKIT + (x - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t)
+                       : x < __builtin_offsetof(pattern_t, drone) ? NKIT + (x - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t)
                        : PART_DRONE);
         int pb = (int)(y < __builtin_offsetof(pattern_t, bass) ? y / sizeof(dpart_t)
-                       : y < __builtin_offsetof(pattern_t, brk) ? NKIT + (y - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t)
+                       : y < __builtin_offsetof(pattern_t, drone) ? NKIT + (y - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t)
                        : PART_DRONE);
         char *q = put_s(t, pa == pb ? PART_N[pa] : "PATTERN");
         put_i(put_s(q, " P"), (int)pi + 1);
@@ -1422,8 +1422,7 @@ static void perf_window(int force)
     perf.have = 1;
 }
 
-/* the test's patterns: 0 the factory loop (909 kick, clap, open hats; 303 A; the break), 1 all five,
- * 2 everything dense */
+/* Performance scenarios: sparse, layered, then dense with the Drone active. */
 static void perf_build(void)
 {
     enum { DR_BD, DR_SD, DR_LT, DR_MT, DR_HT, DR_RS, DR_CP, DR_CH, DR_OH, DR_CR, DR_RD };
@@ -1834,11 +1833,9 @@ static void lock_release(void)                        /* the held step let go: s
  * MOT_NONE = always). Drums: the selected track's step; the 303s and the break: the step */
 static int held_any_step(void)
 {
-    if (!steps_view() || ui.overlay != O_NONE)
-        return -1;
-    if (is_303())
-        return ui.rec ? -1 : ui.held_step;
-    return is_drum() ? ui.hold_step : ui.brk_held;
+    if (!steps_view() || ui.overlay != O_NONE) return -1;
+    if (is_303()) return ui.rec ? -1 : ui.held_step;
+    return ui.hold_step;
 }
 static void prob_turn(int e)
 {
@@ -4054,7 +4051,7 @@ static void knob_tag(char *t)
     int g = pg.group[cur_page()], dm = drum_mix_page();
     const char *ti = pg.title[cur_page()];
     if (lock_step() >= 0)
-        put_i(put_s(put_s(t, is_drum() ? engine_voice_name(ui.part == PART_909 ? T_909 : T_808, ui.sel[ui.part])
+        put_i(put_s(put_s(t, is_drum() ? engine_voice_name(T_909, ui.sel[ui.part])
                                         : PART_N[ui.part]), " P-LOCK STEP "), lock_step() + 1);
     else if (ui.view == V_SEQ && is_303() && ui.held_step >= 0)
         put_i(put_s(put_s(t, PART_N[ui.part]), " STEP "), ui.held_step + 1);
@@ -4377,7 +4374,7 @@ static void sp_screen(void)
 static void sp_steps(void)
 {
     int c, any = 0, len = steps_len();
-    if (!steps_view() || (!is_drum() && !is_303()))
+    if (!steps_view())
         return;
     sp_cat(". STEPS ");
     sp_int(ui.spage * 16 + 1);
@@ -4388,8 +4385,9 @@ static void sp_steps(void)
         int s = step_of(c), on;
         if (s >= len)
             break;
-        on = is_drum() ? sm_get(cur_pat()->drum[ui.part].hit[ui.sel[ui.part]], s)
-                       : bstep_gate(&cur_pat()->bass[bidx()].step[s]) != G_REST;
+        on = is_drum() ? sm_get(cur_pat()->drum[0].hit[ui.sel[0]], s)
+                       : is_303() ? bstep_gate(&cur_pat()->bass[bidx()].step[s]) != G_REST
+                                  : ((cur_pat()->drone.steps >> s) & 1u) != 0;
         if (on) {
             sp_cat(" ");
             sp_int(s + 1);
