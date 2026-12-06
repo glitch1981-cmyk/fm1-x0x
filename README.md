@@ -1,87 +1,41 @@
 # X0X for the M-VAVE FM-1
 
-X0X turns the M-VAVE FM-1 into a groovebox: a **909**, an **808**, two **303s** with an acid line
-generator, and a **breakbeat player**, all playing at once. Each part can play its own pattern,
-you can string patterns into a song, and you can record knob moves. Everything runs in stereo,
-with a shared reverb and tape delay and a punchy master compressor. Over USB, the FM-1 is both a
-MIDI device and an audio input, with no driver needed.
+X0X is a groovebox firmware for the M-VAVE FM-1. The current `clay-port-work` architecture contains a TR-909 drum machine, two TB-303-style bass instruments, a Drone voice and the CLAY gesture/modulation engine. The former 808 drum machine and BREAK/sample-loop instrument have been removed from this branch.
 
-The factory sound is set up for big beat, so it should make noise the moment you press PLAY.
+The instruments share a 32-step pattern sequencer, song mode, motion recording, stereo mixer, reverb, tape delay and master processing. The 909 and both 303 engines are retained; CLAY provides gesture-driven modulation.
 
-[![X0X running on the FM-1 (watch on YouTube)](https://img.youtube.com/vi/cZLYrZaLDUk/maxresdefault.jpg)](https://www.youtube.com/watch?v=cZLYrZaLDUk)
+## Current architecture
 
-- **Try it in your browser** (no FM-1 needed): <https://charlesvestal.github.io/fm1-x0x/emu/>
-- **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://charlesvestal.github.io/fm1-x0x/install/>
-- **Read the manual**: <https://charlesvestal.github.io/fm1-x0x/manual/>
-- **Download the firmware file**: [releases](https://github.com/charlesvestal/fm1-x0x/releases)
+| Part | Role |
+|---|---|
+| 909 | Main drum machine; 11 voices |
+| 303 A / 303 B | Two independent acid-bass lines with TB-3PO pattern generation |
+| Drone | Continuous evolving tonal voice |
+| CLAY | Gesture and modulation engine integrated with the Drone voice |
 
-> **X0X is in beta.** It's solid for everyday playing, but a very busy pattern can push the FM-1
-> to its limit. When that happens, X0X trades a little sound quality to keep playing rather than
-> drop out. Installing it is at your own risk, though it's hard to get stuck: the web installer
-> can put M-VAVE's firmware back, an FM-1 that keeps crashing starts in a safe mode, and the
-> manual's Troubleshooting section covers the rest.
+There is no 808 engine, BREAK player, break-loop sample slot system, or break upload workflow in this branch.
 
-## What's inside
+X0X is based on [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita (Hügelton Instruments). It retains the FM-1 hardware layer, USB, update loader, installer and storage foundations while adapting the instrument layer.
 
-| Part | What it is | Based on |
-|---|---|---|
-| 909 | 11 voices: modelled kick, snare, toms, rim and clap, with sampled hats and cymbals | [9W9](https://github.com/athousanddetails/schwung-9W9) (samples from ER-99) |
-| 808 | 11 tracks, including the 808's tom/conga, rim/claves and clap/maracas switches | [8W8](https://github.com/athousanddetails/schwung-8W8) |
-| 303 A and B | Open303 with Devilfish-style ranges, each with a TB-3PO line generator | [schwung-303](https://github.com/charlesvestal/schwung-303), [schwung-tb3po](https://github.com/charlesvestal/schwung-tb3po) |
-| Break | A loop cut into eight slices and rearranged as it plays | [BB Gen](https://github.com/mestela/schwung-breakbeat) |
+## Build and test
 
-909, 808 and both 303 parts support up to 32 steps; Break keeps its original 16-step cycle.
-Each part has its own rate, so parts can drift against each other. Pattern changes wait for the end of the bar, and patterns can be chained.
+[BUILDING.md](BUILDING.md) explains the toolchain.
 
-X0X is a fork of [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita (Hügelton
-Instruments). It keeps Felucca's foundations (the hardware layer, USB, the update loader, the web
-installer and the storage) and replaces the instrument on top.
-
-## Your own breaks
-
-X0X doesn't ship with any recorded breaks, only two loops played by its own 909. You can load
-your own into the FM-1's three sample slots, which hold about nine one-bar loops in total.
-The [break loops page](https://charlesvestal.github.io/fm1-x0x/breaks/) does it from Chrome or
-Edge (drop the files, press Upload); from the command line:
-
-```
-tools/upload_breaks.py --bars amen.wav think.wav ...   # take one bar of each and upload them
-tools/upload_breaks.py --dry-run OUTDIR ...            # see what fits, without the FM-1
+```sh
+tests/run_tests.sh      # host-side DSP, sequencer, storage and application tests
+./build.sh              # build the firmware package (requires the JieLi toolchain and SDK)
 ```
 
-Recorded breaks belong to whoever made them and aren't covered by this project's licence.
+`host/x0x_host` runs the app in a desktop simulator from scripts in `tests/scenarios/`. It can produce audio and screenshots for regression checks.
 
-## Building and testing
+## Manual
 
-[BUILDING.md](BUILDING.md) explains the toolchain. In short:
-
-```
-tests/run_tests.sh      # the maths, the sequencer, every engine against its original, the app in a simulator
-./build.sh              # build/x0x.fwsc
-```
-
-`host/x0x_host` runs the whole app on a computer from a script (`tests/scenarios/*.x0x`). Button
-presses, keys, knob turns and MIDI go in; audio and screenshots come out. That's how most of
-X0X is tested before it reaches the FM-1.
+[The manual](docs/MANUAL.md) describes the earlier X0X instrument set and is not yet updated for this branch. In particular, its 808 and BREAK sections do not describe the current firmware.
 
 ## Licence and credits
 
-X0X is GPL-3.0-only, like Felucca, 9W9, 8W8 and schwung-tb3po. Open303 (by Robin Schmidt) is
-MIT. BB Gen is ported from mestela's schwung-breakbeat with the author's permission. The 909's
-hi-hat, ride and crash samples come from ER-99 (Matthew Cieplak, GPL-3.0). The fonts are Barlow
-Semi Condensed and Terminus (SIL OFL 1.1).
+X0X is GPL-3.0-only, like Felucca and the 9W9-derived 909. Open303 (by Robin Schmidt) is MIT. The 909's hi-hat, ride and crash samples come from ER-99 (Matthew Cieplak, GPL-3.0). The fonts are Barlow Semi Condensed and Terminus (SIL OFL 1.1).
 
-The second core follows what keremimo's [Melodee](https://github.com/keremimo/melodee) found on the
-device (how to start it, the jobs done kept in a register), with zednaked's
-[Jangada](https://github.com/zednaked/jangada) measurements and mailbox layout.
+The second-core approach follows work by keremimo's [Melodee](https://github.com/keremimo/melodee) and zednaked's [Jangada](https://github.com/zednaked/jangada).
 
-The 303's render in passes, the 909's sample voices past their end and the 808's metal bank by
-blocks are after [Optimist](https://github.com/w0ts/optimist) (henri), a fork of X0X: the same
-sound, bit for bit, for less of the CPU.
-
-Felucca's own assets that aren't under its GPL (the icon set, the panel photo and the Hügelton
-drum pack) aren't part of this fork.
-
-M-VAVE and FM-1 are trademarks of their owners. TR-808, TR-909 and TB-303 are Roland trademarks,
-used here only to describe what the parts are modelled on. X0X isn't affiliated with or endorsed
-by M-VAVE, Roland or Hügelton Instruments.
+M-VAVE and FM-1 are trademarks of their owners, and TR-909 and TB-303 are Roland trademarks. X0X is not affiliated with or endorsed by M-VAVE, Roland or Hügelton Instruments.
