@@ -275,11 +275,6 @@ static int load_stream_format(int n, uint32_t prev, uint32_t format, uint32_t ra
     return 0;
 }
 
-static int load_stream(int n, uint32_t prev)
-{
-    return load_stream_format(n, prev, PROJ_STREAM, RAW_LEN, (uint8_t *)&proj + RAW_OFF);
-}
-
 /* ---- previous packed stream: 64-step patterns and 64-step motion lanes ---------------------- */
 
 #define NSTEPS_OLD 64
@@ -627,23 +622,37 @@ int project_load(void)
     if (!sound_ok)
         bad = 1;
     n = plat_store_load(OBJ_PAT0, io_buf, sizeof io_buf);
-    if (n >= 4 && get32(io_buf) == PROJ_STREAM) {
-        if (load_stream(n, 0)) {                      /* torn (a power cut mid-save) or broken: the previous
-                                                       * copies, fewest first (the newest save that checks out) */
-            uint32_t prev = 0;
-            int ok = 0, b;
+    if (n >= 4 && (get32(io_buf) == PROJ_STREAM || get32(io_buf) == PROJ_STREAM_OLD)) {
+        uint32_t format = get32(io_buf), raw_len;
+        uint8_t *raw;
+        int ok, b;
+        raw_len = format == PROJ_STREAM_OLD ? RAW_LEN_OLD : RAW_LEN;
+        raw = format == PROJ_STREAM_OLD ? (uint8_t *)proj.legacy_raw : (uint8_t *)&proj + RAW_OFF;
+        ok = load_stream_format(n, 0, format, raw_len, raw) == 0;
+        if (!ok) {                                  /* a torn save: try the previous object copies */
+            uint32_t prev;
             for (b = 1; b <= NSTREAM && !ok; b++)
                 for (prev = 1; prev < (1u << NSTREAM) && !ok; prev++) {
+                    uint32_t candidate;
                     if ((uint32_t)__builtin_popcount(prev) != (uint32_t)b)
                         continue;
                     n = stream_obj_load(0, prev);
-                    ok = n >= 4 && get32(io_buf) == PROJ_STREAM && load_stream(n, prev) == 0;
+                    candidate = n >= 4 ? get32(io_buf) : 0;
+                    if (candidate != PROJ_STREAM && candidate != PROJ_STREAM_OLD)
+                        continue;
+                    raw_len = candidate == PROJ_STREAM_OLD ? RAW_LEN_OLD : RAW_LEN;
+                    raw = candidate == PROJ_STREAM_OLD ? (uint8_t *)proj.legacy_raw : (uint8_t *)&proj + RAW_OFF;
+                    ok = load_stream_format(n, prev, candidate, raw_len, raw) == 0;
+                    if (ok)
+                        format = candidate;
                 }
-            if (!ok) {                                /* nothing checks out: the defaults, not garbage */
-                patterns_defaults();
-                arrange_defaults();
-                bad = 1;
-            }
+        }
+        if (!ok) {                                /* nothing checks out: the defaults, not garbage */
+            patterns_defaults();
+            arrange_defaults();
+            bad = 1;
+        } else if (format == PROJ_STREAM_OLD) {
+            compact_stream2();
         }
     } else {
         if (load_patterns1()) {                       /* half a set is no set: the defaults */
