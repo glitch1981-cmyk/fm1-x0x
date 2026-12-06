@@ -54,7 +54,7 @@ int master_nparams(void);
 const x0x_param_t *master_param(int i);
 void master_set(master_t *m, int i, int value);
 int master_get(const master_t *m, int i);
-/* a kick was triggered (kit 0 = 909, 1 = 808; vel 0..1): the PUMP's key */
+/* a 909 kick was triggered (vel 0..1): the PUMP's key */
 void master_key(master_t *m, int kit, float vel);
 /* in place, mono: compressor, filter, volume (0..1+), limiter */
 void master_process(master_t *m, float *x, int n, float volume);
