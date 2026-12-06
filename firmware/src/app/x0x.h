@@ -56,8 +56,16 @@ typedef struct {
 typedef struct {
     settings_t set;
     sound_t sound;
-    pattern_t pat[NPAT];
-    arrange_t arr;
+    /* The union keeps enough room to read a previous 64-step packed project in place,
+     * then compact it to the current 32-step patterns and motion lanes. It does not
+     * add a second copy of the old project to RAM. */
+    union {
+        struct {
+            pattern_t pat[NPAT];
+            arrange_t arr;
+        };
+        uint32_t legacy_raw[8192];       /* 32 KiB, aligned for the old packed stream */
+    };
 } project_t;
 
 extern project_t proj;
