@@ -1,3 +1,5 @@
+> **Legacy manual:** this document describes an earlier X0X firmware. The current `clay-port-work` branch has no 808 or BREAK instrument or break-loop sample slots. Its current parts are 909, 303 A, 303 B, Drone and CLAY. The manual is being revised.
+
 # X0X
 
 X0X turns your M-VAVE FM-1 into a groovebox. It has a 909, an 808, two 303s and a breakbeat
