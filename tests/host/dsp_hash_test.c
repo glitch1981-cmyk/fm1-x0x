@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The engines' output bit for bit: bass303, drum909 and drum808 rendered over scenarios (notes, accents, slides,
+/* The engines' output bit for bit: bass303 and drum909 rendered over scenarios (notes, accents, slides,
  * idle gaps, swept pots, every drive / shape, lite, odd block sizes, stereo pans, sends), each hashed (FNV-1a over
  * the float bits, signed zeros included) and compared with tests/host/dsp_hash.golden. A speed-up that is meant to
  * change no sample must leave every hash as it was.
