@@ -1232,6 +1232,12 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     }
     case B_ARP:
+        /* GRIDS is the 808 MAP generator; from the 909 view, enter the 808 part explicitly. */
+        if (ui.part == PART_909) {
+            ui.part = PART_808;
+            ui.outline_ok = 0;
+            build_pages();
+        }
         if (ui.part == PART_808) {
             L("GRIDS: 808 MAP GENERATOR");
             if (gen) { L("OCT+: NEW GROOVE"); L("OCT-: MUTATE"); }
