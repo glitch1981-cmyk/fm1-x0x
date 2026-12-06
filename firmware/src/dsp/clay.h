@@ -22,7 +22,7 @@ enum {
 enum {
     CLAY_RATE_HOLD, CLAY_RATE_BAR, CLAY_RATE_HALF, CLAY_RATE_QUARTER,
     CLAY_RATE_EIGHTH, CLAY_RATE_SIXTEENTH, CLAY_RATE_THIRTYSECOND,
-    CLAY_RATE_SIXTYFOURTH, CLAY_RATE_N
+    CLAY_RATE_SIXTYFOURTH, CLAY_RATE_N = CLAY_MOD_RATE_N
 };
 
 typedef struct {
@@ -35,6 +35,8 @@ typedef struct {
     float env[CLAY_MODS];
     float value[CLAY_MODS];
     float beat_phase;
+    uint32_t drone_step;
+    uint8_t drone_step_valid;
     uint32_t step[CLAY_MODS];
     uint32_t rng;
     uint8_t last_hit[CLAY_MODS];
