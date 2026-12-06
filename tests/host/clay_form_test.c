@@ -82,6 +82,24 @@ int main(void)
         }
     }
 
+    /* Six gestures must coexist; the seventh replaces only the oldest slot. */
+    {
+        clay_gesture_state_t st;
+        uint32_t i, active = 0;
+        clay_gesture_reset(&st);
+        for (i = 0; i < CLAY_FORM_GESTURES; ++i)
+            clay_gesture_spawn(&st, i, i & 3u, 100u, 80u, i);
+        for (i = 0; i < CLAY_FORM_GESTURES; ++i)
+            active += st.gesture[i].active;
+        CHECK(active == CLAY_FORM_GESTURES);
+        CHECK(st.gesture[0].shape == 0u && st.gesture[5].shape == 5u);
+        st.clock_q18 = 1u;
+        clay_gesture_spawn(&st, 54u, 3u, 127u, 127u, 0u);
+        CHECK(st.gesture[0].active && st.gesture[0].shape == 54u);
+        for (i = 1; i < CLAY_FORM_GESTURES; ++i)
+            CHECK(st.gesture[i].active && st.gesture[i].shape == i);
+    }
+
     /* NOTE output is Q12 semitones; +OCT must resolve to exactly 12 semitones. */
     {
         clay_gesture_state_t st;
