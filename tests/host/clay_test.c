@@ -13,7 +13,7 @@ int main(void)
     unsigned i;
     clay_defaults(&c);
     CHECK(c.global[CLAY_PITCH] == clay_param(0, CLAY_PITCH)->def, "global defaults match UI descriptors");
-    CHECK(c.global[CLAY_KEYS] == 0 && clay_param(0, CLAY_KEYS)->max == 1, "keyboard gesture switch defaults off");
+    CHECK(c.global[CLAY_KEYS] == 1 && clay_param(0, CLAY_KEYS)->max == 1, "keyboard gestures default on, matching JIANT");
     CHECK(clay_param(1, CLAY_SHAPE)->max == 54, "all 55 original shapes are selectable");
     CHECK(clay_param(1, CLAY_EUCLID)->max == 25, "all 26 Euclid/FUSE patterns are selectable");
     CHECK(clay_param(1, CLAY_MOD_RATE)->max == 25, "HOLD plus all 25 original rate grids are selectable");
@@ -50,6 +50,8 @@ int main(void)
     c.global[CLAY_KEYS] = 1;
     c.mod[0][CLAY_AMOUNT] = 127;
     c.mod[0][CLAY_SHAPE] = CLAY_SH_RAMP;
+    s.last_hit[0] = 1;
+    s.step[0] = 5;
     clay_key_strike(&c, &s, 0, 60, 100, 1);
     CHECK(s.key_line_active[0] == 1u, "REC enables the lane's key line");
     CHECK((s.key_line[0] & (1u << (s.step[0] & 31u))) != 0u, "REC stores the current lane step");
