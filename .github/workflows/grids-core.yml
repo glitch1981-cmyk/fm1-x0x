@@ -9,7 +9,14 @@ on:
     paths:
       - firmware/src/seq/grids.c
       - firmware/src/seq/grids.h
+      - firmware/src/seq/pattern.h
+      - firmware/src/seq/pattern.c
+      - firmware/src/seq/sequencer.c
+      - firmware/src/app/ui.c
       - tests/host/grids_test.c
+      - tests/host/seq_test.c
+      - host/build_host.sh
+      - tools/build.py
       - .github/workflows/grids-core.yml
 jobs:
   host-test:
@@ -20,6 +27,10 @@ jobs:
         run: gcc -std=c99 -O2 -Wall -Wextra -Werror -o /tmp/grids_test tests/host/grids_test.c firmware/src/seq/grids.c
       - name: Run Grids core tests
         run: /tmp/grids_test
+      - name: Compile and run sequencer integration tests
+        run: |
+          gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -o /tmp/seq_test tests/host/seq_test.c firmware/src/seq/sequencer.c firmware/src/seq/tb3po.c firmware/src/seq/pattern.c
+          /tmp/seq_test
       - name: Install host build dependency
         run: python3 -m pip install --user Pillow
       - name: Compile the XOX host application with Grids
