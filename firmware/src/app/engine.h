@@ -78,6 +78,7 @@ void engine_drum(int kit, int voice, float vel);            /* play now (keys) *
 void engine_bass_on(int part, int note, int accent, int slide);
 void engine_bass_off(int part);
 void engine_drone_live(int note, int velocity, int down);
+void engine_clay_key(int mod, int key, int velocity, int record);
 /* motion (seq/motion.h): lanes play into the engine, never into the sound_t mirror */
 int engine_motion_part(int target, int voice);              /* the part a parameter's lane follows */
 int engine_motion_value(int lane);                          /* what the lane plays now, -1 none */
