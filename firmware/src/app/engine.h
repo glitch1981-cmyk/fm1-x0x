@@ -20,9 +20,9 @@
 #include "../seq/sequencer.h"
 #include "../seq/motion.h"
 
-enum { T_909, T_303, T_DRONE, T_FX, T_MIX, T_MST, T_CLAY, NTARGETS };
-#define T_PROB NTARGETS                /* a lane's pseudo-target: a step's chance, 5..100 % (not in sound_t);
-                                        * voice = part << 4 | drum track (0 on the 303s and the break) */
+enum { T_909, T_303, T_DRONE, T_FX, T_MIX, T_MST, T_PROB, T_CLAY, NTARGETS };
+/* T_PROB retains its original numeric ID (6) for saved motion lanes; it is not a sound target.
+ * T_CLAY is appended after it so the six original sound target rows remain byte-compatible. */
 enum { PART_909, PART_303A, PART_303B, PART_DRONE, NPARTS };
 /* T_MIX, per part: level, reverb send, delay send, pan (64 = centre) */
 enum { MX_LEVEL, MX_REV, MX_DLY, MX_PAN, MX_NPARAMS };
