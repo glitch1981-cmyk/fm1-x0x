@@ -1283,7 +1283,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     }
     case B_ARP:
         if (ami) {
-            L("AMI LIVE: SELECT A 909 TRACK"); L("GROOVE / DENSITY / SHIFT");
+            L("AMI LIVE: BLACK KEY SELECTS TRACK"); L("GROOVE / DENSITY / SHIFT");
             L("FEEL: STRAIGHT TO BROKEN"); L("OCT+: NEW RHYTHM"); L("OCT-: BREAKDOWN"); L("OCT-: BREAKDOWN");
         } else {
             L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)");
