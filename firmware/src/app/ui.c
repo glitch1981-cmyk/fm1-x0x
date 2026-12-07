@@ -210,18 +210,43 @@ static const x0x_param_t AMI_P[4] = {
     {"GROOVE", 127, 42, 0}, {"DENSITY", 127, 58, 0}, {"EVOLUTION", 127, 44, 0},
     {"STYLE", AMI_NSTYLES - 1, AMI_TECHNO, AMI_STYLE_NAMES},
 };
-static ami909_cfg_t ami_cfg[NPAT];
+static ami909_cfg_t ami_cfg;
 static uint32_t ami_rng[NPAT];
-static uint8_t ami_cfg_ready[NPAT];
+/* Three bytes already reserved in pattern_t: 7 bits per continuous control and
+ * 3 bits for style. Style code 0 means an older/empty pattern: use defaults. */
 static ami909_cfg_t *ami_cfg_for(int pat)
 {
+    uint32_t v;
+    unsigned style;
     if (pat < 0 || pat >= NPAT)
         pat = 0;
-    if (!ami_cfg_ready[pat]) {
-        ami909_defaults(&ami_cfg[pat]);
-        ami_cfg_ready[pat] = 1;
+    v = (uint32_t)proj.pat[pat].ami_cfg[0] |
+        (uint32_t)proj.pat[pat].ami_cfg[1] << 8 |
+        (uint32_t)proj.pat[pat].ami_cfg[2] << 16;
+    style = (v >> 21) & 7u;
+    if (!style) {
+        ami909_defaults(&ami_cfg);
+    } else {
+        ami_cfg.groove = (uint8_t)(v & 127u);
+        ami_cfg.density = (uint8_t)((v >> 7) & 127u);
+        ami_cfg.evolution = (uint8_t)((v >> 14) & 127u);
+        ami_cfg.style = (uint8_t)(style - 1u);
+        if (ami_cfg.style >= AMI_NSTYLES)
+            ami909_defaults(&ami_cfg);
     }
-    return &ami_cfg[pat];
+    return &ami_cfg;
+}
+static void ami_cfg_store(int pat, const ami909_cfg_t *g)
+{
+    uint32_t v = (uint32_t)(g->groove & 127u) |
+                 (uint32_t)(g->density & 127u) << 7 |
+                 (uint32_t)(g->evolution & 127u) << 14 |
+                 (uint32_t)(g->style + 1u) << 21;
+    if (pat < 0 || pat >= NPAT)
+        return;
+    proj.pat[pat].ami_cfg[0] = (uint8_t)v;
+    proj.pat[pat].ami_cfg[1] = (uint8_t)(v >> 8);
+    proj.pat[pat].ami_cfg[2] = (uint8_t)(v >> 16);
 }
 enum { SQ_SWING, SQ_DLEN, SQ_DRATE, SQ_BLEN, SQ_BRATE, SQ_BDIR, SQ_BTRANS, SQ_TEMPO, SQ_ACCENT, SQ_CLK, SQ_NOTES,
        SQ_THEME, SQ_KEYLED, SQ_KEYSOUND, SQ_AUTOSAVE, NSQ };
@@ -402,8 +427,7 @@ static void pref_set(pref_t r, int v)
     if (!d || r.kind == R_ACT)
         return;
     v = v < 0 ? 0 : v > d->max ? d->max : v;
-    if (r.kind != R_AMI)
-        mark_dirty();
+    mark_dirty();
     switch (r.kind) {
     case R_ENG:
         proj.sound.v[r.a][r.b][r.c] = (uint8_t)v;
@@ -427,6 +451,7 @@ static void pref_set(pref_t r, int v)
         else if (r.c == 1) g->density = (uint8_t)v;
         else if (r.c == 2) g->evolution = (uint8_t)v;
         else g->style = (uint8_t)v;
+        ami_cfg_store(seq.ppat[PART_909], g);
         break;
     }
     case R_GEN: {
@@ -535,7 +560,7 @@ static const char *caps_of(const char *n)
 static int in_pattern(pref_t r)
 {
     switch (r.kind) {
-    case R_SWING: case R_DLEN: case R_DRATE: case R_BLEN: case R_BRATE: case R_BDIR: case R_BTRANS: case R_GEN:
+    case R_SWING: case R_DLEN: case R_DRATE: case R_BLEN: case R_BRATE: case R_BDIR: case R_BTRANS: case R_GEN: case R_AMI:
     case R_BRKSET: case R_BRKSLOT:
         return 1;
     default:
