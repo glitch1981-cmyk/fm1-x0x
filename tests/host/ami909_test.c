@@ -53,7 +53,7 @@ int main(void)
         for (li = 0; li < sizeof lengths; ++li) {
             dpart_t original, x, y;
             uint32_t rx = 0x13579BDFu, ry = 0x13579BDFu;
-            unsigned len = lengths[li], opening = len / 4u;
+            unsigned len = lengths[li], opening = len == 16u ? 8u : 16u;
             int changed = 0;
             cfg.style = AMI_TECHNO;
             cfg.groove = 96;
