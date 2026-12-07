@@ -26,3 +26,24 @@ jobs:
         run: cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/seq tests/host/ami909_test.c firmware/src/seq/ami909.c -o /tmp/ami909_test
       - name: Run AMI host test
         run: /tmp/ami909_test
+
+  firmware-build:
+    uses: zvenson/fm1-build/.github/workflows/build.yml@v1
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    with:
+      sdk: true
+      tests-block: true
+      build: |
+        set -euo pipefail
+        export X0X_JOBS=2
+        sudo apt-get install -y -qq libfribidi0
+        python3 -c "from PIL import features; assert features.check('raqm'), 'Pillow without raqm'"
+        test "$(git -C "$AC79_SDK" rev-parse HEAD)" = d179b4484759423312073f5fbb232501aa491047
+        mkdir -p build/ami-live-check
+        ./build.sh
+        cp build/x0x.fwsc build/ami-live-check/
+        cp build/x0x.bin build/ami-live-check/
+      packages: build/ami-live-check/*
