@@ -73,7 +73,7 @@ typedef struct {
     bpart_t bass[NBASS];
     brkpart_t brk;
     uint8_t swing;                    /* 0..100: 0 = straight (50 %), 100 = 75 % shuffle */
-    uint8_t ami_cfg[3];                /* packed AMI 909 settings; same size as the former reserved bytes */
+    uint8_t ami_cfg[3];                /* packed AMI 909: groove[6:0], density[13:7], evolution[20:14], style+1[23:21] */
 } pattern_t;
 
 static inline int bstep_gate(const bstep_t *s) { return s->flags & BS_GATE_MASK; }
