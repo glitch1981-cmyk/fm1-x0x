@@ -64,17 +64,17 @@ static void base_bar(dpart_t *p, const ami909_cfg_t *c, uint32_t *r,
          * At the low end, quarter-note anchors are dependable. As GROOVE
          * rises, anchors loosen and off-grid 16th positions become eligible. */
         if (beat == 0u) {
-            unsigned anchor = 124u - gro * 3u / 4u;
-            if (anchor < 34u) anchor = 34u;
+            unsigned anchor = 122u - gro / 2u;
+            if (anchor < 58u) anchor = 58u;
             kick = chance(r, anchor);
         }
         if (gro > 12u && (beat == 2u || beat == 3u)) {
-            unsigned sync = (gro - 12u) * 3u / 4u;
-            if (sync > 88u) sync = 88u;
+            unsigned sync = (gro - 12u) * 2u / 3u;
+            if (sync > 72u) sync = 72u;
             if (chance(r, sync)) kick = 1;
         }
         if (gro > 56u && (q == 3u || q == 7u || q == 11u || q == 15u) &&
-            chance(r, (gro - 56u) * 2u / 3u))
+            chance(r, (gro - 56u) / 2u))
             kick = 1;
         if (bar && later && (q == 14u || q == 2u) && chance(r, later / 3u))
             kick = !kick;
@@ -166,6 +166,12 @@ static void base_bar(dpart_t *p, const ami909_cfg_t *c, uint32_t *r,
             hit(p, RD, (int)step);
         }
 
+        /* Evolution ornaments remain active on a single 16-step bar. */
+        if (evo && (q == 1u || q == 5u || q == 9u || q == 13u) && chance(r, evo / 5u))
+            hit(p, (q == 5u || q == 13u) ? RS : CH, (int)step);
+        if (evo > 48u && (q == 6u || q == 14u) && chance(r, (evo - 48u) / 4u))
+            hit(p, (int)(rnd(r) % 3u) + LT, (int)step);
+
         /* A little phrase-level movement; never a guaranteed pile-up. */
         if (bar && later && (q == 7u || q == 15u) && chance(r, later / 3u)) {
             int voice = style == AMI_SPARSE ? RS : (int)(rnd(r) % 3u) + LT;
@@ -197,6 +203,24 @@ void ami909_generate(dpart_t *p, const ami909_cfg_t *c, uint32_t seed)
         for (w = 0; w < NSW; ++w) p->hit[v][w] = 0;
     for (w = 0; w < NSW; ++w) p->accent[w] = 0;
     for (bar = 0; bar * 16u < len; ++bar) base_bar(p, c, &r, bar, len);
+    /* DENSITY trims or adds supporting events without changing the kick. */
+    {
+        unsigned den = clamp7(c->density), step;
+        static const uint8_t support[] = {LT, MT, HT, RS, CP, CH, OH, CR, RD};
+        for (step = 0; step < len; ++step) {
+            unsigned j, q = step & 15u;
+            if (den < 48u) {
+                unsigned thin = (48u - den) * 2u / 3u;
+                for (j = 0; j < sizeof support; ++j)
+                    if (sm_get(p->hit[support[j]], (int)step) && chance(&r, thin))
+                        p->hit[support[j]][step >> 5] &= ~(1u << (step & 31u));
+            } else if (den > 80u) {
+                unsigned fill = (den - 80u) / 3u;
+                if ((q & 1u) && !sm_get(p->hit[CH], (int)step) && chance(&r, fill)) hit(p, CH, (int)step);
+                if ((q == 6u || q == 14u) && !sm_get(p->hit[RD], (int)step) && chance(&r, fill / 2u)) hit(p, RD, (int)step);
+            }
+        }
+    }
     p->len = (uint8_t)len;
 }
 
