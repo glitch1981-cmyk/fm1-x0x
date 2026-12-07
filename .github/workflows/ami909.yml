@@ -1,0 +1,28 @@
+name: AMI 909 host tests
+
+on:
+  push:
+    branches: [ami-909-arp]
+    paths:
+      - "firmware/src/seq/ami909.c"
+      - "firmware/src/seq/ami909.h"
+      - "firmware/src/seq/pattern.h"
+      - "tests/host/ami909_test.c"
+      - ".github/workflows/ami909.yml"
+  pull_request:
+    paths:
+      - "firmware/src/seq/ami909.c"
+      - "firmware/src/seq/ami909.h"
+      - "firmware/src/seq/pattern.h"
+      - "tests/host/ami909_test.c"
+      - ".github/workflows/ami909.yml"
+
+jobs:
+  host-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile AMI host test
+        run: cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/seq tests/host/ami909_test.c firmware/src/seq/ami909.c -o /tmp/ami909_test
+      - name: Run AMI host test
+        run: /tmp/ami909_test
