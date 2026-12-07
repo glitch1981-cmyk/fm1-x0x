@@ -60,13 +60,15 @@ static int style_anchor(int style, int step, int bar)
     }
 }
 
-static void base_bar(dpart_t *p, const ami909_cfg_t *c, uint32_t *r, int bar)
+static void base_bar(dpart_t *p, const ami909_cfg_t *c, uint32_t *r, int bar, unsigned len)
 {
     int s, q, style = c->style < AMI_NSTYLES ? c->style : AMI_TECHNO;
     unsigned den = c->density, gro = c->groove, evo = c->evolution;
     unsigned variation = (evo * (unsigned)bar * 42u) / (127u * 3u); /* builds across bars 1..4 */
 
     for (s = 0; s < 16; s++) {
+        unsigned step = (unsigned)bar * 16u + (unsigned)s;
+        if (step >= len) break;
         q = s & 15;
         if (style_anchor(style, s, bar))
             hit(p, BD, bar * 16 + s);
@@ -161,16 +163,18 @@ void ami909_generate(dpart_t *p, const ami909_cfg_t *c, uint32_t seed)
 {
     uint32_t r = seed ? seed : 1u;
     int v, w, bar;
+    unsigned len = p->len;
+    if (len < 1u || len > NSTEPS) len = 16u;
     for (v = 0; v < NDRUM; v++)
         for (w = 0; w < NSW; w++)
             p->hit[v][w] = 0;
     for (w = 0; w < NSW; w++)
         p->accent[w] = 0;
 
-    for (bar = 0; bar < 4; bar++)
-        base_bar(p, c, &r, bar);
+    for (bar = 0; (unsigned)bar * 16u < len; bar++)
+        base_bar(p, c, &r, bar, len);
 
-    p->len = NSTEPS;
+    p->len = (uint8_t)len;
     /* Keep the current rate: AMI changes the pattern, not the sequencer clock. */
 }
 
@@ -178,9 +182,10 @@ void ami909_mutate(dpart_t *p, const ami909_cfg_t *c, uint32_t *rng)
 {
     uint32_t r = rng && *rng ? *rng : 1u;
     unsigned amount = 3u + (unsigned)c->evolution * 21u / 127u;
-    unsigned i;
+    unsigned len = p->len, i;
+    if (len < 1u || len > NSTEPS) len = 16u;
     for (i = 0; i < amount; i++) {
-        int s = (int)(rnd(&r) % NSTEPS);
+        int s = (int)(rnd(&r) % len);
         int v = mutate_voice(&r, c->style);       /* preserve the main kick foundation */
         if (chance(&r, 80u + c->groove / 3u)) {
             if (sm_get(p->hit[v], s))
@@ -195,69 +200,66 @@ void ami909_mutate(dpart_t *p, const ami909_cfg_t *c, uint32_t *rng)
                 accent(p, s);
         }
         if (c->style != AMI_MINIMAL && c->groove > 80u && chance(&r, c->groove / 3u)) {
-            s = (s + 1 + (int)(rnd(&r) & 1u)) % NSTEPS;
+            s = (s + 1 + (int)(rnd(&r) & 1u)) % (int)len;
             if (sm_get(p->hit[BD], s))
                 p->hit[BD][s >> 5] &= ~(1u << (s & 31));
             else if ((s & 3) != 0)
                 hit(p, BD, s);
         }
     }
-    p->len = NSTEPS;
+    p->len = (uint8_t)len;
     if (rng)
         *rng = r;
 }
 
-/* Turn the current groove into a four-bar breakdown. This edits pattern bits only:
- * bar 1 is the reference, bar 2 loosens the percussion, bar 3 opens space and
- * bar 4 leaves sparse kick anchors plus a short hand-off fill. */
+/* Turn the current groove into a length-aware breakdown. The first quarter
+ * stays recognizable; the remaining quarters progressively make space. */
 void ami909_breakdown(dpart_t *p, const ami909_cfg_t *c, uint32_t *rng)
 {
     uint32_t r = rng && *rng ? *rng : 1u;
-    unsigned bar, s;
+    unsigned len = p->len, step;
     unsigned evo = c->evolution, gro = c->groove;
 
-    for (bar = 0; bar < 4; ++bar) {
-        for (s = 0; s < 16; ++s) {
-            unsigned step = bar * 16u + s;
-            unsigned v;
-            for (v = 1; v < NDRUM; ++v) {
-                unsigned remove = bar == 0 ? 0u :
-                    bar == 1 ? 8u + evo / 12u :
-                    bar == 2 ? 27u + evo / 5u :
-                               52u + evo / 3u;
-                /* Hats and cymbals give up space sooner than the backbeat. */
-                if (v == CH || v == OH || v == CR || v == RD)
-                    remove += bar == 1 ? 8u : bar == 2 ? 15u : 18u;
-                if (sm_get(p->hit[v], (int)step) && chance(&r, remove))
-                    p->hit[v][step >> 5] &= ~(1u << (step & 31u));
-            }
-
-            /* Keep the kick recognizable, then reduce it to phrase anchors. */
-            if (bar >= 2 && sm_get(p->hit[BD], (int)step)) {
-                if (s != 0 && s != 8 &&
-                    chance(&r, bar == 2 ? 72u : 100u))
-                    p->hit[BD][step >> 5] &= ~(1u << (step & 31u));
-                else if (bar == 3 && s == 8 && chance(&r, 42u))
-                    p->hit[BD][step >> 5] &= ~(1u << (step & 31u));
-            }
-
-            if (sm_get(p->accent, (int)step) &&
-                chance(&r, bar == 0 ? 0u : bar == 1 ? 12u : bar == 2 ? 42u : 76u))
-                p->accent[step >> 5] &= ~(1u << (step & 31u));
+    if (len < 1u || len > NSTEPS) len = 16u;
+    for (step = 0; step < len; ++step) {
+        unsigned phase = (step * 4u) / len;
+        unsigned v;
+        for (v = 1; v < NDRUM; ++v) {
+            unsigned remove = phase == 0u ? 0u :
+                phase == 1u ? 8u + evo / 12u :
+                phase == 2u ? 27u + evo / 5u :
+                              52u + evo / 3u;
+            if (v == CH || v == OH || v == CR || v == RD)
+                remove += phase == 1u ? 8u : phase == 2u ? 15u : phase == 3u ? 18u : 0u;
+            if (sm_get(p->hit[v], (int)step) && chance(&r, remove))
+                p->hit[v][step >> 5] &= ~(1u << (step & 31u));
         }
+
+        if (phase >= 2u && sm_get(p->hit[BD], (int)step)) {
+            unsigned in_bar = step & 15u;
+            if (in_bar != 0u && in_bar != 8u &&
+                chance(&r, phase == 2u ? 72u : 100u))
+                p->hit[BD][step >> 5] &= ~(1u << (step & 31u));
+            else if (phase == 3u && in_bar == 8u && chance(&r, 42u))
+                p->hit[BD][step >> 5] &= ~(1u << (step & 31u));
+        }
+
+        if (sm_get(p->accent, (int)step) &&
+            chance(&r, phase == 0u ? 0u : phase == 1u ? 12u : phase == 2u ? 42u : 76u))
+            p->accent[step >> 5] &= ~(1u << (step & 31u));
     }
 
-    /* A restrained hand-off fill: a few late percussion events, never a new kick. */
-    if (gro > 24u && evo > 18u) {
+    /* A restrained hand-off fill at the end of the selected length. */
+    if (len >= 4u && gro > 24u && evo > 18u) {
         if (chance(&r, 24u + gro / 3u))
-            hit(p, SD, 60);
+            hit(p, SD, (int)len - 4);
         if (chance(&r, 18u + evo / 3u))
-            hit(p, RS, 62);
+            hit(p, RS, (int)len - 2);
         if (chance(&r, 12u + evo / 4u))
-            hit(p, HT, 63);
+            hit(p, HT, (int)len - 1);
     }
 
-    p->len = NSTEPS;
+    p->len = (uint8_t)len;
     if (rng)
         *rng = r;
 }
