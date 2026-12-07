@@ -1233,9 +1233,13 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     }
     case B_ARP:
-        if (ui.part == PART_909) { L("AMI: 909 RHYTHM GENERATOR"); L("FOUR KNOBS: GROOVE / DENSITY"); L("EVOLUTION / STYLE"); }
-        else { L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)"); }
-        if (gen) { L("OCT+: NEW GROOVE"); L("OCT-: MUTATE"); }
+        if (ami) {
+            L("AMI: 909 RHYTHM GENERATOR"); L("FOUR KNOBS: GROOVE / DENSITY"); L("EVOLUTION / STYLE");
+            L("OCT+: NEW GROOVE"); L("OCT-: MUTATE");
+        } else {
+            L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)");
+            if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
+        }
         L("AGAIN: THE NEXT PAGE");
         break;
     case B_SEQ:
