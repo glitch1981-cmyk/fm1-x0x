@@ -63,6 +63,12 @@ int main(void)
             original.len = (uint8_t)len;
             ami909_generate(&original, &cfg, 0x2468ACE1u);
             assert(original.len == len);
+            {
+                dpart_t mutated = original;
+                uint32_t mrng = 0x10203040u;
+                ami909_mutate(&mutated, &cfg, &mrng);
+                assert(mutated.len == len);
+            }
             x = original;
             y = original;
             ami909_breakdown(&x, &cfg, &rx);
