@@ -4298,6 +4298,9 @@ static void knob_tag(char *t)
         put_s(put_s(put_s(t, ti), ": "), engine_voice_name(dm ? T_808 : T_909, ui.sel[dm]));
     else if (ui.view == V_MIX && cur_page() == 0)
         put_s(put_s(t, "PARTS: "), PART_N[ui.mixsel]);
+    else if (g == GR_PAT && ui.view == V_GEN && ui.part == PART_909)
+        put_s(put_s(put_s(put_i(put_s(t, "P"), seq.ppat[PART_909] + 1), " "),
+                    engine_voice_name(T_909, ui.sel[PART_909])), " AMI");
     else if (g == GR_PAT)
         put_s(put_s(put_i(put_s(t, "P"), seq.ppat[ui.part] + 1), " "), ti);
     else if (g == GR_KIT || g == GR_SOUND)
