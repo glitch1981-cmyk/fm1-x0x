@@ -197,11 +197,11 @@ static unsigned live_prob(unsigned density, unsigned threshold)
     return (density - threshold) * 127u / (127u - threshold);
 }
 
-static void live_candidate(dpart_t *p, int voice, int step, unsigned density,
+static void live_candidate(uint32_t mask[NSW], int step, unsigned density,
                            unsigned threshold, uint32_t *r)
 {
     if (chance(r, live_prob(density, threshold)))
-        hit(p, voice, step);
+        mask[step >> 5] |= 1u << (step & 31u);
 }
 
 void ami909_live_generate(dpart_t *p, int voice, const ami909_live_cfg_t *c, uint32_t seed)
@@ -221,6 +221,9 @@ void ami909_live_generate(dpart_t *p, int voice, const ami909_live_cfg_t *c, uin
         p->len = (uint8_t)len;
         return;
     }
+    /* Rebuild only this voice. The other ten lanes and shared accents survive. */
+    p->hit[voice][0] = 0u;
+    p->hit[voice][1] = 0u;
     /* A voice-specific seed keeps one lane stable while another is edited.
      * GROOVE changes the motif without coupling it to DENSITY. */
     r ^= (gro + 1u) * 0x9E3779B9u;
@@ -231,8 +234,7 @@ void ami909_live_generate(dpart_t *p, int voice, const ami909_live_cfg_t *c, uin
         unsigned ornament = 116u - gro / 3u;
         switch (voice) {
         case BD:
-            live_candidate(p, voice, (int)step, den, 5u, &r); /* anchors */
-            if ((q & 3u) == 0u) mask[step >> 5] |= 1u << (step & 31u);
+            live_candidate(mask, (int)step, den, 5u, &r); /* dependable anchors */
             if ((q == 2u || q == 6u || q == 10u || q == 14u))
                 live_candidate(p, voice, (int)step, den, 44u + (127u - gro) / 5u, &r);
             if ((q == 3u || q == 7u || q == 11u || q == 15u))
