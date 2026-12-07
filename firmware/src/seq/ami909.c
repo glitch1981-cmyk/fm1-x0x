@@ -129,6 +129,25 @@ static void base_bar(dpart_t *p, const ami909_cfg_t *c, uint32_t *r, int bar)
     }
 }
 
+static int mutate_voice(uint32_t *r, int style)
+{
+    static const uint8_t techno[] = {SD, RS, CP, CH, OH};
+    static const uint8_t breakbeat[] = {SD, RS, CP, CH};
+    static const uint8_t idm[] = {SD, LT, MT, HT, RS, CP, CH, OH, CR, RD};
+    static const uint8_t trance[] = {CP, CH, OH, RS};
+    static const uint8_t minimal[] = {LT, RS, CP, CH};
+    const uint8_t *set = techno;
+    unsigned n = sizeof techno;
+    switch (style) {
+    case AMI_BREAKBEAT: set = breakbeat; n = sizeof breakbeat; break;
+    case AMI_IDM:       set = idm;       n = sizeof idm;       break;
+    case AMI_TRANCE:    set = trance;    n = sizeof trance;    break;
+    case AMI_MINIMAL:   set = minimal;   n = sizeof minimal;   break;
+    default: break;
+    }
+    return set[rnd(r) % n];
+}
+
 void ami909_generate(dpart_t *p, const ami909_cfg_t *c, uint32_t seed)
 {
     uint32_t r = seed ? seed : 1u;
@@ -153,7 +172,7 @@ void ami909_mutate(dpart_t *p, const ami909_cfg_t *c, uint32_t *rng)
     unsigned i;
     for (i = 0; i < amount; i++) {
         int s = (int)(rnd(&r) % NSTEPS);
-        int v = 1 + (int)(rnd(&r) % (NDRUM - 1)); /* preserve the main kick foundation */
+        int v = mutate_voice(&r, c->style);       /* preserve the main kick foundation */
         if (chance(&r, 80u + c->groove / 3u)) {
             if (sm_get(p->hit[v], s))
                 p->hit[v][s >> 5] &= ~(1u << (s & 31));
@@ -166,7 +185,7 @@ void ami909_mutate(dpart_t *p, const ami909_cfg_t *c, uint32_t *rng)
             else
                 accent(p, s);
         }
-        if (c->groove > 80u && chance(&r, c->groove / 3u)) {
+        if (c->style != AMI_MINIMAL && c->groove > 80u && chance(&r, c->groove / 3u)) {
             s = (s + 1 + (int)(rnd(&r) & 1u)) % NSTEPS;
             if (sm_get(p->hit[BD], s))
                 p->hit[BD][s >> 5] &= ~(1u << (s & 31));
