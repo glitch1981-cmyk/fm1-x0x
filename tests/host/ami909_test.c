@@ -12,6 +12,8 @@ int main(void)
     uint32_t seed, rng;
     unsigned style, voice, word;
     uint32_t seen[AMI_NSTYLES] = {0};
+    dpart_t style_ref[AMI_NSTYLES];
+    unsigned style_different[AMI_NSTYLES] = {0};
 
     ami909_defaults(&cfg);
     for (style = 0; style < AMI_NSTYLES; ++style) {
@@ -26,6 +28,9 @@ int main(void)
             ami909_generate(&a, &cfg, seed);
             ami909_generate(&b, &cfg, seed);
             assert(a.len == NSTEPS);
+            if (seed == 1u) style_ref[style] = a;
+            else if (memcmp(&a.hit, &style_ref[style].hit, sizeof a.hit) != 0)
+                style_different[style] = 1u;
             assert(a.rate == b.rate);
             for (voice = 0; voice < NDRUM; ++voice) {
                 for (word = 0; word < NSW; ++word) {
@@ -37,7 +42,14 @@ int main(void)
                 assert(a.accent[word] == b.accent[word]);
         }
         assert(seen[style] == ((1u << NDRUM) - 1u));
+        assert(style_different[style]);
     }
+
+    /* A fixed seed must produce different phrase fingerprints across styles. */
+    for (style = 0; style < AMI_NSTYLES; ++style)
+        for (voice = style + 1u; voice < AMI_NSTYLES; ++voice)
+            assert(memcmp(style_ref[style].hit, style_ref[voice].hit,
+                          sizeof style_ref[style].hit) != 0);
 
     cfg.style = AMI_IDM;
     a.len = NSTEPS;
@@ -63,6 +75,14 @@ int main(void)
             original.len = (uint8_t)len;
             ami909_generate(&original, &cfg, 0x2468ACE1u);
             assert(original.len == len);
+            for (v = 0; v < NDRUM; ++v)
+                for (w = 0; w < NSW; ++w) {
+                    unsigned first_invalid = w * 32u >= len ? 0u :
+                        (len - w * 32u >= 32u ? 32u : len - w * 32u);
+                    uint32_t valid_mask = first_invalid == 32u ? 0xFFFFFFFFu :
+                        first_invalid == 0u ? 0u : ((1u << first_invalid) - 1u);
+                    assert((original.hit[v][w] & ~valid_mask) == 0u);
+                }
             {
                 dpart_t mutated = original;
                 uint32_t mrng = 0x10203040u;
