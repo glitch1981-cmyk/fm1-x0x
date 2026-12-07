@@ -206,3 +206,58 @@ void ami909_mutate(dpart_t *p, const ami909_cfg_t *c, uint32_t *rng)
     if (rng)
         *rng = r;
 }
+
+/* Turn the current groove into a four-bar breakdown. This edits pattern bits only:
+ * bar 1 is the reference, bar 2 loosens the percussion, bar 3 opens space and
+ * bar 4 leaves sparse kick anchors plus a short hand-off fill. */
+void ami909_breakdown(dpart_t *p, const ami909_cfg_t *c, uint32_t *rng)
+{
+    uint32_t r = rng && *rng ? *rng : 1u;
+    unsigned bar, s;
+    unsigned evo = c->evolution, gro = c->groove;
+
+    for (bar = 0; bar < 4; ++bar) {
+        for (s = 0; s < 16; ++s) {
+            unsigned step = bar * 16u + s;
+            unsigned v;
+            for (v = 1; v < NDRUM; ++v) {
+                unsigned remove = bar == 0 ? 0u :
+                    bar == 1 ? 8u + evo / 12u :
+                    bar == 2 ? 27u + evo / 5u :
+                               52u + evo / 3u;
+                /* Hats and cymbals give up space sooner than the backbeat. */
+                if (v == CH || v == OH || v == CR || v == RD)
+                    remove += bar == 1 ? 8u : bar == 2 ? 15u : 18u;
+                if (sm_get(p->hit[v], (int)step) && chance(&r, remove))
+                    p->hit[v][step >> 5] &= ~(1u << (step & 31u));
+            }
+
+            /* Keep the kick recognizable, then reduce it to phrase anchors. */
+            if (bar >= 2 && sm_get(p->hit[BD], (int)step)) {
+                if (s != 0 && s != 8 &&
+                    chance(&r, bar == 2 ? 72u : 100u))
+                    p->hit[BD][step >> 5] &= ~(1u << (step & 31u));
+                else if (bar == 3 && s == 8 && chance(&r, 42u))
+                    p->hit[BD][step >> 5] &= ~(1u << (step & 31u));
+            }
+
+            if (sm_get(p->accent, (int)step) &&
+                chance(&r, bar == 0 ? 0u : bar == 1 ? 12u : bar == 2 ? 42u : 76u))
+                p->accent[step >> 5] &= ~(1u << (step & 31u));
+        }
+    }
+
+    /* A restrained hand-off fill: a few late percussion events, never a new kick. */
+    if (gro > 24u && evo > 18u) {
+        if (chance(&r, 24u + gro / 3u))
+            hit(p, SD, 60);
+        if (chance(&r, 18u + evo / 3u))
+            hit(p, RS, 62);
+        if (chance(&r, 12u + evo / 4u))
+            hit(p, HT, 63);
+    }
+
+    p->len = NSTEPS;
+    if (rng)
+        *rng = r;
+}
