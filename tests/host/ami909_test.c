@@ -161,6 +161,7 @@ int main(void)
             assert(memcmp(straight.hit[7], shifted.hit[7], sizeof straight.hit[7]) != 0);
         }
         before = live;
+        ami909_live_generate(&before, 7, &lc, 0x10293847u);
         {
             unsigned old_density = lc.density;
             ami909_live_breakdown(&live, 7, &lc, 0x10293847u);
