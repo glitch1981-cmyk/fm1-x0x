@@ -1170,8 +1170,12 @@ static int copy_part(int dst, int src, int part)
     int k, rc = 0;
     if (part < NKIT) {
         d->drum[part] = a->drum[part];
-        if (part == PART_909)
+        if (part == PART_909) {
             d->swing = a->swing;                      /* the 909 is the bar: its groove goes with it */
+            d->ami_cfg[0] = a->ami_cfg[0];
+            d->ami_cfg[1] = a->ami_cfg[1];
+            d->ami_cfg[2] = a->ami_cfg[2];
+        }
     } else if (part < PART_BRK)
         d->bass[part - NKIT] = a->bass[part - NKIT];
     else
@@ -1382,10 +1386,10 @@ static void undo_name(uint32_t lo, uint32_t hi, char *t)
         uint32_t pi = (a - p0) / sizeof(pattern_t), x = (a - p0) % sizeof(pattern_t), y = (b - p0) % sizeof(pattern_t);
         int pa = (int)(x < __builtin_offsetof(pattern_t, bass) ? x / sizeof(dpart_t)
                        : x < __builtin_offsetof(pattern_t, brk) ? NKIT + (x - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t)
-                       : PART_BRK);
+                       : x >= __builtin_offsetof(pattern_t, ami_cfg) ? PART_909 : PART_BRK);
         int pb = (int)(y < __builtin_offsetof(pattern_t, bass) ? y / sizeof(dpart_t)
                        : y < __builtin_offsetof(pattern_t, brk) ? NKIT + (y - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t)
-                       : PART_BRK);
+                       : y >= __builtin_offsetof(pattern_t, ami_cfg) ? PART_909 : PART_BRK);
         char *q = put_s(t, pa == pb ? PART_N[pa] : "PATTERN");
         put_i(put_s(q, " P"), (int)pi + 1);
     } else if (a >= p0 && b < a0) {
