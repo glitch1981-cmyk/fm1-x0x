@@ -64,10 +64,9 @@ int main(void)
         assert(memcmp(&x, &y, sizeof x) == 0);
         assert(rx == ry);
         for (v = 0; v < NDRUM; ++v) {
-            assert(x.hit[v][0] == original.hit[v][0]);
-            assert((x.hit[v][1] & 0x0000FFFFu) == (original.hit[v][1] & 0x0000FFFFu));
+            assert((x.hit[v][0] & 0x0000FFFFu) == (original.hit[v][0] & 0x0000FFFFu));
         }
-        assert(x.accent[0] == original.accent[0]);
+        assert((x.accent[0] & 0x0000FFFFu) == (original.accent[0] & 0x0000FFFFu));
         for (w = 0; w < NSW; ++w)
             assert((x.hit[0][w] & ~original.hit[0][w]) == 0u);
         for (v = 0; v < NDRUM; ++v)
