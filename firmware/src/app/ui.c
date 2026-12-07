@@ -207,13 +207,15 @@ static const x0x_param_t GEN_P[NGEN] = {
     {"MUTATE", 16, 0, 0},
 };
 static const x0x_param_t AMI_P[4] = {
-    {"GROOVE", 127, 24, 0}, {"DENSITY", 127, 58, 0}, {"EVOLUTION", 127, 44, 0},
-    {"STYLE", AMI_NSTYLES - 1, AMI_TIGHT, AMI_STYLE_NAMES},
+    {"GROOVE", 127, 24, 0}, {"DENSITY", 127, 58, 0}, {"SHIFT", 127, 64, 0},
+    {"FEEL", 127, 0, 0},
 };
-static ami909_cfg_t ami_cfg;
-static uint32_t ami_rng[NPAT];
-/* Three bytes already reserved in pattern_t: 7 bits per continuous control and
- * 3 bits for style. Style code 0 means an older/empty pattern: use defaults. */
+static ami909_cfg_t ami_cfg;              /* legacy pattern defaults, read only */
+static ami909_live_cfg_t ami_live_cfg[NPAT][NDRUM];
+static uint32_t ami_live_seed[NPAT][NDRUM];
+static uint8_t ami_live_ready[NPAT][NDRUM];
+/* Older projects keep the original three-byte AMI defaults. Per-voice live
+ * controls are runtime state; the resulting drum masks remain in the pattern. */
 static ami909_cfg_t *ami_cfg_for(int pat)
 {
     uint32_t v;
@@ -236,17 +238,28 @@ static ami909_cfg_t *ami_cfg_for(int pat)
     }
     return &ami_cfg;
 }
-static void ami_cfg_store(int pat, const ami909_cfg_t *g)
+static ami909_live_cfg_t *ami_live_for(int pat, int voice)
 {
-    uint32_t v = (uint32_t)(g->groove & 127u) |
-                 (uint32_t)(g->density & 127u) << 7 |
-                 (uint32_t)(g->evolution & 127u) << 14 |
-                 (uint32_t)(g->style + 1u) << 21;
-    if (pat < 0 || pat >= NPAT)
-        return;
-    proj.pat[pat].ami_cfg[0] = (uint8_t)v;
-    proj.pat[pat].ami_cfg[1] = (uint8_t)(v >> 8);
-    proj.pat[pat].ami_cfg[2] = (uint8_t)(v >> 16);
+    ami909_live_cfg_t *g;
+    if (pat < 0 || pat >= NPAT) pat = 0;
+    if (voice < 0 || voice >= NDRUM) voice = 0;
+    g = &ami_live_cfg[pat][voice];
+    if (!ami_live_ready[pat][voice]) {
+        ami909_cfg_t *old = ami_cfg_for(pat);
+        g->groove = old->groove;
+        g->density = old->density;
+        g->shift = 0;
+        g->feel = 0;
+        ami_live_seed[pat][voice] = ami909_new_seed(0xA1900001u ^ ((uint32_t)pat << 12) ^ ((uint32_t)voice << 4));
+        ami_live_ready[pat][voice] = 1;
+    }
+    return g;
+}
+static void ami_live_apply(int pat, int voice)
+{
+    if (pat < 0 || pat >= NPAT || voice < 0 || voice >= NDRUM) return;
+    ami909_live_generate(&proj.pat[pat].drum[0], voice, ami_live_for(pat, voice),
+                         ami_live_seed[pat][voice]);
 }
 enum { SQ_SWING, SQ_DLEN, SQ_DRATE, SQ_BLEN, SQ_BRATE, SQ_BDIR, SQ_BTRANS, SQ_TEMPO, SQ_ACCENT, SQ_CLK, SQ_NOTES,
        SQ_THEME, SQ_KEYLED, SQ_KEYSOUND, SQ_AUTOSAVE, NSQ };
@@ -372,8 +385,9 @@ static int pref_get(pref_t r)
     case R_BDIR: return pat_of(NKIT + r.a)->bass[r.a].dir;
     case R_BTRANS: return pat_of(NKIT + r.a)->bass[r.a].transpose;
     case R_AMI: {
-        const ami909_cfg_t *g = ami_cfg_for(seq.ppat[PART_909]);
-        return r.c == 0 ? g->groove : r.c == 1 ? g->density : r.c == 2 ? g->evolution : g->style;
+        const ami909_live_cfg_t *g = ami_live_for(seq.ppat[PART_909], ui.sel[PART_909]);
+        return r.c == 0 ? g->groove : r.c == 1 ? g->density :
+               r.c == 2 ? (g->shift + 8) * 127 / 16 : g->feel;
     }
     case R_GEN: {
         const tb3po_cfg_t *g = &p->bass[r.a].gen;
@@ -446,12 +460,13 @@ static void pref_set(pref_t r, int v)
     case R_BDIR: pat_of(NKIT + r.a)->bass[r.a].dir = (uint8_t)v; break;
     case R_BTRANS: pat_of(NKIT + r.a)->bass[r.a].transpose = (uint8_t)v; break;
     case R_AMI: {
-        ami909_cfg_t *g = ami_cfg_for(seq.ppat[PART_909]);
+        int pi = seq.ppat[PART_909], voice = ui.sel[PART_909];
+        ami909_live_cfg_t *g = ami_live_for(pi, voice);
         if (r.c == 0) g->groove = (uint8_t)v;
         else if (r.c == 1) g->density = (uint8_t)v;
-        else if (r.c == 2) g->evolution = (uint8_t)v;
-        else g->style = (uint8_t)v;
-        ami_cfg_store(seq.ppat[PART_909], g);
+        else if (r.c == 2) g->shift = (int8_t)(((v * 16 + 63) / 127) - 8);
+        else g->feel = (uint8_t)v;
+        ami_live_apply(pi, voice);                 /* a live edit of this lane only */
         break;
     }
     case R_GEN: {
@@ -719,9 +734,9 @@ static void pref_value_of(pref_t r, int v, char *num, char *unit)
     }
     case R_SWING: put_i(num, 50 + v / 4); put_s(unit, "%"); return;
     case R_AMI:
-        if (r.c == 3) {
-            unsigned style = (unsigned)v;
-            put_s(num, AMI_STYLE_NAMES[style < AMI_NSTYLES ? style : AMI_TIGHT]);
+        if (r.c == 2) {
+            put_i(num, (v * 16 + 63) / 127 - 8);
+            put_s(unit, "st");
         } else {
             put_i(num, v);
             put_s(unit, "%");
@@ -1268,8 +1283,8 @@ static int help_lines(int b, const char *l[HELP_LINES])
     }
     case B_ARP:
         if (ami) {
-            L("AMI: 909 RHYTHM GENERATOR"); L("FOUR KNOBS: GROOVE / DENSITY"); L("EVOLUTION / STYLE");
-            L("OCT+: NEW GROOVE"); L("OCT-: BREAKDOWN");
+            L("AMI LIVE: SELECT A 909 TRACK"); L("GROOVE / DENSITY / SHIFT");
+            L("FEEL: STRAIGHT TO BROKEN"); L("OCT+: NEW RHYTHM"); L("OCT-: BREAKDOWN");
         } else {
             L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)");
             if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
@@ -2679,22 +2694,21 @@ static void button_tap(int b)
         } else if (steps_view() && is_303() && !ui.rec && ui.held_step >= 0) {   /* a held step: its octave */
             held_note_by(up ? 12 : -12);
         } else if (ui.view == V_GEN && ui.part == PART_909) {
-            int pi = seq.ppat[PART_909];
+            int pi = seq.ppat[PART_909], voice = ui.sel[PART_909];
             dpart_t *dp = &pat_of(PART_909)->drum[0];
-            ami909_cfg_t *cfg = ami_cfg_for(pi);
+            ami909_live_cfg_t *cfg = ami_live_for(pi, voice);
             if (up) {
-                ami_rng[pi] = ami909_new_seed(plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)pi << 19));
-                ami909_generate(dp, cfg, ami_rng[pi]);
-                say("NEW 909 GROOVE", 0);
+                ami_live_seed[pi][voice] = ami909_new_seed(plat_ms() ^ (ui.frame << 7) ^
+                                                           ((uint32_t)pi << 19) ^ ((uint32_t)voice << 25));
+                ami_live_apply(pi, voice);
+                say("NEW TRACK RHYTHM", 0);
             } else {
-                if (!part_used(pat_of(PART_909), PART_909)) {
-                    warn("NO GROOVE: OCT+ FIRST", 0);
+                if (!sm_any(dp->hit[voice])) {
+                    warn("NO TRACK RHYTHM: OCT+ FIRST", 0);
                     break;
                 }
-                if (!ami_rng[pi])
-                    ami_rng[pi] = ami909_new_seed(plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)pi << 19));
-                ami909_breakdown(dp, cfg, &ami_rng[pi]);
-                say("909 BREAKDOWN", 0);
+                ami909_live_breakdown(dp, voice, cfg);
+                say("TRACK BREAKDOWN", 0);
             }
             mark_dirty();
         } else if (ui.view == V_GEN && is_303()) {
@@ -4140,8 +4154,8 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         *a = "AGAIN: NEXT PAGE";
         *b = "SEL: ALL AS A LIST";
     } else if (ui.view == V_GEN && ui.part == PART_909) {
-        *a = "OCT+: NEW GROOVE";
-        *b = "OCT-: BREAKDOWN";
+        *a = "OCT+: NEW TRACK RHYTHM";
+        *b = "OCT-: TRACK BREAKDOWN";
         return C_AMB;
     } else if (ui.view == V_GEN) {
         *a = ui.gen_stale[bidx()] ? "OCT+: NEW LINE *" : "OCT+: NEW LINE";
