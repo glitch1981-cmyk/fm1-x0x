@@ -222,8 +222,17 @@ void ami909_breakdown(dpart_t *p, const ami909_cfg_t *c, uint32_t *rng)
 
     if (len < 1u || len > NSTEPS) len = 16u;
     for (step = 0; step < len; ++step) {
-        unsigned phase = (step * 4u) / len;
+        unsigned phase;
         unsigned v;
+        if (len <= 16u)
+            phase = step < len / 2u ? 0u : step < (len * 3u) / 4u ? 1u :
+                    step < (len * 7u) / 8u ? 2u : 3u;
+        else if (len <= 32u) {
+            unsigned into_second = step > 15u ? step - 16u : 0u;
+            phase = step < 16u ? 0u : into_second < 6u ? 1u :
+                    into_second < 11u ? 2u : 3u;
+        } else
+            phase = step / 16u;
         for (v = 1; v < NDRUM; ++v) {
             unsigned remove = phase == 0u ? 0u :
                 phase == 1u ? 8u + evo / 12u :
