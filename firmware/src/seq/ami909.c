@@ -198,6 +198,15 @@ static void base_bar(dpart_t *p, const ami909_cfg_t *c, uint32_t *r,
                 hit(p, HT, (int)step);
         }
 
+        /* Low-level ghost events keep the full 909 palette reachable in every
+         * style without making these voices part of its dominant signature. */
+        if (chance(r, 2u + den / 24u))
+            hit(p, (int)(rnd(r) % 3u) + LT, (int)step);
+        if (chance(r, 2u + gro / 28u))
+            hit(p, RS, (int)step);
+        if ((q == 2u || q == 10u) && chance(r, 5u + den / 8u))
+            hit(p, OH, (int)step);
+
         /* Crash placement marks phrase boundaries; ride is style-weighted. */
         if ((q == 0u || q == 8u) && chance(r, 5u + den / 12u + evo / 5u))
             hit(p, CR, (int)step);
