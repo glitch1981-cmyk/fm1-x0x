@@ -236,62 +236,62 @@ void ami909_live_generate(dpart_t *p, int voice, const ami909_live_cfg_t *c, uin
         case BD:
             live_candidate(mask, (int)step, den, 5u, &r); /* dependable anchors */
             if ((q == 2u || q == 6u || q == 10u || q == 14u))
-                live_candidate(p, voice, (int)step, den, 44u + (127u - gro) / 5u, &r);
+                live_candidate(mask, (int)step, den, 44u + (127u - gro) / 5u, &r);
             if ((q == 3u || q == 7u || q == 11u || q == 15u))
-                live_candidate(p, voice, (int)step, den, sync_threshold, &r);
+                live_candidate(mask, (int)step, den, sync_threshold, &r);
             break;
         case SD:
-            if (q == 4u || q == 12u) live_candidate(p, voice, (int)step, den, 8u, &r);
+            if (q == 4u || q == 12u) live_candidate(mask, (int)step, den, 8u, &r);
             if (q == 2u || q == 6u || q == 10u || q == 14u)
-                live_candidate(p, voice, (int)step, den, 72u - feel / 4u, &r);
+                live_candidate(mask, (int)step, den, 72u - feel / 4u, &r);
             if ((q == 7u || q == 15u) && bar % 2u == 1u)
-                live_candidate(p, voice, (int)step, den, ornament, &r);
+                live_candidate(mask, (int)step, den, ornament, &r);
             break;
         case LT:
-            if (q == 7u || q == 15u) live_candidate(p, voice, (int)step, den, 60u, &r);
-            if (q == 3u || q == 11u) live_candidate(p, voice, (int)step, den, ornament, &r);
+            if (q == 7u || q == 15u) live_candidate(mask, (int)step, den, 60u, &r);
+            if (q == 3u || q == 11u) live_candidate(mask, (int)step, den, ornament, &r);
             break;
         case MT:
-            if (q == 3u || q == 11u) live_candidate(p, voice, (int)step, den, 68u, &r);
-            if (q == 7u || q == 15u) live_candidate(p, voice, (int)step, den, ornament, &r);
+            if (q == 3u || q == 11u) live_candidate(mask, (int)step, den, 68u, &r);
+            if (q == 7u || q == 15u) live_candidate(mask, (int)step, den, ornament, &r);
             break;
         case HT:
-            if (q == 15u) live_candidate(p, voice, (int)step, den, 66u, &r);
-            if (q == 7u) live_candidate(p, voice, (int)step, den, ornament, &r);
+            if (q == 15u) live_candidate(mask, (int)step, den, 66u, &r);
+            if (q == 7u) live_candidate(mask, (int)step, den, ornament, &r);
             break;
         case RS:
             if ((q == 2u || q == 6u || q == 10u || q == 14u))
-                live_candidate(p, voice, (int)step, den, 42u, &r);
+                live_candidate(mask, (int)step, den, 42u, &r);
             if ((q == 3u || q == 7u || q == 11u || q == 15u))
-                live_candidate(p, voice, (int)step, den, sync_threshold, &r);
+                live_candidate(mask, (int)step, den, sync_threshold, &r);
             break;
         case CP:
-            if (q == 4u || q == 12u) live_candidate(p, voice, (int)step, den, 48u, &r);
-            if (q == 0u || q == 8u) live_candidate(p, voice, (int)step, den, ornament, &r);
+            if (q == 4u || q == 12u) live_candidate(mask, (int)step, den, 48u, &r);
+            if (q == 0u || q == 8u) live_candidate(mask, (int)step, den, ornament, &r);
             break;
         case CH:
-            if (!(q & 1u)) live_candidate(p, voice, (int)step, den, 4u, &r);
-            else live_candidate(p, voice, (int)step, den, sync_threshold, &r);
+            if (!(q & 1u)) live_candidate(mask, (int)step, den, 4u, &r);
+            else live_candidate(mask, (int)step, den, sync_threshold, &r);
             break;
         case OH:
-            if (q == 6u || q == 14u) live_candidate(p, voice, (int)step, den, 54u, &r);
-            if (q == 2u || q == 10u) live_candidate(p, voice, (int)step, den, ornament, &r);
+            if (q == 6u || q == 14u) live_candidate(mask, (int)step, den, 54u, &r);
+            if (q == 2u || q == 10u) live_candidate(mask, (int)step, den, ornament, &r);
             break;
         case CR:
-            if (q == 0u && (bar & 1u) == 0u) live_candidate(p, voice, (int)step, den, 72u, &r);
-            if (q == 8u) live_candidate(p, voice, (int)step, den, ornament, &r);
+            if (q == 0u && (bar & 1u) == 0u) live_candidate(mask, (int)step, den, 72u, &r);
+            if (q == 8u) live_candidate(mask, (int)step, den, ornament, &r);
             break;
         case RD:
-            if ((q & 3u) == 0u) live_candidate(p, voice, (int)step, den, 30u, &r);
-            if ((q & 3u) == 2u) live_candidate(p, voice, (int)step, den, 76u - feel / 5u, &r);
-            if ((q & 3u) == 1u) live_candidate(p, voice, (int)step, den, ornament, &r);
+            if ((q & 3u) == 0u) live_candidate(mask, (int)step, den, 30u, &r);
+            if ((q & 3u) == 2u) live_candidate(mask, (int)step, den, 76u - feel / 5u, &r);
+            if ((q & 3u) == 1u) live_candidate(mask, (int)step, den, ornament, &r);
             break;
         default: break;
         }
         /* A little extra syncopation at high FEEL; the core kick anchors above
          * are deliberately exempt so the instrument keeps its identity. */
         if (feel > 72u && voice != BD && (q & 3u) == 3u)
-            live_candidate(p, voice, (int)step, den, 120u - feel / 2u, &r);
+            live_candidate(mask, (int)step, den, 120u - feel / 2u, &r);
     }
     /* Apply the requested step displacement after generating the phrase. */
     {
