@@ -211,9 +211,12 @@ static const x0x_param_t AMI_P[4] = {
     {"FEEL", 127, 0, 0},
 };
 static ami909_cfg_t ami_cfg;              /* legacy pattern defaults, read only */
-static ami909_live_cfg_t ami_live_cfg[NPAT][NDRUM];
-static uint32_t ami_live_seed[NPAT][NDRUM];
-static uint8_t ami_live_ready[NPAT][NDRUM];
+/* One compact live state for the currently selected 909 pattern: 11 lanes,
+ * not 32 x 11. The drum masks themselves remain stored in each pattern. */
+static ami909_live_cfg_t ami_live_cfg[NDRUM];
+static uint32_t ami_live_seed[NDRUM];
+static uint8_t ami_live_ready[NDRUM];
+static uint8_t ami_live_pat = 0xFFu;
 /* Older projects keep the original three-byte AMI defaults. Per-voice live
  * controls are runtime state; the resulting drum masks remain in the pattern. */
 static ami909_cfg_t *ami_cfg_for(int pat)
@@ -243,15 +246,19 @@ static ami909_live_cfg_t *ami_live_for(int pat, int voice)
     ami909_live_cfg_t *g;
     if (pat < 0 || pat >= NPAT) pat = 0;
     if (voice < 0 || voice >= NDRUM) voice = 0;
-    g = &ami_live_cfg[pat][voice];
-    if (!ami_live_ready[pat][voice]) {
+    if (ami_live_pat != (uint8_t)pat) {
+        memset(ami_live_ready, 0, sizeof ami_live_ready);
+        ami_live_pat = (uint8_t)pat;
+    }
+    g = &ami_live_cfg[voice];
+    if (!ami_live_ready[voice]) {
         ami909_cfg_t *old = ami_cfg_for(pat);
         g->groove = old->groove;
         g->density = old->density;
         g->shift = 0;
         g->feel = 0;
-        ami_live_seed[pat][voice] = ami909_new_seed(0xA1900001u ^ ((uint32_t)pat << 12) ^ ((uint32_t)voice << 4));
-        ami_live_ready[pat][voice] = 1;
+        ami_live_seed[voice] = ami909_new_seed(0xA1900001u ^ ((uint32_t)pat << 12) ^ ((uint32_t)voice << 4));
+        ami_live_ready[voice] = 1;
     }
     return g;
 }
@@ -259,7 +266,7 @@ static void ami_live_apply(int pat, int voice)
 {
     if (pat < 0 || pat >= NPAT || voice < 0 || voice >= NDRUM) return;
     ami909_live_generate(&proj.pat[pat].drum[0], voice, ami_live_for(pat, voice),
-                         ami_live_seed[pat][voice]);
+                         ami_live_seed[voice]);
 }
 enum { SQ_SWING, SQ_DLEN, SQ_DRATE, SQ_BLEN, SQ_BRATE, SQ_BDIR, SQ_BTRANS, SQ_TEMPO, SQ_ACCENT, SQ_CLK, SQ_NOTES,
        SQ_THEME, SQ_KEYLED, SQ_KEYSOUND, SQ_AUTOSAVE, NSQ };
@@ -2698,8 +2705,8 @@ static void button_tap(int b)
             dpart_t *dp = &pat_of(PART_909)->drum[0];
             ami909_live_cfg_t *cfg = ami_live_for(pi, voice);
             if (up) {
-                ami_live_seed[pi][voice] = ami909_new_seed(plat_ms() ^ (ui.frame << 7) ^
-                                                           ((uint32_t)pi << 19) ^ ((uint32_t)voice << 25));
+                ami_live_seed[voice] = ami909_new_seed(plat_ms() ^ (ui.frame << 7) ^
+                                                       ((uint32_t)pi << 19) ^ ((uint32_t)voice << 25));
                 ami_live_apply(pi, voice);
                 say("NEW TRACK RHYTHM", 0);
             } else {
@@ -2707,7 +2714,7 @@ static void button_tap(int b)
                     warn("NO TRACK RHYTHM: OCT+ FIRST", 0);
                     break;
                 }
-                ami909_live_breakdown(dp, voice, cfg, ami_live_seed[pi][voice]);
+                ami909_live_breakdown(dp, voice, cfg, ami_live_seed[voice]);
                 say("TRACK BREAKDOWN", 0);
             }
             mark_dirty();
