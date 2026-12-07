@@ -204,6 +204,13 @@ static void live_candidate(uint32_t mask[NSW], int step, unsigned density,
         mask[step >> 5] |= 1u << (step & 31u);
 }
 
+static void live_anchor(uint32_t mask[NSW], int step, unsigned density, uint32_t *r)
+{
+    unsigned p = density >= 32u ? 127u : density * 127u / 32u;
+    if (chance(r, p))
+        mask[step >> 5] |= 1u << (step & 31u);
+}
+
 void ami909_live_generate(dpart_t *p, int voice, const ami909_live_cfg_t *c, uint32_t seed)
 {
     uint32_t r = seed ? seed : 1u;
@@ -233,14 +240,14 @@ void ami909_live_generate(dpart_t *p, int voice, const ami909_live_cfg_t *c, uin
         unsigned ornament = 116u - gro / 3u;
         switch (voice) {
         case BD:
-            live_candidate(mask, (int)step, den, 5u, &r); /* dependable anchors */
+            live_anchor(mask, (int)step, den, &r); /* dependable kick anchors */
             if ((q == 2u || q == 6u || q == 10u || q == 14u))
                 live_candidate(mask, (int)step, den, 44u + (127u - gro) / 5u, &r);
             if ((q == 3u || q == 7u || q == 11u || q == 15u))
                 live_candidate(mask, (int)step, den, sync_threshold, &r);
             break;
         case SD:
-            if (q == 4u || q == 12u) live_candidate(mask, (int)step, den, 8u, &r);
+            if (q == 4u || q == 12u) live_anchor(mask, (int)step, den, &r);
             if (q == 2u || q == 6u || q == 10u || q == 14u)
                 live_candidate(mask, (int)step, den, 72u - feel / 4u, &r);
             if ((q == 7u || q == 15u) && bar % 2u == 1u)
@@ -269,7 +276,7 @@ void ami909_live_generate(dpart_t *p, int voice, const ami909_live_cfg_t *c, uin
             if (q == 0u || q == 8u) live_candidate(mask, (int)step, den, ornament, &r);
             break;
         case CH:
-            if (!(q & 1u)) live_candidate(mask, (int)step, den, 4u, &r);
+            if (!(q & 1u)) live_anchor(mask, (int)step, den, &r);
             else live_candidate(mask, (int)step, den, sync_threshold, &r);
             break;
         case OH:
@@ -281,7 +288,7 @@ void ami909_live_generate(dpart_t *p, int voice, const ami909_live_cfg_t *c, uin
             if (q == 8u) live_candidate(mask, (int)step, den, ornament, &r);
             break;
         case RD:
-            if ((q & 3u) == 0u) live_candidate(mask, (int)step, den, 30u, &r);
+            if ((q & 3u) == 0u) live_anchor(mask, (int)step, den, &r);
             if ((q & 3u) == 2u) live_candidate(mask, (int)step, den, 76u - feel / 5u, &r);
             if ((q & 3u) == 1u) live_candidate(mask, (int)step, den, ornament, &r);
             break;
@@ -305,31 +312,13 @@ void ami909_live_generate(dpart_t *p, int voice, const ami909_live_cfg_t *c, uin
     p->len = (uint8_t)len;
 }
 
-void ami909_live_breakdown(dpart_t *p, int voice, ami909_live_cfg_t *c)
+void ami909_live_breakdown(dpart_t *p, int voice, ami909_live_cfg_t *c, uint32_t seed)
 {
-    unsigned len = p->len, step;
-    uint32_t keep[NSW] = {0u, 0u};
     if (voice < 0 || voice >= NDRUM || !c) return;
-    if (len < 1u || len > NSTEPS) len = 16u;
-    /* Each press moves down one density tier; repeated presses reach silence. */
+    /* One press lowers the density by one musical tier, keeping the same
+     * ranked event choices. Repeated presses eventually reach silence. */
     c->density = c->density > 24u ? (uint8_t)(c->density - 24u) : 0u;
-    for (step = 0; step < len; ++step) {
-        unsigned q = step & 15u;
-        int core = 0;
-        switch (voice) {
-        case BD: core = (q == 0u || q == 8u); break;
-        case SD: core = (q == 4u || q == 12u); break;
-        case CH: core = (q == 0u || q == 4u || q == 8u || q == 12u); break;
-        case RD: core = (q == 0u || q == 8u); break;
-        case CR: core = (q == 0u); break;
-        default: core = 0; break;
-        }
-        if (sm_get(p->hit[voice], (int)step) && (core || (step & 1u) == 0u))
-            keep[step >> 5] |= 1u << (step & 31u);
-    }
-    p->hit[voice][0] = keep[0];
-    p->hit[voice][1] = keep[1];
-    p->len = (uint8_t)len;
+    ami909_live_generate(p, voice, c, seed);
 }
 
 static int mutate_voice(uint32_t *r)
