@@ -224,9 +224,8 @@ void ami909_live_generate(dpart_t *p, int voice, const ami909_live_cfg_t *c, uin
     /* Rebuild only this voice. The other ten lanes and shared accents survive. */
     p->hit[voice][0] = 0u;
     p->hit[voice][1] = 0u;
-    /* A voice-specific seed keeps one lane stable while another is edited.
-     * GROOVE changes the motif without coupling it to DENSITY. */
-    r ^= (gro + 1u) * 0x9E3779B9u;
+    /* Keep the random sequence fixed while the controls move: this makes
+     * density changes add/remove ranked events instead of reshuffling them. */
     for (step = 0; step < len; ++step) {
         unsigned q = step & 15u;
         unsigned bar = step >> 4;
