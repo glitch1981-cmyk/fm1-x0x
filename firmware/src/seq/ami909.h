@@ -19,3 +19,4 @@ void ami909_defaults(ami909_cfg_t *cfg);
 uint32_t ami909_new_seed(uint32_t entropy);
 void ami909_generate(dpart_t *part, const ami909_cfg_t *cfg, uint32_t seed);
 void ami909_mutate(dpart_t *part, const ami909_cfg_t *cfg, uint32_t *rng);
+void ami909_breakdown(dpart_t *part, const ami909_cfg_t *cfg, uint32_t *rng);
