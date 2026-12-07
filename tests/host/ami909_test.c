@@ -141,30 +141,30 @@ int main(void)
         for (voice = 0; voice < NDRUM; ++voice)
             live.hit[voice][0] = 0xA5A5A5A5u ^ (voice * 0x11111111u);
         before = live;
-        ami909_live_generate(&live, CH, &lc, 0xAABBCCDDu);
+        ami909_live_generate(&live, 7, &lc, 0xAABBCCDDu);
         assert(live.len == 64u);
         for (voice = 0; voice < NDRUM; ++voice)
             if (voice != CH)
                 assert(memcmp(live.hit[voice], before.hit[voice], sizeof live.hit[voice]) == 0);
         lc.density = 0u;
-        ami909_live_generate(&live, CH, &lc, 0xAABBCCDDu);
-        assert(live.hit[CH][0] == 0u && live.hit[CH][1] == 0u);
+        ami909_live_generate(&live, 7, &lc, 0xAABBCCDDu);
+        assert(live.hit[7][0] == 0u && live.hit[7][1] == 0u);
         lc.density = 110u;
-        ami909_live_generate(&live, CH, &lc, 0xAABBCCDDu);
-        assert(sm_any(live.hit[CH]));
+        ami909_live_generate(&live, 7, &lc, 0xAABBCCDDu);
+        assert(sm_any(live.hit[7]));
         {
             dpart_t straight = live, shifted = live;
             lc.shift = 0;
             ami909_live_generate(&straight, CH, &lc, 0x10293847u);
             lc.shift = 3;
             ami909_live_generate(&shifted, CH, &lc, 0x10293847u);
-            assert(memcmp(straight.hit[CH], shifted.hit[CH], sizeof straight.hit[CH]) != 0);
+            assert(memcmp(straight.hit[7], shifted.hit[7], sizeof straight.hit[7]) != 0);
         }
         before = live;
-        ami909_live_breakdown(&live, CH, &lc);
+        ami909_live_breakdown(&live, 7, &lc);
         assert(live.len == before.len);
-        assert((live.hit[CH][0] & ~before.hit[CH][0]) == 0u);
-        assert((live.hit[CH][1] & ~before.hit[CH][1]) == 0u);
+        assert((live.hit[7][0] & ~before.hit[7][0]) == 0u);
+        assert((live.hit[7][1] & ~before.hit[7][1]) == 0u);
     }
 
     puts("AMI 909: legacy and live lane generation, density, shift and breakdown OK");
