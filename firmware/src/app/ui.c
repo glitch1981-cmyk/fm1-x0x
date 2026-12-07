@@ -207,8 +207,8 @@ static const x0x_param_t GEN_P[NGEN] = {
     {"MUTATE", 16, 0, 0},
 };
 static const x0x_param_t AMI_P[4] = {
-    {"GROOVE", 127, 42, 0}, {"DENSITY", 127, 58, 0}, {"EVOLUTION", 127, 44, 0},
-    {"STYLE", AMI_NSTYLES - 1, AMI_TECHNO, AMI_STYLE_NAMES},
+    {"GROOVE", 127, 24, 0}, {"DENSITY", 127, 58, 0}, {"EVOLUTION", 127, 44, 0},
+    {"STYLE", AMI_NSTYLES - 1, AMI_TIGHT, AMI_STYLE_NAMES},
 };
 static ami909_cfg_t ami_cfg;
 static uint32_t ami_rng[NPAT];
