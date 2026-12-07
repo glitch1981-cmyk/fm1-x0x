@@ -64,7 +64,7 @@ static void base_bar(dpart_t *p, const ami909_cfg_t *c, uint32_t *r, int bar)
 {
     int s, q, style = c->style < AMI_NSTYLES ? c->style : AMI_TECHNO;
     unsigned den = c->density, gro = c->groove, evo = c->evolution;
-    unsigned variation = (evo * (unsigned)(bar != 0) * 42u) / 127u;
+    unsigned variation = (evo * (unsigned)bar * 42u) / (127u * 3u); /* builds across bars 1..4 */
 
     for (s = 0; s < 16; s++) {
         q = s & 15;
