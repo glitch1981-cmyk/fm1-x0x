@@ -58,6 +58,12 @@ int main(void)
         }
         assert(straight_anchor >= 12u);
         assert(broken_offbeat > 0u);
+        {
+            unsigned broken_anchor = 0u;
+            for (step = 0; step < NSTEPS; step += 4u)
+                if (sm_get(broken.hit[0], (int)step)) broken_anchor++;
+            assert(broken_anchor >= 6u);
+        }
     }
 
     cfg.style = AMI_POLYRHYTHM;
@@ -115,6 +121,16 @@ int main(void)
         }
     }
 
-    puts("AMI 909: 11 voices, five non-genre characters, groove spectrum and breakdown OK");
+    {
+        dpart_t low, high;
+        cfg.style = AMI_TIGHT; cfg.groove = 24; cfg.density = 58;
+        cfg.evolution = 0; low.len = 16u;
+        ami909_generate(&low, &cfg, 0x55AA1234u);
+        cfg.evolution = 127; high.len = 16u;
+        ami909_generate(&high, &cfg, 0x55AA1234u);
+        assert(memcmp(low.hit, high.hit, sizeof low.hit) != 0);
+    }
+
+    puts("AMI 909: 11 voices, five characters, control response and breakdown OK");
     return 0;
 }
