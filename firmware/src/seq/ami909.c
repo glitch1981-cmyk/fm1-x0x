@@ -5,7 +5,7 @@
 enum { BD, SD, LT, MT, HT, RS, CP, CH, OH, CR, RD };
 
 const char *const AMI_STYLE_NAMES[AMI_NSTYLES] = {
-    "TECHNO", "BREAK", "IDM", "TRANCE", "MINIMAL"
+    "TECHNO", "BREAKBEAT", "IDM", "TRANCE", "MINIMAL"
 };
 
 static uint32_t rnd(uint32_t *s)
@@ -174,6 +174,7 @@ void ami909_mutate(dpart_t *p, const ami909_cfg_t *c, uint32_t *rng)
                 hit(p, BD, s);
         }
     }
+    p->len = NSTEPS;
     if (rng)
         *rng = r;
 }
