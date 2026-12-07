@@ -172,6 +172,39 @@ int main(void)
         assert((live.hit[7][1] & ~before.hit[7][1]) == 0u);
     }
 
-    puts("AMI 909: legacy and live lane generation, density, shift and breakdown OK");
+
+    /* Every 909 voice has its own live rhythm vocabulary and remains isolated. */
+    {
+        unsigned v, other;
+        for (v = 0; v < NDRUM; ++v) {
+            dpart_t lane;
+            ami909_live_cfg_t lc = {72u, 127u, 0, 48u};
+            memset(&lane, 0, sizeof lane);
+            lane.len = 64u;
+            ami909_live_generate(&lane, (int)v, &lc, 0x76543210u + v);
+            assert(sm_any(lane.hit[v]));
+            for (other = 0; other < NDRUM; ++other)
+                if (other != v)
+                    assert(!sm_any(lane.hit[other]));
+        }
+    }
+
+    /* DENSITY is tiered: with the same seed, lower density is a subset,
+     * rather than a newly randomized arrangement. */
+    {
+        dpart_t low, high;
+        ami909_live_cfg_t lc = {64u, 38u, 0, 36u};
+        unsigned w;
+        memset(&low, 0, sizeof low);
+        memset(&high, 0, sizeof high);
+        low.len = high.len = 64u;
+        ami909_live_generate(&low, 10, &lc, 0xABCDEF01u);
+        lc.density = 104u;
+        ami909_live_generate(&high, 10, &lc, 0xABCDEF01u);
+        for (w = 0; w < NSW; ++w)
+            assert((low.hit[10][w] & ~high.hit[10][w]) == 0u);
+    }
+
+    puts("AMI 909: legacy and per-voice live generation, density, shift and breakdown OK");
     return 0;
 }
