@@ -1284,7 +1284,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_ARP:
         if (ami) {
             L("AMI LIVE: SELECT A 909 TRACK"); L("GROOVE / DENSITY / SHIFT");
-            L("FEEL: STRAIGHT TO BROKEN"); L("OCT+: NEW RHYTHM"); L("OCT-: BREAKDOWN");
+            L("FEEL: STRAIGHT TO BROKEN"); L("OCT+: NEW RHYTHM"); L("OCT-: BREAKDOWN"); L("OCT-: BREAKDOWN");
         } else {
             L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)");
             if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
@@ -2707,7 +2707,7 @@ static void button_tap(int b)
                     warn("NO TRACK RHYTHM: OCT+ FIRST", 0);
                     break;
                 }
-                ami909_live_breakdown(dp, voice, cfg);
+                ami909_live_breakdown(dp, voice, cfg, ami_live_seed[pi][voice]);
                 say("TRACK BREAKDOWN", 0);
             }
             mark_dirty();
