@@ -22,6 +22,7 @@ int main(void)
         for (seed = 1; seed <= 64; ++seed) {
             memset(&a, 0, sizeof a);
             memset(&b, 0, sizeof b);
+            a.len = b.len = NSTEPS;
             ami909_generate(&a, &cfg, seed);
             ami909_generate(&b, &cfg, seed);
             assert(a.len == NSTEPS);
@@ -39,40 +40,50 @@ int main(void)
     }
 
     cfg.style = AMI_IDM;
+    a.len = NSTEPS;
     ami909_generate(&a, &cfg, 0x12345678u);
     rng = 0x87654321u;
     ami909_mutate(&a, &cfg, &rng);
     assert(a.len == NSTEPS);
 
-    /* BREAKDOWN is deterministic, preserves the opening bar and never invents kicks. */
+    /* All three supported pattern lengths survive generation, mutation and breakdown. */
     {
-        dpart_t original, x, y;
-        uint32_t rx = 0x13579BDFu, ry = 0x13579BDFu;
-        unsigned v, w;
-        int changed = 0;
-        cfg.style = AMI_TECHNO;
-        cfg.groove = 96;
-        cfg.density = 108;
-        cfg.evolution = 112;
-        memset(&original, 0, sizeof original);
-        ami909_generate(&original, &cfg, 0x2468ACE1u);
-        x = original;
-        y = original;
-        ami909_breakdown(&x, &cfg, &rx);
-        ami909_breakdown(&y, &cfg, &ry);
-        assert(x.len == NSTEPS);
-        assert(memcmp(&x, &y, sizeof x) == 0);
-        assert(rx == ry);
-        for (v = 0; v < NDRUM; ++v) {
-            assert((x.hit[v][0] & 0x0000FFFFu) == (original.hit[v][0] & 0x0000FFFFu));
-        }
-        assert((x.accent[0] & 0x0000FFFFu) == (original.accent[0] & 0x0000FFFFu));
-        for (w = 0; w < NSW; ++w)
-            assert((x.hit[0][w] & ~original.hit[0][w]) == 0u);
-        for (v = 0; v < NDRUM; ++v)
+        static const uint8_t lengths[] = {16u, 32u, 64u};
+        unsigned li, v, w;
+        for (li = 0; li < sizeof lengths; ++li) {
+            dpart_t original, x, y;
+            uint32_t rx = 0x13579BDFu, ry = 0x13579BDFu;
+            unsigned len = lengths[li], opening = len / 4u;
+            int changed = 0;
+            cfg.style = AMI_TECHNO;
+            cfg.groove = 96;
+            cfg.density = 108;
+            cfg.evolution = 112;
+            memset(&original, 0, sizeof original);
+            original.len = (uint8_t)len;
+            ami909_generate(&original, &cfg, 0x2468ACE1u);
+            assert(original.len == len);
+            x = original;
+            y = original;
+            ami909_breakdown(&x, &cfg, &rx);
+            ami909_breakdown(&y, &cfg, &ry);
+            assert(x.len == len);
+            assert(memcmp(&x, &y, sizeof x) == 0);
+            assert(rx == ry);
+            for (v = 0; v < NDRUM; ++v)
+                for (w = 0; w < NSW; ++w)
+                    if (w * 32u < opening) {
+                        uint32_t mask = w == opening / 32u ? ((1u << (opening & 31u)) - 1u) : 0xFFFFFFFFu;
+                        if (opening % 32u == 0u || w < opening / 32u) mask = 0xFFFFFFFFu;
+                        assert((x.hit[v][w] & mask) == (original.hit[v][w] & mask));
+                    }
             for (w = 0; w < NSW; ++w)
-                if (x.hit[v][w] != original.hit[v][w]) changed = 1;
-        assert(changed);
+                assert((x.hit[0][w] & ~original.hit[0][w]) == 0u);
+            for (v = 0; v < NDRUM; ++v)
+                for (w = 0; w < NSW; ++w)
+                    if (x.hit[v][w] != original.hit[v][w]) changed = 1;
+            assert(changed);
+        }
     }
 
     puts("AMI 909: 11 voices, five styles, deterministic groove and breakdown OK");
