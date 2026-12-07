@@ -14,6 +14,7 @@
 #include "../dsp/fastmath.h"
 #include "../dsp/master.h"
 #include "../dsp/bass303.h"                    /* BASS303_* (the 303's pages) */
+#include "../seq/ami909.h"
 #include "undo.c"
 
 /* ================================================================ model === */
@@ -180,7 +181,7 @@ static void say(const char *a, const char *b) { say_as(a, b, ANN_NOW); }
 static void warn(const char *a, const char *b) { say_as(a, b, ANN_NOW | ANN_KEEP); }
 
 /* =============================================================== param refs === */
-enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRANS, R_GEN, R_BRKSET,
+enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRANS, R_GEN, R_AMI, R_BRKSET,
        R_BRKSLOT, R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_SBAR, R_SPAT,
        R_SLEN, R_STALLS, R_HDR, R_TAPE, R_MIDICH, R_OUTLOUD, R_SREP, R_BATT, R_USBFULL, R_FREEPLAY, R_CORES, R_CCOUT,
        R_MIXCH };   /* R_TAPE: FX's one-knob TAPE (DIGI .. worn tape) */          /* R_HDR: a list's section header (a = its group), never selected */
@@ -205,6 +206,23 @@ static const x0x_param_t GEN_P[NGEN] = {
     {"ROOT", 11, 9, ROOT_N}, {"SCALE", TB3PO_NSCALES - 1, 0, TB3PO_SCALE_NAMES}, {"OCTAVE", 4, 1, 0},
     {"MUTATE", 16, 0, 0},
 };
+static const x0x_param_t AMI_P[4] = {
+    {"GROOVE", 127, 42, 0}, {"DENSITY", 127, 58, 0}, {"EVOLUTION", 127, 44, 0},
+    {"STYLE", AMI_NSTYLES - 1, AMI_TECHNO, AMI_STYLE_NAMES},
+};
+static ami909_cfg_t ami_cfg[NPAT];
+static uint32_t ami_rng[NPAT];
+static uint8_t ami_cfg_ready[NPAT];
+static ami909_cfg_t *ami_cfg_for(int pat)
+{
+    if (pat < 0 || pat >= NPAT)
+        pat = 0;
+    if (!ami_cfg_ready[pat]) {
+        ami909_defaults(&ami_cfg[pat]);
+        ami_cfg_ready[pat] = 1;
+    }
+    return &ami_cfg[pat];
+}
 enum { SQ_SWING, SQ_DLEN, SQ_DRATE, SQ_BLEN, SQ_BRATE, SQ_BDIR, SQ_BTRANS, SQ_TEMPO, SQ_ACCENT, SQ_CLK, SQ_NOTES,
        SQ_THEME, SQ_KEYLED, SQ_KEYSOUND, SQ_AUTOSAVE, NSQ };
 static const char *const KEYSOUND_N[] = {"STOPPED", "ALWAYS"};
@@ -267,6 +285,7 @@ static const x0x_param_t *pref_desc(pref_t r)
     switch (r.kind) {
     case R_ENG: return engine_param(r.a, r.b, r.c);
     case R_GEN: return &GEN_P[r.c % NGEN];
+    case R_AMI: return &AMI_P[r.c & 3u];
     case R_BRKSET: return breaks_param(r.c);
     case R_SWING: return &SEQ_P[SQ_SWING];
     case R_DLEN: return &SEQ_P[SQ_DLEN];
@@ -327,6 +346,10 @@ static int pref_get(pref_t r)
     case R_BRATE: return pat_of(NKIT + r.a)->bass[r.a].rate;
     case R_BDIR: return pat_of(NKIT + r.a)->bass[r.a].dir;
     case R_BTRANS: return pat_of(NKIT + r.a)->bass[r.a].transpose;
+    case R_AMI: {
+        const ami909_cfg_t *g = ami_cfg_for(seq.ppat[PART_909]);
+        return r.c == 0 ? g->groove : r.c == 1 ? g->density : r.c == 2 ? g->evolution : g->style;
+    }
     case R_GEN: {
         const tb3po_cfg_t *g = &p->bass[r.a].gen;
         switch (r.c) {
@@ -379,7 +402,8 @@ static void pref_set(pref_t r, int v)
     if (!d || r.kind == R_ACT)
         return;
     v = v < 0 ? 0 : v > d->max ? d->max : v;
-    mark_dirty();
+    if (r.kind != R_AMI)
+        mark_dirty();
     switch (r.kind) {
     case R_ENG:
         proj.sound.v[r.a][r.b][r.c] = (uint8_t)v;
@@ -397,6 +421,14 @@ static void pref_set(pref_t r, int v)
     case R_BRATE: pat_of(NKIT + r.a)->bass[r.a].rate = (uint8_t)v; break;
     case R_BDIR: pat_of(NKIT + r.a)->bass[r.a].dir = (uint8_t)v; break;
     case R_BTRANS: pat_of(NKIT + r.a)->bass[r.a].transpose = (uint8_t)v; break;
+    case R_AMI: {
+        ami909_cfg_t *g = ami_cfg_for(seq.ppat[PART_909]);
+        if (r.c == 0) g->groove = (uint8_t)v;
+        else if (r.c == 1) g->density = (uint8_t)v;
+        else if (r.c == 2) g->evolution = (uint8_t)v;
+        else g->style = (uint8_t)v;
+        break;
+    }
     case R_GEN: {
         tb3po_cfg_t *g = &p->bass[r.a].gen;
         switch (r.c) {
@@ -661,6 +693,10 @@ static void pref_value_of(pref_t r, int v, char *num, char *unit)
         return;
     }
     case R_SWING: put_i(num, 50 + v / 4); put_s(unit, "%"); return;
+    case R_AMI:
+        put_i(num, v);
+        if (r.c != 3) put_s(unit, "%");
+        return;
     case R_GEN:
         if (r.c == G_OCTS || r.c == G_BASE)
             put_i(num, v + 1);
@@ -851,10 +887,14 @@ static void build_pages(void)
         break;
     case V_GEN:
         pg_grp = GR_PAT;
-        add_page("GENERATE", PR(R_GEN, b, 0, G_DENS), PR(R_GEN, b, 0, G_ACC), PR(R_GEN, b, 0, G_SLIDE),
-                 PR(R_GEN, b, 0, G_OCTS));
-        add_page("SCALE", PR(R_GEN, b, 0, G_ROOT), PR(R_GEN, b, 0, G_SCALE), PR(R_GEN, b, 0, G_BASE),
-                 PR(R_GEN, b, 0, G_MUT));
+        if (p == PART_909)
+            add_page("AMI 909", PR(R_AMI, 0, 0, 0), PR(R_AMI, 0, 0, 1), PR(R_AMI, 0, 0, 2), PR(R_AMI, 0, 0, 3));
+        else {
+            add_page("GENERATE", PR(R_GEN, b, 0, G_DENS), PR(R_GEN, b, 0, G_ACC), PR(R_GEN, b, 0, G_SLIDE),
+                     PR(R_GEN, b, 0, G_OCTS));
+            add_page("SCALE", PR(R_GEN, b, 0, G_ROOT), PR(R_GEN, b, 0, G_SCALE), PR(R_GEN, b, 0, G_BASE),
+                     PR(R_GEN, b, 0, G_MUT));
+        }
         break;
     case V_FX:                                         /* (each part's sends: MIX's PARTS) */
         add_page("REVERB", PR(R_ENG, T_FX, 0, FX_RV_DECAY), PR(R_ENG, T_FX, 0, FX_RV_TONE), NONE, NONE);
@@ -990,7 +1030,7 @@ static void open_list_of_pages(void)
     if (ui.view == V_SEQ)
         put_s(put_s(list_title, PART_N[ui.part]), " SEQ");
     else
-        put_s(list_title, ui.view == V_PART ? PART_N[ui.part] : VIEW_N[ui.view]);
+        put_s(list_title, ui.view == V_PART ? PART_N[ui.part] : ui.view == V_GEN && ui.part == PART_909 ? "AMI 909" : VIEW_N[ui.view]);
     ui.list_sel = ui.list_top = 0;
     while (list_skip(ui.list_sel))
         ui.list_sel++;
@@ -1160,7 +1200,7 @@ static const char *const BTN_LABEL[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GL
 
 static int help_lines(int b, const char *l[HELP_LINES])
 {
-    int n = 0, gen = ui.view == V_GEN, kbd = is_303() && ui.rec;
+    int n = 0, gen = ui.view == V_GEN, ami = gen && ui.part == PART_909, kbd = is_303() && ui.rec;
 #define L(s) (l[n++] = (s))
     switch (b) {
     case B_FX: L("THE EFFECTS: REVERB, DELAY,"); L("TAPE AND KIT DRIVE"); L("AGAIN: THE NEXT PAGE"); break;
@@ -1193,8 +1233,9 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     }
     case B_ARP:
-        L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)");
-        if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
+        if (ui.part == PART_909) { L("AMI: 909 RHYTHM GENERATOR"); L("FOUR KNOBS: GROOVE / DENSITY"); L("EVOLUTION / STYLE"); }
+        else { L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)"); }
+        if (gen) { L("OCT+: NEW GROOVE"); L("OCT-: MUTATE"); }
         L("AGAIN: THE NEXT PAGE");
         break;
     case B_SEQ:
@@ -1208,7 +1249,8 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     case B_OCTDN:
     case B_OCTUP:
-        if (gen) L(b == B_OCTUP ? "A NEW 303 LINE" : "MUTATE THE LINE");
+        if (ami) L(b == B_OCTUP ? "NEW 909 GROOVE" : "MUTATE 909 GROOVE");
+        else if (gen) L(b == B_OCTUP ? "A NEW 303 LINE" : "MUTATE THE LINE");
         else if (kbd) { L("THE KEYBOARD'S OCTAVE"); L("LFO + OCT: A TIE  ENV + OCT: A REST"); }
         else if (ui.view == V_HOME || ui.view == V_SONG) L(b == B_OCTUP ? "PATTERNS 17-32" : "PATTERNS 1-16");
         else {
@@ -2553,14 +2595,13 @@ static void button_tap(int b)
             set_view(V_PART);
         break;
     case B_ARP:
-        if (!is_303()) {
-            warn("TB-3PO: PICK 303A OR 303B", 0);
-            break;
-        }
-        if (ui.view == V_GEN && ui.overlay == O_NONE)  /* the generator; again: its next page */
-            *page_of(V_GEN) = (uint8_t)((cur_page() + 1) % pg.n);
-        else
-            set_view(V_GEN);
+        if (ui.part == PART_909 || is_303()) {
+            if (ui.view == V_GEN && ui.overlay == O_NONE)
+                *page_of(V_GEN) = (uint8_t)((cur_page() + 1) % pg.n);
+            else
+                set_view(V_GEN);
+        } else
+            warn("ARP: PICK 909 OR A 303", 0);
         break;
     case B_FX:
         if (ui.view == V_FX && ui.overlay == O_NONE)
@@ -2599,7 +2640,22 @@ static void button_tap(int b)
             ui.help = 0;
         } else if (steps_view() && is_303() && !ui.rec && ui.held_step >= 0) {   /* a held step: its octave */
             held_note_by(up ? 12 : -12);
-        } else if (ui.view == V_GEN) {
+        } else if (ui.view == V_GEN && ui.part == PART_909) {
+            int pi = seq.ppat[PART_909];
+            dpart_t *dp = &pat_of(PART_909)->drum[0];
+            ami909_cfg_t *cfg = ami_cfg_for(pi);
+            if (up) {
+                ami_rng[pi] = ami909_new_seed(plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)pi << 19));
+                ami909_generate(dp, cfg, ami_rng[pi]);
+                say("NEW 909 GROOVE", 0);
+            } else {
+                if (!ami_rng[pi])
+                    ami_rng[pi] = ami909_new_seed(plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)pi << 19));
+                ami909_mutate(dp, cfg, &ami_rng[pi]);
+                say("909 GROOVE MUTATED", 0);
+            }
+            mark_dirty();
+        } else if (ui.view == V_GEN && is_303()) {
             bpart_t *bp = &cur_pat()->bass[bidx()];
             if (up) {
                 char t[20];
@@ -2755,7 +2811,7 @@ static void input(void)
         } else {
             int p = ui.part + (e > 0 ? 1 : -1);
             ui.part = (uint8_t)(p < 0 ? 0 : p >= NPARTS ? NPARTS - 1 : p);
-            if (ui.view == V_GEN && !is_303())         /* TB-3PO is a 303's */
+            if (ui.view == V_GEN && !(is_303() || ui.part == PART_909))
                 set_view(V_PART);
             ui.outline_ok = 0;
             build_pages();
@@ -3201,14 +3257,14 @@ static void draw_header(void)
         cv_text(6, vc(&FONT_B, 1, 17), &FONT_B, PART_N[ui.part], C_BLACK);
         x = w + 6;
         if (ui.view == V_GEN)
-            x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, "TB-3PO", C_HI) + 6;
+            x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, ui.part == PART_909 ? "AMI 909" : "TB-3PO", C_HI) + 6;
         else if (ui.view == V_SEQ)
             x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, !kbd_on() ? "SEQ" : ui.rec ? "SEQ KEYS" : "FREE PLAY",
                         kbd_on() ? C_AMB : C_HI) + 6;
         else if (kbd_on())                            /* REC: KEYS (written); FREE PLAY: said so */
             x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, ui.rec ? "KEYS" : "FREE PLAY", C_AMB) + 6;
     } else {
-        x = cv_text(4, vc(&FONT_B, 1, 17), &FONT_B, VIEW_N[ui.view], C_HI) + 6;
+        x = cv_text(4, vc(&FONT_B, 1, 17), &FONT_B, ui.view == V_GEN && ui.part == PART_909 ? "AMI 909" : VIEW_N[ui.view], C_HI) + 6;
         if (drum_mix_page() >= 0)                     /* MIX: 909 / MIX: 808 (whose tracks these are) */
             x = cv_text(x - 6, vc(&FONT_B, 1, 17), &FONT_B, drum_mix_page() ? ": 808" : ": 909",
                         PART_COL[drum_mix_page()]) + 6;
@@ -4041,6 +4097,10 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
     } else if (ui.view == V_FX || ui.view == V_MIX) {
         *a = "AGAIN: NEXT PAGE";
         *b = "SEL: ALL AS A LIST";
+    } else if (ui.view == V_GEN && ui.part == PART_909) {
+        *a = "OCT+: NEW GROOVE";
+        *b = "OCT-: MUTATE";
+        return C_AMB;
     } else if (ui.view == V_GEN) {
         *a = ui.gen_stale[bidx()] ? "OCT+: NEW LINE *" : "OCT+: NEW LINE";
         *b = "OCT-: MUTATE";
@@ -4470,13 +4530,13 @@ static void sp_screen(void)
     if (part_view()) {
         sp_cat(PART_N[ui.part]);
         if (ui.view == V_GEN)
-            sp_cat(" TB-3PO");
+            sp_cat(ui.part == PART_909 ? " AMI 909" : " TB-3PO");
         else if (ui.view == V_SEQ)
             sp_cat(!kbd_on() ? " SEQ" : ui.rec ? " SEQ KEYS" : " FREE PLAY");
         else if (kbd_on())
             sp_cat(ui.rec ? " KEYS" : " FREE PLAY");
     } else {
-        sp_cat(VIEW_N[ui.view]);
+        sp_cat(ui.view == V_GEN && ui.part == PART_909 ? "AMI 909" : VIEW_N[ui.view]);
     }
     if (pg.n) {
         uint32_t k = 0;
@@ -4748,7 +4808,7 @@ static void speak_dump(void)
             ui.part = (uint8_t)p;
             ui.overlay = O_NONE;
             ui.help = 0;
-            if ((ui.view == V_GEN && !is_303()) || (!part_view() && p))
+            if ((ui.view == V_GEN && !(is_303() || ui.part == PART_909)) || (!part_view() && p))
                 continue;
             build_pages();
             for (q = 0; q < pg.n; q++) {
