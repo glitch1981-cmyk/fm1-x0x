@@ -155,9 +155,9 @@ int main(void)
         {
             dpart_t straight = live, shifted = live;
             lc.shift = 0;
-            ami909_live_generate(&straight, CH, &lc, 0x10293847u);
+            ami909_live_generate(&straight, 7, &lc, 0x10293847u);
             lc.shift = 3;
-            ami909_live_generate(&shifted, CH, &lc, 0x10293847u);
+            ami909_live_generate(&shifted, 7, &lc, 0x10293847u);
             assert(memcmp(straight.hit[7], shifted.hit[7], sizeof straight.hit[7]) != 0);
         }
         before = live;
