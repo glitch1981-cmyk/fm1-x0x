@@ -1264,7 +1264,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_ARP:
         if (ami) {
             L("AMI: 909 RHYTHM GENERATOR"); L("FOUR KNOBS: GROOVE / DENSITY"); L("EVOLUTION / STYLE");
-            L("OCT+: NEW GROOVE"); L("OCT-: MUTATE");
+            L("OCT+: NEW GROOVE"); L("OCT-: BREAKDOWN");
         } else {
             L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)");
             if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
@@ -1282,7 +1282,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     case B_OCTDN:
     case B_OCTUP:
-        if (ami) L(b == B_OCTUP ? "NEW 909 GROOVE" : "MUTATE 909 GROOVE");
+        if (ami) L(b == B_OCTUP ? "NEW 909 GROOVE" : "909 BREAKDOWN");
         else if (gen) L(b == B_OCTUP ? "A NEW 303 LINE" : "MUTATE THE LINE");
         else if (kbd) { L("THE KEYBOARD'S OCTAVE"); L("LFO + OCT: A TIE  ENV + OCT: A REST"); }
         else if (ui.view == V_HOME || ui.view == V_SONG) L(b == B_OCTUP ? "PATTERNS 17-32" : "PATTERNS 1-16");
@@ -2688,8 +2688,8 @@ static void button_tap(int b)
                 }
                 if (!ami_rng[pi])
                     ami_rng[pi] = ami909_new_seed(plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)pi << 19));
-                ami909_mutate(dp, cfg, &ami_rng[pi]);
-                say("909 GROOVE MUTATED", 0);
+                ami909_breakdown(dp, cfg, &ami_rng[pi]);
+                say("909 BREAKDOWN", 0);
             }
             mark_dirty();
         } else if (ui.view == V_GEN && is_303()) {
@@ -4136,7 +4136,7 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         *b = "SEL: ALL AS A LIST";
     } else if (ui.view == V_GEN && ui.part == PART_909) {
         *a = "OCT+: NEW GROOVE";
-        *b = "OCT-: MUTATE";
+        *b = "OCT-: BREAKDOWN";
         return C_AMB;
     } else if (ui.view == V_GEN) {
         *a = ui.gen_stale[bidx()] ? "OCT+: NEW LINE *" : "OCT+: NEW LINE";
