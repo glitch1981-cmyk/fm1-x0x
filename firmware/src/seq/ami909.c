@@ -49,94 +49,172 @@ uint32_t ami909_new_seed(uint32_t entropy)
     return s ? s : 1u;
 }
 
-static int style_anchor(int style, int step, int bar)
+static int on_mask(unsigned mask, int step)
 {
-    int q = step & 15;
-    switch (style) {
-    case AMI_BREAKBEAT: return q == 0 || q == 6 || q == 8 || q == 14;
-    case AMI_IDM:       return q == 0 || q == 8 || (bar & 1 && q == 14);
-    case AMI_MINIMAL:   return q == 0 || q == 8;
-    default:            return !(q & 3);
-    }
+    return (mask & (1u << (step & 15))) != 0u;
 }
 
-static void base_bar(dpart_t *p, const ami909_cfg_t *c, uint32_t *r, int bar, unsigned len)
+/* Each style has its own phrase grammar. The templates are deliberately
+ * different before probability-based ornamentation is added. */
+static void base_bar(dpart_t *p, const ami909_cfg_t *c, uint32_t *r,
+                     int bar, unsigned len)
 {
-    int s, q, style = c->style < AMI_NSTYLES ? c->style : AMI_TECHNO;
+    static const uint16_t techno_kick[] = {0x1111u, 0x1115u, 0x1511u, 0x1151u};
+    static const uint16_t break_kick[] = {0x4141u, 0x4441u, 0x4145u, 0x4541u};
+    static const uint16_t idm_kick[] = {0x0101u, 0x1101u, 0x0141u, 0x4101u};
+    static const uint16_t trance_kick[] = {0x1111u, 0x1111u, 0x1511u, 0x1115u};
+    static const uint16_t minimal_kick[] = {0x0101u, 0x0101u, 0x0105u, 0x0501u};
+    static const uint16_t techno_snare[] = {0x4444u, 0x4444u, 0x4444u, 0x4444u};
+    static const uint16_t break_snare[] = {0x1010u, 0x1010u, 0x1810u, 0x1018u};
+    static const uint16_t idm_snare[] = {0x0400u, 0x4400u, 0x0440u, 0x4004u};
+    static const uint16_t trance_snare[] = {0x4444u, 0x4444u, 0x4444u, 0x4444u};
+    static const uint16_t minimal_snare[] = {0x4000u, 0x0400u, 0x4400u, 0x0040u};
+    int style = c->style < AMI_NSTYLES ? c->style : AMI_TECHNO;
     unsigned den = c->density, gro = c->groove, evo = c->evolution;
-    unsigned variation = (evo * (unsigned)bar * 42u) / (127u * 3u); /* builds across bars 1..4 */
+    unsigned variant = rnd(r) & 3u;
+    unsigned evolve = (evo * (unsigned)bar) / 3u;
+    unsigned s;
 
-    for (s = 0; s < 16; s++) {
-        unsigned step = (unsigned)bar * 16u + (unsigned)s;
-        if (step >= len) break;
-        q = s & 15;
-        if (style_anchor(style, s, bar))
-            hit(p, BD, bar * 16 + s);
+    for (s = 0; s < 16u && (unsigned)bar * 16u + s < len; ++s) {
+        unsigned step = (unsigned)bar * 16u + s;
+        unsigned q = s & 15u;
+        unsigned kick_mask, snare_mask;
+        int kick = 0, snare = 0;
 
-        /* Core backbeat: a stable reference, with the style deciding its placement. */
+        switch (style) {
+        case AMI_BREAKBEAT:
+            kick_mask = break_kick[variant];
+            snare_mask = break_snare[variant];
+            break;
+        case AMI_IDM:
+            kick_mask = idm_kick[variant];
+            snare_mask = idm_snare[variant];
+            break;
+        case AMI_TRANCE:
+            kick_mask = trance_kick[variant];
+            snare_mask = trance_snare[variant];
+            break;
+        case AMI_MINIMAL:
+            kick_mask = minimal_kick[variant];
+            snare_mask = minimal_snare[variant];
+            break;
+        default:
+            kick_mask = techno_kick[variant];
+            snare_mask = techno_snare[variant];
+            break;
+        }
+
+        kick = on_mask(kick_mask, (int)q);
+        snare = on_mask(snare_mask, (int)q);
+
+        /* Evolution changes the phrase, not merely the probability of noise:
+         * later bars may swap a kick, add a pickup, or thin a repeated anchor. */
+        if (bar && evolve && q == 14u && chance(r, evolve / 2u))
+            kick = !kick;
+        if (bar && q == 2u && chance(r, evolve / 3u))
+            kick = 1;
+        if (bar && q == 12u && chance(r, evolve / 3u))
+            snare = !snare;
+
+        if (kick) hit(p, BD, (int)step);
+
+        if (snare) {
+            int voice = (style == AMI_TRANCE || style == AMI_TECHNO) ? CP : SD;
+            if (style == AMI_IDM && chance(r, 64u))
+                voice = (chance(r, 64u) ? RS : CP);
+            hit(p, voice, (int)step);
+        }
+
+        /* Style-specific timekeeping: breakbeat leans on shuffled-feeling
+         * broken hats; trance has a steady offbeat open hat; minimal leaves air. */
+        switch (style) {
+        case AMI_BREAKBEAT:
+            if ((q & 1u) && chance(r, 50u + den / 2u))
+                hit(p, CH, (int)step);
+            if ((q == 6u || q == 14u) && chance(r, 28u + den / 3u))
+                hit(p, OH, (int)step);
+            if ((q == 3u || q == 11u) && chance(r, 24u + gro / 3u))
+                hit(p, RS, (int)step);
+            break;
+        case AMI_IDM:
+            if (chance(r, 12u + den / 2u + evolve / 3u))
+                hit(p, CH, (int)step);
+            if (chance(r, 8u + den / 3u + evolve / 4u))
+                hit(p, (int)(rnd(r) % 5u) + LT, (int)step);
+            if (chance(r, 7u + den / 3u + evolve / 3u))
+                hit(p, (chance(r, 64u) ? RS : HT), (int)step);
+            if (chance(r, 5u + gro / 4u))
+                hit(p, (chance(r, 64u) ? OH : CR), (int)step);
+            break;
+        case AMI_TRANCE:
+            if ((q & 3u) == 2u && chance(r, 88u))
+                hit(p, OH, (int)step);
+            if (!(q & 1u) && chance(r, 58u + den / 3u))
+                hit(p, CH, (int)step);
+            if ((q == 7u || q == 15u) && chance(r, 16u + evo / 3u))
+                hit(p, RS, (int)step);
+            break;
+        case AMI_MINIMAL:
+            if ((q == 6u || q == 14u) && chance(r, 18u + den / 3u))
+                hit(p, CH, (int)step);
+            if ((q == 3u || q == 11u) && chance(r, 10u + gro / 3u))
+                hit(p, LT, (int)step);
+            if (q == 12u && chance(r, 16u + evo / 3u))
+                hit(p, CP, (int)step);
+            break;
+        default: /* TECHNO */
+            if (!(q & 1u) && chance(r, 52u + den / 3u))
+                hit(p, CH, (int)step);
+            if ((q == 2u || q == 10u) && chance(r, 18u + gro / 3u))
+                hit(p, OH, (int)step);
+            if ((q == 6u || q == 14u) && chance(r, 12u + evo / 3u))
+                hit(p, RS, (int)step);
+            break;
+        }
+
+        /* Secondary percussion is controlled by density and groove. Each
+         * style favours a different family, while rare rolls keep every voice
+         * reachable across a batch of generated patterns. */
         if (style == AMI_BREAKBEAT) {
-            if (q == 4 || q == 12) hit(p, SD, bar * 16 + s);
+            if ((q == 7u || q == 15u) && chance(r, 18u + gro / 3u))
+                hit(p, MT, (int)step);
+            if (chance(r, 3u + den / 16u))
+                hit(p, (int)(rnd(r) % 3u) + LT, (int)step);
         } else if (style == AMI_IDM) {
-            if (q == 4 || (q == 12 && chance(r, 52u + variation))) hit(p, (chance(r, 42) ? CP : SD), bar * 16 + s);
+            if (chance(r, 5u + den / 4u))
+                hit(p, (int)(rnd(r) % 3u) + MT, (int)step);
+        } else if (style == AMI_TRANCE) {
+            if (q == 15u && chance(r, 14u + evo / 3u))
+                hit(p, HT, (int)step);
+            if (chance(r, 2u + den / 20u))
+                hit(p, RS, (int)step);
         } else if (style == AMI_MINIMAL) {
-            if (q == 12 && chance(r, 28u + variation)) hit(p, CP, bar * 16 + s);
+            if (chance(r, 3u + den / 18u))
+                hit(p, (int)(rnd(r) % 3u) + LT, (int)step);
         } else {
-            if (q == 4 || q == 12) hit(p, CP, bar * 16 + s);
+            if ((q == 7u || q == 15u) && chance(r, 16u + gro / 3u))
+                hit(p, MT, (int)step);
+            if (chance(r, 3u + den / 18u))
+                hit(p, HT, (int)step);
         }
 
-        /* Closed hats are the clock; density opens them up from eighths to busier 16ths. */
-        if (!(q & 1) || chance(r, den / 2u + variation / 3u))
-            if (chance(r, 38u + den / 2u + variation))
-                hit(p, CH, bar * 16 + s);
+        /* Crash placement marks phrase boundaries; ride is style-weighted. */
+        if ((q == 0u || q == 8u) && chance(r, 5u + den / 12u + evo / 5u))
+            hit(p, CR, (int)step);
+        if (style == AMI_TRANCE) {
+            if ((q & 1u) && chance(r, 28u + den / 3u))
+                hit(p, RD, (int)step);
+        } else if (style == AMI_MINIMAL) {
+            if ((q == 0u || q == 8u) && chance(r, 8u + den / 5u))
+                hit(p, RD, (int)step);
+        } else if (chance(r, 5u + den / 5u + gro / 8u))
+            hit(p, RD, (int)step);
 
-        if ((q & 3) == 2 && chance(r, 28u + den / 2u + gro / 4u))
-            hit(p, OH, bar * 16 + s);
-
-        /* Cymbal voices are part of every style, not reserved for IDM mutations.
-         * Crashes mark phrase points; rides add a style/density-dependent pulse. */
-        if ((q == 0 || q == 8 || q == 12) &&
-            chance(r, 7u + den / 10u + evo / 5u + variation / 2u))
-            hit(p, CR, bar * 16 + s);
-        if ((!(q & 1) && chance(r, 9u + den / 4u + variation)) ||
-            ((q & 1) && chance(r, gro / 9u + variation / 3u)))
-            hit(p, RD, bar * 16 + s);
-
-        if (style == AMI_BREAKBEAT) {
-            if ((q == 3 || q == 11) && chance(r, 24u + den / 2u))
-                hit(p, SD, bar * 16 + s);
-            if ((q == 7 || q == 15) && chance(r, 18u + den / 3u))
-                hit(p, RS, bar * 16 + s);
-        } else if (style == AMI_IDM) {
-            if (chance(r, 8u + den / 2u + variation))
-                hit(p, (int)(rnd(r) % 5u) + LT, bar * 16 + s);
-            if (chance(r, 5u + den / 3u + variation))
-                hit(p, (chance(r, 64) ? RS : CP), bar * 16 + s);
-        } else {
-            if (chance(r, den / 5u + variation / 2u))
-                hit(p, (int)(rnd(r) % 3u) + LT, bar * 16 + s);
-            if (chance(r, den / 6u + variation / 2u))
-                hit(p, RS, bar * 16 + s);
-        }
-
-        /* Groove means rhythmic displacement, not a sound-engine timing change. */
-        if (gro && (q == 2 || q == 6 || q == 10 || q == 14) &&
-            chance(r, gro / 3u + variation / 2u)) {
-            if (style == AMI_BREAKBEAT || style == AMI_IDM)
-                hit(p, BD, bar * 16 + s);
-            else
-                hit(p, (chance(r, 70) ? CH : RS), bar * 16 + s);
-        }
-
-        if (style == AMI_TRANCE && (q & 1) == 0 && chance(r, 48u + den / 3u))
-            hit(p, CH, bar * 16 + s);
-
-        if (style == AMI_MINIMAL && q != 0 && q != 8 && chance(r, den / 10u))
-            hit(p, (chance(r, 70) ? CH : LT), bar * 16 + s);
-
-        if ((q == 0 || q == 8 || q == 4 || q == 12) && chance(r, 20u + evo / 5u))
-            accent(p, bar * 16 + s);
-        else if ((q & 1) && chance(r, gro / 5u))
-            accent(p, bar * 16 + s);
+        if ((q == 0u || q == 4u || q == 8u || q == 12u) &&
+            chance(r, 14u + evo / 3u))
+            accent(p, (int)step);
+        else if ((q & 1u) && chance(r, gro / 4u))
+            accent(p, (int)step);
     }
 }
 
