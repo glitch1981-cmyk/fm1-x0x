@@ -43,6 +43,39 @@ int main(void)
     rng = 0x87654321u;
     ami909_mutate(&a, &cfg, &rng);
     assert(a.len == NSTEPS);
-    puts("AMI 909: all 11 voices, five styles, deterministic 64-step generation and mutation OK");
+
+    /* BREAKDOWN is deterministic, preserves the opening bar and never invents kicks. */
+    {
+        dpart_t original, x, y;
+        uint32_t rx = 0x13579BDFu, ry = 0x13579BDFu;
+        unsigned v, w;
+        int changed = 0;
+        cfg.style = AMI_TECHNO;
+        cfg.groove = 96;
+        cfg.density = 108;
+        cfg.evolution = 112;
+        memset(&original, 0, sizeof original);
+        ami909_generate(&original, &cfg, 0x2468ACE1u);
+        x = original;
+        y = original;
+        ami909_breakdown(&x, &cfg, &rx);
+        ami909_breakdown(&y, &cfg, &ry);
+        assert(x.len == NSTEPS);
+        assert(memcmp(&x, &y, sizeof x) == 0);
+        assert(rx == ry);
+        for (v = 0; v < NDRUM; ++v) {
+            assert(x.hit[v][0] == original.hit[v][0]);
+            assert((x.hit[v][1] & 0x0000FFFFu) == (original.hit[v][1] & 0x0000FFFFu));
+        }
+        assert(x.accent[0] == original.accent[0]);
+        for (w = 0; w < NSW; ++w)
+            assert((x.hit[0][w] & ~original.hit[0][w]) == 0u);
+        for (v = 0; v < NDRUM; ++v)
+            for (w = 0; w < NSW; ++w)
+                if (x.hit[v][w] != original.hit[v][w]) changed = 1;
+        assert(changed);
+    }
+
+    puts("AMI 909: 11 voices, five styles, deterministic groove and breakdown OK");
     return 0;
 }
