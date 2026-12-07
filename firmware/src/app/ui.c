@@ -719,8 +719,13 @@ static void pref_value_of(pref_t r, int v, char *num, char *unit)
     }
     case R_SWING: put_i(num, 50 + v / 4); put_s(unit, "%"); return;
     case R_AMI:
-        put_i(num, v);
-        if (r.c != 3) put_s(unit, "%");
+        if (r.c == 3) {
+            unsigned style = (unsigned)v;
+            put_s(num, AMI_STYLE_NAMES[style < AMI_NSTYLES ? style : AMI_TIGHT]);
+        } else {
+            put_i(num, v);
+            put_s(unit, "%");
+        }
         return;
     case R_GEN:
         if (r.c == G_OCTS || r.c == G_BASE)
