@@ -5,14 +5,14 @@
 #include <stdint.h>
 #include "pattern.h"
 
-enum { AMI_TECHNO, AMI_BREAKBEAT, AMI_IDM, AMI_TRANCE, AMI_MINIMAL, AMI_NSTYLES };
+enum { AMI_TIGHT, AMI_ROLLING, AMI_POLYRHYTHM, AMI_SPARSE, AMI_FREE, AMI_NSTYLES };
 extern const char *const AMI_STYLE_NAMES[AMI_NSTYLES];
 
 typedef struct {
-    uint8_t groove;       /* 0..127: syncopation and offbeat emphasis */
-    uint8_t density;      /* 0..127: secondary events */
-    uint8_t evolution;    /* 0..127: variation across four bars / mutation depth */
-    uint8_t style;        /* AMI_* */
+    uint8_t groove;       /* 0..127: straight kick -> syncopated / broken kick */
+    uint8_t density;      /* 0..127: event population across supporting voices */
+    uint8_t evolution;    /* 0..127: phrase development and mutation depth */
+    uint8_t style;        /* AMI_* non-genre accompaniment character */
 } ami909_cfg_t;
 
 void ami909_defaults(ami909_cfg_t *cfg);
