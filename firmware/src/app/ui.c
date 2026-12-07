@@ -2653,6 +2653,10 @@ static void button_tap(int b)
                 ami909_generate(dp, cfg, ami_rng[pi]);
                 say("NEW 909 GROOVE", 0);
             } else {
+                if (!part_used(pat_of(PART_909), PART_909)) {
+                    warn("NO GROOVE: OCT+ FIRST", 0);
+                    break;
+                }
                 if (!ami_rng[pi])
                     ami_rng[pi] = ami909_new_seed(plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)pi << 19));
                 ami909_mutate(dp, cfg, &ami_rng[pi]);
