@@ -144,7 +144,7 @@ int main(void)
         ami909_live_generate(&live, 7, &lc, 0xAABBCCDDu);
         assert(live.len == 64u);
         for (voice = 0; voice < NDRUM; ++voice)
-            if (voice != CH)
+            if (voice != 7)
                 assert(memcmp(live.hit[voice], before.hit[voice], sizeof live.hit[voice]) == 0);
         lc.density = 0u;
         ami909_live_generate(&live, 7, &lc, 0xAABBCCDDu);
