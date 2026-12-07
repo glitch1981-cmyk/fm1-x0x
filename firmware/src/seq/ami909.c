@@ -305,12 +305,14 @@ void ami909_live_generate(dpart_t *p, int voice, const ami909_live_cfg_t *c, uin
     p->len = (uint8_t)len;
 }
 
-void ami909_live_breakdown(dpart_t *p, int voice, const ami909_live_cfg_t *c)
+void ami909_live_breakdown(dpart_t *p, int voice, ami909_live_cfg_t *c)
 {
     unsigned len = p->len, step;
     uint32_t keep[NSW] = {0u, 0u};
     if (voice < 0 || voice >= NDRUM || !c) return;
     if (len < 1u || len > NSTEPS) len = 16u;
+    /* Each press moves down one density tier; repeated presses reach silence. */
+    c->density = c->density > 24u ? (uint8_t)(c->density - 24u) : 0u;
     for (step = 0; step < len; ++step) {
         unsigned q = step & 15u;
         int core = 0;
