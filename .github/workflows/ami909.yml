@@ -6,6 +6,7 @@ on:
     paths:
       - "firmware/src/seq/ami909.c"
       - "firmware/src/seq/ami909.h"
+      - "firmware/src/app/ui.c"
       - "firmware/src/seq/pattern.h"
       - "tests/host/ami909_test.c"
       - ".github/workflows/ami909.yml"
@@ -13,6 +14,7 @@ on:
     paths:
       - "firmware/src/seq/ami909.c"
       - "firmware/src/seq/ami909.h"
+      - "firmware/src/app/ui.c"
       - "firmware/src/seq/pattern.h"
       - "tests/host/ami909_test.c"
       - ".github/workflows/ami909.yml"
