@@ -64,10 +64,10 @@ static void base_bar(dpart_t *p, const ami909_cfg_t *c, uint32_t *r,
     static const uint16_t idm_kick[] = {0x0101u, 0x1101u, 0x0141u, 0x4101u};
     static const uint16_t trance_kick[] = {0x1111u, 0x1111u, 0x1511u, 0x1115u};
     static const uint16_t minimal_kick[] = {0x0101u, 0x0101u, 0x0105u, 0x0501u};
-    static const uint16_t techno_snare[] = {0x4444u, 0x4444u, 0x4444u, 0x4444u};
+    static const uint16_t techno_snare[] = {0x1010u, 0x1010u, 0x1010u, 0x1010u};
     static const uint16_t break_snare[] = {0x1010u, 0x1010u, 0x1810u, 0x1018u};
     static const uint16_t idm_snare[] = {0x0400u, 0x4400u, 0x0440u, 0x4004u};
-    static const uint16_t trance_snare[] = {0x4444u, 0x4444u, 0x4444u, 0x4444u};
+    static const uint16_t trance_snare[] = {0x1010u, 0x1010u, 0x1010u, 0x1010u};
     static const uint16_t minimal_snare[] = {0x4000u, 0x0400u, 0x4400u, 0x0040u};
     int style = c->style < AMI_NSTYLES ? c->style : AMI_TECHNO;
     unsigned den = c->density, gro = c->groove, evo = c->evolution;
