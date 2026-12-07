@@ -37,6 +37,7 @@ seq_test() {
     $OUT/seq_test
 }
 run sequencer seq_test
+run ami909 sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/seq -o $OUT/ami909_test tests/host/ami909_test.c firmware/src/seq/ami909.c && $OUT/ami909_test"
 run encoder sh -c "$CC -O2 -w -Ifirmware/hal -o $OUT/encoder_test tests/host/encoder_test.c && $OUT/encoder_test"
 run bass303_lite sh -c "$CC -std=c99 -O2 -ffp-contract=off -w -Ifirmware/src/dsp -Ifirmware/src -o $OUT/bass303_lite_test tests/host/bass303_lite_test.c firmware/src/dsp/bass303.c -lm && $OUT/bass303_lite_test"
 run bass303_drive sh -c "$CC -std=c99 -O2 -ffp-contract=off -w -Ifirmware/src/dsp -Ifirmware/src -o $OUT/bass303_drive_test tests/host/bass303_drive_test.c firmware/src/dsp/bass303.c -lm && $OUT/bass303_drive_test"
