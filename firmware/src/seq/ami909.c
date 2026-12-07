@@ -90,6 +90,15 @@ static void base_bar(dpart_t *p, const ami909_cfg_t *c, uint32_t *r, int bar)
         if ((q & 3) == 2 && chance(r, 28u + den / 2u + gro / 4u))
             hit(p, OH, bar * 16 + s);
 
+        /* Cymbal voices are part of every style, not reserved for IDM mutations.
+         * Crashes mark phrase points; rides add a style/density-dependent pulse. */
+        if ((q == 0 || q == 8 || q == 12) &&
+            chance(r, 7u + den / 10u + evo / 5u + variation / 2u))
+            hit(p, CR, bar * 16 + s);
+        if ((!(q & 1) && chance(r, 9u + den / 4u + variation)) ||
+            ((q & 1) && chance(r, gro / 9u + variation / 3u)))
+            hit(p, RD, bar * 16 + s);
+
         if (style == AMI_BREAKBEAT) {
             if ((q == 3 || q == 11) && chance(r, 24u + den / 2u))
                 hit(p, SD, bar * 16 + s);
@@ -131,11 +140,11 @@ static void base_bar(dpart_t *p, const ami909_cfg_t *c, uint32_t *r, int bar)
 
 static int mutate_voice(uint32_t *r, int style)
 {
-    static const uint8_t techno[] = {SD, RS, CP, CH, OH};
-    static const uint8_t breakbeat[] = {SD, RS, CP, CH};
+    static const uint8_t techno[] = {SD, RS, CP, CH, OH, CR, RD};
+    static const uint8_t breakbeat[] = {SD, RS, CP, CH, CR, RD};
     static const uint8_t idm[] = {SD, LT, MT, HT, RS, CP, CH, OH, CR, RD};
-    static const uint8_t trance[] = {CP, CH, OH, RS};
-    static const uint8_t minimal[] = {LT, RS, CP, CH};
+    static const uint8_t trance[] = {CP, CH, OH, RS, CR, RD};
+    static const uint8_t minimal[] = {LT, RS, CP, CH, CR, RD};
     const uint8_t *set = techno;
     unsigned n = sizeof techno;
     switch (style) {
