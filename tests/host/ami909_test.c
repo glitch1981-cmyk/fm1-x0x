@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include "ami909.h"
 
 int main(void)
@@ -9,7 +10,7 @@ int main(void)
     ami909_cfg_t cfg;
     dpart_t a, b;
     uint32_t seed, rng;
-    unsigned style, voice, word, step;
+    unsigned style, voice, word;
     uint32_t seen[AMI_NSTYLES] = {0};
 
     ami909_defaults(&cfg);
@@ -19,6 +20,8 @@ int main(void)
         cfg.density = 112;
         cfg.evolution = 110;
         for (seed = 1; seed <= 64; ++seed) {
+            memset(&a, 0, sizeof a);
+            memset(&b, 0, sizeof b);
             ami909_generate(&a, &cfg, seed);
             ami909_generate(&b, &cfg, seed);
             assert(a.len == NSTEPS);
@@ -40,11 +43,6 @@ int main(void)
     rng = 0x87654321u;
     ami909_mutate(&a, &cfg, &rng);
     assert(a.len == NSTEPS);
-    for (voice = 0; voice < NDRUM; ++voice)
-        for (word = 0; word < NSW; ++word)
-            for (step = 0; step < 32; ++step)
-                assert((a.hit[voice][word] & (1u << step)) == 0 ||
-                       (a.hit[voice][word] & (1u << step)) != 0);
     puts("AMI 909: all 11 voices, five styles, deterministic 64-step generation and mutation OK");
     return 0;
 }
