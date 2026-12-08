@@ -46,31 +46,62 @@ void tb3po_defaults(tb3po_cfg_t *g, uint32_t seed)
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-/* Generated ties are stored in playback order. Random and ping-pong directions cannot
- * promise a fixed run of steps from a static pattern, so leave those as single-step notes. */
+/* Generated ties follow the part's playback order. Random and ping-pong directions
+ * cannot promise a fixed run from a static pattern, so those keep single-step notes. */
+static int playback_pos(int i, int len, int dir)
+{
+    return dir == DIR_REV ? len - 1 - i : i;
+}
+
 static void add_ties(bpart_t *b, uint32_t *r)
 {
-    int len = clampi(b->len, 1, NSTEPS), dir = b->dir & 3, i = 0;
+    int len = clampi(b->len, 1, NSTEPS), dir = b->dir & 3, last = -1;
+    int i, wrap_len = 1, remaining;
     if (dir != DIR_FWD && dir != DIR_REV)
         return;
-    while (i < len) {
-        int p = dir == DIR_REV ? len - 1 - i : i;
-        int n, j, made = 1;
-        if (bstep_gate(&b->step[p]) != G_NOTE || (b->step[p].flags & BS_SLIDE)) {
-            i++;
-            continue;
+    for (i = 0; i < len; i++) {
+        int p = playback_pos(i, len, dir);
+        if (bstep_gate(&b->step[p]) == G_NOTE)
+            last = i;                               /* the last note may tie across the pattern boundary */
+    }
+    if (last < 0)
+        return;
+    {
+        int p = playback_pos(last, len, dir);
+        if (!(b->step[p].flags & BS_SLIDE)) {
+            int n = 1 + (int)(rng_f(r) * 4.0f);
+            if (n > len)
+                n = len;
+            for (i = 1; i < n; i++) {
+                int q = playback_pos((last + i) % len, len, dir);
+                if (b->step[q].flags & BS_SLIDE)
+                    break;                          /* never erase a slide target */
+                b->step[q].flags = (uint8_t)((b->step[q].flags & ~BS_GATE_MASK) | G_TIE);
+                wrap_len++;
+            }
         }
-        n = 1 + (int)(rng_f(r) * 4.0f);
-        if (n > len - i)
-            n = len - i;
-        for (j = 1; j < n; j++) {
-            int q = dir == DIR_REV ? len - 1 - (i + j) : i + j;
-            if (b->step[q].flags & BS_SLIDE)
-                break;                              /* never erase a slide target */
-            b->step[q].flags = (uint8_t)((b->step[q].flags & ~BS_GATE_MASK) | G_TIE);
-            made++;
+    }
+    i = (last + wrap_len) % len;                    /* first step not reserved by the boundary note */
+    remaining = len - wrap_len;
+    while (remaining > 0) {
+        int p = playback_pos(i, len, dir);
+        if (bstep_gate(&b->step[p]) == G_NOTE && !(b->step[p].flags & BS_SLIDE)) {
+            int n = 1 + (int)(rng_f(r) * 4.0f), j, made = 1;
+            if (n > remaining)
+                n = remaining;
+            for (j = 1; j < n; j++) {
+                int q = playback_pos((i + j) % len, len, dir);
+                if (b->step[q].flags & BS_SLIDE)
+                    break;
+                b->step[q].flags = (uint8_t)((b->step[q].flags & ~BS_GATE_MASK) | G_TIE);
+                made++;
+            }
+            i = (i + made) % len;
+            remaining -= made;
+        } else {
+            i = (i + 1) % len;
+            remaining--;
         }
-        i += made;
     }
 }
 
