@@ -5,6 +5,8 @@
 #include <string.h>
 #include "ami909.h"
 
+enum { BD, SD, LT, MT, HT, RS, CP, CH, OH, CR, RD };
+
 static unsigned count(const uint32_t *mask, unsigned len)
 {
     unsigned n = 0, s;
