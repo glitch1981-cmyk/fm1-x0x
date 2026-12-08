@@ -18,7 +18,7 @@
 
 enum { RATE_16, RATE_16T, RATE_32, RATE_8T, NRATES };      /* step length */
 enum { DIR_FWD, DIR_REV, DIR_PINGPONG, DIR_RANDOM, NDIRS };  /* 303 playback direction */
-enum { G_REST, G_NOTE, G_TIE };                             /* 303 step gate */
+enum { G_REST, G_NOTE, G_TIE };                             /* 303 gate; TB-3PO uses TIE for generated 1-4-step notes */
 
 /* 303 step: one byte of note, one of flags */
 #define BS_GATE_MASK 0x03u
