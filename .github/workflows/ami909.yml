@@ -2,7 +2,7 @@ name: AMI 909 host tests
 
 on:
   push:
-    branches: [ami-909-arp]
+    branches: [ami-909-arp, ami-909-cleanup]
     paths:
       - "firmware/src/seq/ami909.c"
       - "firmware/src/seq/ami909.h"
