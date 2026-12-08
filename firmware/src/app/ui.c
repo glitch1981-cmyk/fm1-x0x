@@ -221,13 +221,19 @@ static uint8_t ami_live_pat = 0xFFu;
 static ami909_cfg_t *ami_cfg_for(int pat)
 {
     uint32_t v;
+    unsigned style;
     if (pat < 0 || pat >= NPAT)
         pat = 0;
     v = (uint32_t)proj.pat[pat].ami_cfg[0] |
         (uint32_t)proj.pat[pat].ami_cfg[1] << 8 |
         (uint32_t)proj.pat[pat].ami_cfg[2] << 16;
-    ami_cfg.groove = (uint8_t)(v & 127u);
-    ami_cfg.density = (uint8_t)((v >> 7) & 127u);
+    style = (v >> 21) & 7u;
+    if (style == 0u || style > 5u) {
+        ami909_defaults(&ami_cfg);
+    } else {
+        ami_cfg.groove = (uint8_t)(v & 127u);
+        ami_cfg.density = (uint8_t)((v >> 7) & 127u);
+    }
     return &ami_cfg;
 }
 
