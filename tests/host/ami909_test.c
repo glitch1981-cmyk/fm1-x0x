@@ -75,14 +75,25 @@ int main(void)
         assert(offbeats > 0u);
     }
 
-    /* 16, 32 and 64 steps stay inside the selected pattern length. */
+    /* Every lane at 16/32/64 steps: non-empty, deterministic, bounded, isolated. */
     for (len = 16u; len <= 64u; len *= 2u) {
-        memset(&live, 0, sizeof live);
-        live.len = (uint8_t)len;
-        cfg.groove = 72u; cfg.density = 110u; cfg.shift = 0; cfg.feel = 48u;
-        ami909_live_generate(&live, CH, &cfg, 0x12345678u);
-        for (step = len; step < NSTEPS; ++step)
-            assert(!sm_get(live.hit[CH], (int)step));
+        for (voice = 0; voice < NDRUM; ++voice) {
+            dpart_t again;
+            memset(&live, 0, sizeof live);
+            memset(&again, 0, sizeof again);
+            live.len = again.len = (uint8_t)len;
+            cfg.groove = 72u; cfg.density = 110u; cfg.shift = 0; cfg.feel = 48u;
+            ami909_live_generate(&live, (int)voice, &cfg, 0x12345678u + voice);
+            ami909_live_generate(&again, (int)voice, &cfg, 0x12345678u + voice);
+            assert(live.len == len);
+            assert(sm_any(live.hit[voice]));
+            assert(memcmp(live.hit[voice], again.hit[voice], sizeof live.hit[voice]) == 0);
+            for (other = 0; other < NDRUM; ++other) {
+                if (other != voice) assert(!sm_any(live.hit[other]));
+                for (step = len; step < NSTEPS; ++step)
+                    assert(!sm_get(live.hit[other], (int)step));
+            }
+        }
     }
 
     /* Zero density clears only the selected lane, not accents or other voices. */
