@@ -210,7 +210,7 @@ static const x0x_param_t AMI_P[4] = {
     {"GROOVE", 127, 24, 0}, {"DENSITY", 127, 58, 0}, {"SHIFT", 127, 64, 0},
     {"FEEL", 127, 0, 0},
 };
-static ami909_cfg_t ami_cfg;              /* legacy pattern defaults, read only */
+static ami909_cfg_t ami_cfg;              /* legacy packed pattern defaults */
 /* One compact live state for the currently selected 909 pattern: 11 lanes,
  * not 32 x 11. The drum masks themselves remain stored in each pattern. */
 static ami909_live_cfg_t ami_live_cfg[NDRUM];
@@ -221,25 +221,18 @@ static uint8_t ami_live_pat = 0xFFu;
 static ami909_cfg_t *ami_cfg_for(int pat)
 {
     uint32_t v;
-    unsigned style;
     if (pat < 0 || pat >= NPAT)
         pat = 0;
     v = (uint32_t)proj.pat[pat].ami_cfg[0] |
         (uint32_t)proj.pat[pat].ami_cfg[1] << 8 |
         (uint32_t)proj.pat[pat].ami_cfg[2] << 16;
-    style = (v >> 21) & 7u;
-    if (!style) {
+    ami_cfg.groove = (uint8_t)(v & 127u);
+    ami_cfg.density = (uint8_t)((v >> 7) & 127u);
+    if (ami_cfg.groove > 127u || ami_cfg.density > 127u)
         ami909_defaults(&ami_cfg);
-    } else {
-        ami_cfg.groove = (uint8_t)(v & 127u);
-        ami_cfg.density = (uint8_t)((v >> 7) & 127u);
-        ami_cfg.evolution = (uint8_t)((v >> 14) & 127u);
-        ami_cfg.style = (uint8_t)(style - 1u);
-        if (ami_cfg.style >= AMI_NSTYLES)
-            ami909_defaults(&ami_cfg);
-    }
     return &ami_cfg;
 }
+
 static uint32_t ami_live_seed_value(int pat, int voice)
 {
     return ami909_new_seed(0xA1900001u ^ ((uint32_t)pat << 12) ^
