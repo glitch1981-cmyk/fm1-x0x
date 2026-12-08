@@ -800,6 +800,64 @@ static void test_break_clock(void)
 }
 
 /* ---- TB-3PO against schwung-tb3po: include its plugin source and call its generator */
+/* Generated notes are 1-4 steps long, in either forward or reverse playback order.
+ * Mutation must leave the same invariant: no orphan TIE and no run longer than four. */
+static int check_generated_ties(const bpart_t *b, int *ties)
+{
+    int len = b->len, dir = b->dir & 3, i = 0;
+    *ties = 0;
+    if (dir != DIR_FWD && dir != DIR_REV) {
+        for (i = 0; i < len; i++)
+            if (bstep_gate(&b->step[i]) == G_TIE)
+                return 0;
+        return 1;
+    }
+    for (i = 0; i < len;) {
+        int p = dir == DIR_REV ? len - 1 - i : i;
+        int n = 1;
+        if (bstep_gate(&b->step[p]) == G_TIE)
+            return 0;
+        if (bstep_gate(&b->step[p]) == G_NOTE) {
+            while (i + n < len) {
+                int q = dir == DIR_REV ? len - 1 - (i + n) : i + n;
+                if (bstep_gate(&b->step[q]) != G_TIE)
+                    break;
+                n++;
+            }
+            if (n > 4)
+                return 0;
+            *ties += n - 1;
+        }
+        i += n;
+    }
+    return 1;
+}
+
+static void test_tb3po_note_lengths(void)
+{
+    int dir, seed, total_ties = 0;
+    for (dir = DIR_FWD; dir <= DIR_REV; dir++)
+        for (seed = 1; seed <= 128; seed++) {
+            bpart_t b;
+            uint32_t rng = (uint32_t)seed * 7919u;
+            int ties = 0;
+            memset(&b, 0, sizeof b);
+            b.len = 16;
+            b.dir = (uint8_t)dir;
+            tb3po_defaults(&b.gen, rng);
+            b.gen.density = 100;
+            b.gen.slide = 0;
+            tb3po_generate(&b);
+            CHECK(check_generated_ties(&b, &ties), "generated tie run invalid (dir %d seed %d)", dir, seed);
+            total_ties += ties;
+            tb3po_mutate(&b, &rng);
+            CHECK(check_generated_ties(&b, &ties), "mutated tie run invalid (dir %d seed %d)", dir, seed);
+            total_ties += ties;
+        }
+    CHECK(total_ties > 1000, "too few generated ties: %d", total_ties);
+    printf("  TB-3PO generated and mutated note lengths 1-4, forward/reverse: checked (%d ties)\\n", total_ties);
+}
+
 #ifdef REF_TB3PO
 #define move_plugin_init_v2 ref_move_plugin_init_v2
 #define slot_init_defaults ref_slot_init_defaults
@@ -834,8 +892,11 @@ static void test_tb3po_matches_reference(void)
             tb3po_generate(&b);
             for (i = 0; i < len; i++) {
                 int rk = ref.steps[i], gate = bstep_gate(&b.step[i]);
-                int kind = gate == G_REST ? 0 : (b.step[i].flags & BS_SLIDE) ? 3 : (b.step[i].flags & BS_ACCENT) ? 2 : 1;
-                int ok = rk == kind;
+                int kind, ok;
+                if (gate == G_TIE)
+                    continue;                          /* the new length layer overlays, but does not alter, the base line */
+                kind = gate == G_REST ? 0 : (b.step[i].flags & BS_SLIDE) ? 3 : (b.step[i].flags & BS_ACCENT) ? 2 : 1;
+                ok = rk == kind;
                 if (ok && kind)
                     ok = b.step[i].note == note_for_step(&ref, i);
                 same += ok;
@@ -889,6 +950,7 @@ int main(void)
     test_ext_cue_together();
     test_ext_tempo_steady();
     test_break_clock();
+    test_tb3po_note_lengths();
     test_transport_batch();
 #ifdef REF_TB3PO
     test_tb3po_matches_reference();
