@@ -1,4 +1,4 @@
-name: AMI 909 host tests
+name: AMI 909 host tests # cleanup validation
 
 on:
   push:
