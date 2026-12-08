@@ -46,6 +46,34 @@ void tb3po_defaults(tb3po_cfg_t *g, uint32_t seed)
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
+/* Generated ties are stored in playback order. Random and ping-pong directions cannot
+ * promise a fixed run of steps from a static pattern, so leave those as single-step notes. */
+static void add_ties(bpart_t *b, uint32_t *r)
+{
+    int len = clampi(b->len, 1, NSTEPS), dir = b->dir & 3, i = 0;
+    if (dir != DIR_FWD && dir != DIR_REV)
+        return;
+    while (i < len) {
+        int p = dir == DIR_REV ? len - 1 - i : i;
+        int n, j, made = 1;
+        if (bstep_gate(&b->step[p]) != G_NOTE || (b->step[p].flags & BS_SLIDE)) {
+            i++;
+            continue;
+        }
+        n = 1 + (int)(rng_f(r) * 4.0f);
+        if (n > len - i)
+            n = len - i;
+        for (j = 1; j < n; j++) {
+            int q = dir == DIR_REV ? len - 1 - (i + j) : i + j;
+            if (b->step[q].flags & BS_SLIDE)
+                break;                              /* never erase a slide target */
+            b->step[q].flags = (uint8_t)((b->step[q].flags & ~BS_GATE_MASK) | G_TIE);
+            made++;
+        }
+        i += made;
+    }
+}
+
 static uint8_t note_of(const tb3po_cfg_t *g, int degree, int oct)
 {
     const scale_t *sc = &SCALES[g->scale < TB3PO_NSCALES ? g->scale : 0];
@@ -108,6 +136,7 @@ void tb3po_generate(bpart_t *b)
         b->step[0].note = note_of(g, 0, 0);
         b->step[0].flags = G_NOTE;
     }
+    add_ties(b, &r);
 }
 
 void tb3po_mutate(bpart_t *b, uint32_t *rng)
@@ -116,6 +145,9 @@ void tb3po_mutate(bpart_t *b, uint32_t *rng)
     const scale_t *sc = &SCALES[g->scale < TB3PO_NSCALES ? g->scale : 0];
     int range = clampi(g->oct_range, 1, 3), len = clampi(b->len, 1, NSTEPS), i;
     uint32_t r = *rng ? *rng : (g->seed ? g->seed : 1);
+    for (i = 0; i < len; i++)
+        if (bstep_gate(&b->step[i]) == G_TIE)
+            b->step[i].flags = (uint8_t)((b->step[i].flags & ~BS_GATE_MASK) | G_NOTE);
     for (i = 0; i < len; i++) {
         if (rng_f(&r) >= 0.25f)
             continue;
@@ -134,6 +166,7 @@ void tb3po_mutate(bpart_t *b, uint32_t *rng)
         if ((b->step[i].flags & BS_SLIDE) && bstep_gate(&b->step[nx]) == G_REST)
             b->step[i].flags = G_NOTE;
     }
+    add_ties(b, &r);
     *rng = r;
 }
 
