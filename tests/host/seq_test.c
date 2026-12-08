@@ -855,7 +855,7 @@ static void test_tb3po_note_lengths(void)
             total_ties += ties;
         }
     CHECK(total_ties > 1000, "too few generated ties: %d", total_ties);
-    printf("  TB-3PO generated and mutated note lengths 1-4, forward/reverse: checked (%d ties)\\n", total_ties);
+    printf("  TB-3PO generated and mutated note lengths 1-4, forward/reverse: checked (%d ties)\n", total_ties);
 }
 
 #ifdef REF_TB3PO
