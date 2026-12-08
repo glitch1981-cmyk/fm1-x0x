@@ -228,8 +228,6 @@ static ami909_cfg_t *ami_cfg_for(int pat)
         (uint32_t)proj.pat[pat].ami_cfg[2] << 16;
     ami_cfg.groove = (uint8_t)(v & 127u);
     ami_cfg.density = (uint8_t)((v >> 7) & 127u);
-    if (ami_cfg.groove > 127u || ami_cfg.density > 127u)
-        ami909_defaults(&ami_cfg);
     return &ami_cfg;
 }
 
