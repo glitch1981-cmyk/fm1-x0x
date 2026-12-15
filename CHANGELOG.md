@@ -2,6 +2,15 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — FM6 live MIDI integration in X0X engine
+
+- Added the FM6 part state and mono scratch buffer to `engine.c`; initialized it with the audio engine and render it inside each audio subspan.
+- Mixed FM6 centered into the shared dry buses before FX; added the `PR_FM6` profiler stage and PERF label.
+- Added queued live note-on/off/all-notes-off APIs, factory/custom patch publication APIs and USB/DIN MIDI input routing on zero-based channel 5 by default (configurable/disableable).
+- Added `dsp/fm6.c` to optimized target DSP compilation.
+- Replaced the provisional 1/6 scale with Felucca-Engines `VOICE_FS=24000` and the original Q24 output conversion. Hardware calibration remains outstanding.
+- Sequencer pattern integration, mixer controls/sends/meters, patch persistence/editor, MIDI channel persistence and full target build remain outstanding. Host CI does not compile the platform-dependent `engine.c`.
+
 ## 2026-12-15 — FM6 standalone six-voice part renderer
 
 - Added `firmware/src/dsp/fm6.h` / `fm6.c`: six-voice allocation/stealing, note events, INIT/eight factory patches, patch sanitization and two-buffer patch publication.
