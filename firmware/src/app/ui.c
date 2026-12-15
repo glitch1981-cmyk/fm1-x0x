@@ -283,6 +283,26 @@ static const x0x_param_t *pref_desc(pref_t r)
     case R_BRATE: return &SEQ_P[SQ_BRATE];
     case R_BDIR: return &SEQ_P[SQ_BDIR];
     case R_BTRANS: return &SEQ_P[SQ_BTRANS];
+    case R_FM6_LEN: return &SEQ_P[SQ_BLEN];
+    case R_FM6_RATE: return &SEQ_P[SQ_BRATE];
+    case R_FM6_DIR: return &SEQ_P[SQ_BDIR];
+    case R_FM6_TRANS: return &SEQ_P[SQ_BTRANS];
+    case R_FM6_NOTE: return &FM6_NOTE_P;
+    case R_FM6_VEL: return &FM6_VEL_P;
+    case R_FM6_GATE: return &FM6_GATE_P;
+    case R_FM6_FACTORY: return &FM6_FACTORY_P;
+    case R_FM6_PATCH: {
+        static x0x_param_t d = {"PATCH", 127, 0, 0};
+        d.name = "PATCH";
+        d.max = 127;
+        if (r.c == FM6_FP_ALG) { d.name = "ALGORITHM"; d.max = 31; }
+        else if (r.c == FM6_FP_FB) { d.name = "FEEDBACK"; d.max = 7; }
+        else if (r.c == FM6_FP_TRNSP) { d.name = "TRANSPOSE"; d.max = 48; }
+        else if (r.c == FM6_FP_LPMD || r.c == FM6_FP_LAMD) { d.name = r.c == FM6_FP_LPMD ? "PITCH MOD" : "AMP MOD"; d.max = 99; }
+        else if (r.c == FM6_FP_LFW) { d.name = "LFO WAVE"; d.max = 5; }
+        else if (r.c == FM6_FP_LPMS) { d.name = "PITCH SENS"; d.max = 7; }
+        return &d;
+    }
     case R_BRKSLOT: {
         static x0x_param_t d = {"LOOP", 0, 0, 0};
         d.max = (uint8_t)(engine_brk_nslots() - 1);
