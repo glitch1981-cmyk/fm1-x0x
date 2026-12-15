@@ -29,6 +29,7 @@ static const uint8_t STREAM_OBJ[] = {OBJ_PAT0, OBJ_PAT1, OBJ_SONG, OBJ_MOTION};
 #define RAW_OFF __builtin_offsetof(project_t, pat)
 #define RAW_LEN (sizeof(project_t) - RAW_OFF)   /* the patterns and the arrangement, contiguous */
 typedef char raw_fits[(RAW_LEN < 0xFFFFu) ? 1 : -1];
+typedef char sound_obj_fits[(sizeof(sound_t) + 4u <= PLAT_STORE_MAX) ? 1 : -1];
 typedef char raw_contiguous[(__builtin_offsetof(project_t, arr) == RAW_OFF + sizeof proj.pat) ? 1 : -1];
 
 static void arrange_defaults(void);
@@ -585,6 +586,22 @@ void project_apply_cc(void)
 {
     engine_cc_config(proj.set.cc_out <= CC_OUT_ALL ? proj.set.cc_out : CC_OUT_OFF,
                      !proj.set.mix_ch ? 0 : proj.set.mix_ch > 16 ? SEQ_CH_OFF : proj.set.mix_ch - 1);
+}
+
+
+int project_fm6_factory(int index)
+{
+    if (!engine_fm6_factory_patch(index, proj.sound.fm6_patch))
+        return 0;
+    engine_fm6_patch_set(proj.sound.fm6_patch);
+    return 1;
+}
+
+void project_fm6_patch_set(const uint8_t patch[155])
+{
+    memcpy(proj.sound.fm6_patch, patch, sizeof proj.sound.fm6_patch);
+    engine_fm6_patch_set(proj.sound.fm6_patch);
+    engine_fm6_patch_copy(proj.sound.fm6_patch);  /* retain the sanitized audio snapshot */
 }
 
 /* 0 = saved and verified; -7 = the patterns, song and motion do not fit (nothing was written) */
