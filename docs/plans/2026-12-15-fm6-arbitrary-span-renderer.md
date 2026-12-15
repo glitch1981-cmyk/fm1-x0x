@@ -228,3 +228,16 @@ Added `firmware/src/dsp/fm6_pitch.h` with source-derived integer helpers:
 - Added `tests/host/fm6_pitch_test.c` and registered it in `tests/run_tests.sh`.
 
 These are standalone primitives only. Factory table generation, patch decode/sanitization, integration with envelope/LFO/voice state and arbitrary-span rendering remain outstanding. The tests have not been executed in this environment.
+
+
+## FM6 per-voice control preparation — 2026-12-15
+
+Added `firmware/src/dsp/fm6_voice.h` to assemble the previously isolated envelope and pitch primitives into Felucca-derived per-voice control state:
+
+- Added the per-voice six-operator state, base pitches, feedback history, pitch envelope, key state and DC-blocker state.
+- Ported note initialization, fresh/retrigger phase and feedback behavior, per-operator envelope initialization, ratio/fixed base pitch setup and key-down/key-up transitions.
+- Ported the per-control-frame preparation math: pitch envelope, LFO pitch modulation, amplitude modulation, carrier/modulator level offset, operator frequency and clamped level targets.
+- Ported the carrier-aware voice-retirement predicate and made the feedback-to-shift mapping explicit.
+- Added `tests/host/fm6_voice_test.c` and registered it in `tests/run_tests.sh`.
+
+This layer prepares operator targets but does not yet own the frame cursor, gain/phase commit, arbitrary-span rendering, part-shared LFO scheduling, patch publication or audio mixing. It is not connected to `engine.c`; the new host test has not been executed. Actual state size must be measured with the target compiler rather than inferred from upstream comments.
