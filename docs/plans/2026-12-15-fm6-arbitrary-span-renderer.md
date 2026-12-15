@@ -135,3 +135,40 @@ Extended the host test with an independent full-frame feedback loop and comparis
 Added the 32 upstream FM6 algorithm routing rows and a span renderer for the six operators. It rebuilds the two modulation buses for each requested subrange, applies the upstream bus-presence/add/replace rules and routes the designated feedback operator through the persistent two-sample delay state. Operator frame origins and gain endpoints remain immutable inputs, so every subrange uses the same absolute frame offset.
 
 The host test compares a complete 32-sample render with sequential partitions of sizes 1–32 for all 32 algorithms, including feedback history. This validates the helper's own algorithm routing and partition invariance, but is not yet a golden comparison against upstream `fm6_core.c`; envelope/LFO preparation, note state, patch decoding and integration remain outstanding.
+
+
+## Upstream operator-renderer audit — 2026-12-15
+
+Read-only comparison target: `hugelton/Felucca` commit `f5b8b5d84fa322ec662f8918d78701a7366345d9`, file `firmware/src/fm6_core.c` (blob `9b56f30f7cac84c37c327fd63fcc7e90bee33ed9`).
+
+The current `firmware/src/dsp/fm6_span.h` was checked against the upstream implementation:
+
+- All 32 `FM6_ALG` routing rows match byte-for-byte.
+- `FM6_THRESH` is 1120 in both implementations.
+- Input/output bus extraction, `has[]` presence tracking, first-writer replace behavior, subsequent add behavior, and silent-operator clearing match `fm6_core_render()`.
+- The feedback route condition `(f & 0xc0) == 0xc0` and fallback when the input bus is absent match the upstream renderer.
+- The feedback operator's two-sample history update order, gain-before-sample ramp, modulated phase calculation, output add/replace, and phase advance match `fm6_op_fb()`.
+- The non-feedback operator uses the same Q24 phase wrap, optional modulation input, gain-before-sample ramp, Q15 sine interpolation, 64-bit multiply, and arithmetic shift as `fm6_op_run()`.
+- The arbitrary-span implementation derives phase at an absolute frame offset with 32-bit wraparound and seeks gain by repeated addition, preserving the original per-sample sequence.
+
+This audit establishes source-level correspondence for the copied algorithm table and the isolated operator/bus kernels. It is **not** a complete golden-render comparison: the current tests compare the helper against independent synthetic loops and compare its own algorithm renderer across partitions. They do not compile or execute the preserved upstream FM6 core.
+
+### Voice-control facts for the next adapter layer
+
+The same source inspection verified the responsibilities that must be ported before the renderer can be considered a usable instrument:
+
+- `fm6_note_init()` initializes six operator envelopes, pitch envelope, operator pitch bases, fixed/ratio mode flags, and—only for a fresh voice—phase, output gain, feedback history and DC state.
+- `fm6_note_key()` advances all six amplitude-envelope key states and the pitch-envelope key state.
+- `fm6_note_compute()` advances the pitch envelope and each operator amplitude envelope once per control frame; computes LFO pitch/amplitude modulation, fixed or ratio operator frequencies, velocity/keyboard scaling effects already stored in the envelopes, carrier-dependent modulator level offset, and clamped operator input levels; then invokes the algorithm renderer.
+- `fm6_lfo_sample()` and `fm6_lfo_delay()` are part-level control updates performed once per block, not once per voice.
+- `fm6_note_done()` uses carrier identity and envelope release/sustain state to decide when a voice can be retired. Voice lifecycle must preserve this behavior or explicitly test a documented adaptation.
+
+The next implementation slice must therefore port or isolate the exact note-control math and its required generated tables, then wrap it in the already specified per-voice control-frame cursor and shared per-part LFO clock. Do not add guessed approximations for envelopes, pitch, LFO or voice retirement.
+
+### Remaining validation gates
+
+1. Add an independently compiled upstream reference path or checked-in golden vectors produced by the upstream 32-sample renderer; avoid using the adapter itself as its own oracle.
+2. Compare all 32 algorithms and feedback output/state against that reference at frame-aligned events.
+3. Compare envelope, pitch-envelope, LFO, fixed/ratio frequency, velocity and note lifecycle state against upstream.
+4. Exercise arbitrary partitions and note-on/note-off at every offset 0..31.
+5. Run the host suite and target firmware build, then measure FM-1 CPU/RAM. None of those validations is claimed by this source audit.
