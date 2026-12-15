@@ -153,7 +153,8 @@ int main(void)
     uint32_t i;
     for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i)
         check_ramp(cases[i][0], cases[i][1]);
-    test_operator_partition();\n    test_feedback_partition();
+    test_operator_partition();
+    test_feedback_partition();
     puts("FM6 span gain ramp, operator and feedback partition: ok");
     return 0;
 }
