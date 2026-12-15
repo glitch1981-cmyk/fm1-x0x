@@ -917,11 +917,35 @@ static void build_pages(void)
             more(PR(R_ENG, T_303, b, BASS303_DRVTYPE));
             more(PR(R_ENG, T_303, b, BASS303_ACCDEC));
         } else if (is_fm6()) {
+            int op = ui.fm6_op * FM6_FP_OP;
             pg_grp = GR_SOUND;
             add_page("PATCH", PR(R_FM6_FACTORY, 0, 0, 0), PR(R_FM6_PATCH, 0, 0, FM6_FP_ALG),
                      PR(R_FM6_PATCH, 0, 0, FM6_FP_FB), PR(R_FM6_PATCH, 0, 0, FM6_FP_TRNSP));
+            add_page("OPERATOR", PR(R_FM6_PATCH, 0, 0, op + FM6_FP_MODE),
+                     PR(R_FM6_PATCH, 0, 0, op + FM6_FP_FC), PR(R_FM6_PATCH, 0, 0, op + FM6_FP_FF),
+                     PR(R_FM6_PATCH, 0, 0, op + FM6_FP_DET));
+            add_page("OPERATOR 2", PR(R_FM6_PATCH, 0, 0, op + FM6_FP_OL),
+                     PR(R_FM6_PATCH, 0, 0, op + FM6_FP_KVS), PR(R_FM6_PATCH, 0, 0, op + FM6_FP_AMS),
+                     PR(R_FM6_PATCH, 0, 0, op + FM6_FP_RS));
+            add_page("OP ENV", PR(R_FM6_PATCH, 0, 0, op + FM6_FP_R1),
+                     PR(R_FM6_PATCH, 0, 0, op + FM6_FP_R1 + 1), PR(R_FM6_PATCH, 0, 0, op + FM6_FP_R1 + 2),
+                     PR(R_FM6_PATCH, 0, 0, op + FM6_FP_R1 + 3));
+            more(PR(R_FM6_PATCH, 0, 0, op + FM6_FP_L1));
+            more(PR(R_FM6_PATCH, 0, 0, op + FM6_FP_L1 + 1));
+            more(PR(R_FM6_PATCH, 0, 0, op + FM6_FP_L1 + 2));
+            more(PR(R_FM6_PATCH, 0, 0, op + FM6_FP_L1 + 3));
+            add_page("PITCH ENV", PR(R_FM6_PATCH, 0, 0, FM6_FP_PR1),
+                     PR(R_FM6_PATCH, 0, 0, FM6_FP_PR1 + 1), PR(R_FM6_PATCH, 0, 0, FM6_FP_PR1 + 2),
+                     PR(R_FM6_PATCH, 0, 0, FM6_FP_PR1 + 3));
+            more(PR(R_FM6_PATCH, 0, 0, FM6_FP_PL1));
+            more(PR(R_FM6_PATCH, 0, 0, FM6_FP_PL1 + 1));
+            more(PR(R_FM6_PATCH, 0, 0, FM6_FP_PL1 + 2));
+            more(PR(R_FM6_PATCH, 0, 0, FM6_FP_PL1 + 3));
             add_page("LFO", PR(R_FM6_PATCH, 0, 0, FM6_FP_LPMD), PR(R_FM6_PATCH, 0, 0, FM6_FP_LAMD),
                      PR(R_FM6_PATCH, 0, 0, FM6_FP_LFW), PR(R_FM6_PATCH, 0, 0, FM6_FP_LPMS));
+            more(PR(R_FM6_PATCH, 0, 0, FM6_FP_LFS));
+            more(PR(R_FM6_PATCH, 0, 0, FM6_FP_LFD));
+            more(PR(R_FM6_PATCH, 0, 0, FM6_FP_LKS));
         } else {
             pg_grp = GR_PAT;                           /* (its groove and retrigs: SEQ) */
             add_page("LOOPS", PR(R_BRKSLOT, 0, 0, 0), PR(R_BRKSLOT, 1, 0, 0), PR(R_BRKSET, 0, 0, BRK_BCHANCE),
