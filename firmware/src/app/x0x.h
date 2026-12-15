@@ -16,7 +16,7 @@
 #define X0X_VERSION "DEV"
 #endif
 #define PROJ_MAGIC 0x50305830u           /* "0X0P" */
-#define PROJ_FORMAT 1u
+#define PROJ_FORMAT 2u
 #define PROJ_STEREO 2u
 #define PROJ_SND_REV 8u                  /* 1: the 909 SD has a DECAY pot (index 3; LEVEL.. moved up one);
                                           * 2: the master's one-knob COMP and FILTER, the delay's TAPE;
@@ -38,7 +38,7 @@ typedef struct {
     uint8_t stereo;                      /* the pans the sound has: 0 none (saved mono), 1 the parts', 2 the
                                           * drum voices' too (PROJ_STEREO); a load centres what is missing */
     uint8_t snd_rev;                     /* the sound's layout (PROJ_SND_REV): 0 = before the 909 SD's DECAY */
-    uint8_t midi_ch[5];                  /* each part's MIDI channel (in and out): 0 = its default (an older
+    uint8_t midi_ch[6];                  /* each part's MIDI channel (in and out): 0 = its default (an older
                                           * project), 1-16, 17 = OFF */
     uint8_t out_loud;                    /* 1: the output 6 dB hotter (the codec's full scale) */
     uint8_t usb_full;                    /* 1: USB audio at full level, the MASTER knob for the FM-1's own outputs */
