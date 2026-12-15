@@ -122,7 +122,7 @@ static void test_fm6_mute_and_song_repeat_bits(void)
 {
     song_bar_t bar;
     memset(&bar, 0, sizeof bar);
-    bar.mute = (uint8_t)(1u << PART_FM6);
+    bar.mute = (uint8_t)(1u << TRK_FM6);
     bar.repeat = 3;
     CHECK(SONG_REP(&bar) == 4, "song repeat remains independent of the sixth mute bit");
     CHECK(seq_part_mask(TRK_FM6) == (1u << MUTE_FM6), "FM6 has its own sequencer mute bit");
