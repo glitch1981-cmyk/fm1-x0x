@@ -16,7 +16,7 @@ typedef struct {
 } fm6_lfo_t;
 
 static inline void fm6_lfo_reset(fm6_lfo_t *l, const uint8_t *patch,
-                                 uint32_t lfo_delta[100], uint32_t lfo_unit)
+                                 const uint32_t lfo_delta[100], uint32_t lfo_unit)
 {
     int32_t a = 99 - (patch[138] % 100u); /* FP_LFD */
     l->delta = lfo_delta[patch[137] % 100u]; /* FP_LFS */
