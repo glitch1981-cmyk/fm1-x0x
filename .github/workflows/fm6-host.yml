@@ -12,6 +12,8 @@ on:
       - "firmware/src/app/ui.c"
       - "firmware/src/app/project.c"
       - "firmware/src/app/x0x.h"
+      - "firmware/src/seq/**"
+      - "tests/host/seq_test.c"
       - "tools/build.py"
       - "tests/host/fm6_*"
       - "tests/run_tests.sh"
@@ -50,3 +52,5 @@ jobs:
           cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -Ibuild/gen -o build/host/fm6_engine_test tests/host/fm6_engine_test.c firmware/src/dsp/fm6.c -lm
           build/host/fm6_engine_test
           python3 tests/host/fm6_engine_wiring_test.py
+          cc -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Ifirmware/src/seq -o build/host/seq_test tests/host/seq_test.c firmware/src/seq/sequencer.c firmware/src/seq/tb3po.c firmware/src/seq/pattern.c
+          build/host/seq_test
