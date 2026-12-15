@@ -9,30 +9,30 @@ static void check_ramp(int32_t start, int32_t target)
     int32_t full[FM6_SPAN_FRAME];
     int32_t delta = fm6_span_gain_delta(start, target);
     int32_t gain = start;
-    uint32_t i, split;
+    uint32_t i, chunk;
 
     for (i = 0; i < FM6_SPAN_FRAME; ++i)
         full[i] = fm6_span_gain_next(&gain, delta);
 
-    for (split = 0; split <= FM6_SPAN_FRAME; ++split) {
-        int32_t left = fm6_span_gain_seek(start, delta, split);
-        int32_t right = fm6_span_gain_seek(start, delta, split);
-        uint32_t j;
-        for (j = split; j < FM6_SPAN_FRAME; ++j) {
-            int32_t a = fm6_span_gain_next(&left, delta);
-            int32_t b = fm6_span_gain_next(&right, delta);
-            assert(a == full[j]);
-            assert(b == full[j]);
+    /* Recreate every possible fixed chunk size from an absolute frame offset. */
+    for (chunk = 1; chunk <= FM6_SPAN_FRAME; ++chunk) {
+        uint32_t offset;
+        for (offset = 0; offset < FM6_SPAN_FRAME; offset += chunk) {
+            uint32_t count = chunk;
+            uint32_t j;
+            int32_t segmented;
+            if (count > FM6_SPAN_FRAME - offset)
+                count = FM6_SPAN_FRAME - offset;
+            segmented = fm6_span_gain_seek(start, delta, offset);
+            for (j = 0; j < count; ++j)
+                assert(fm6_span_gain_next(&segmented, delta) == full[offset + j]);
         }
     }
 
-    /* Every possible pair of adjacent render spans must preserve the same
-       gain at each absolute frame offset, including one-sample spans. */
-    for (split = 0; split < FM6_SPAN_FRAME; ++split) {
-        int32_t a = fm6_span_gain_seek(start, delta, split);
-        int32_t b = fm6_span_gain_seek(start, delta, split);
-        assert(fm6_span_gain_next(&a, delta) == full[split]);
-        assert(fm6_span_gain_next(&b, delta) == full[split]);
+    /* Every one-sample offset is independently addressable. */
+    for (i = 0; i < FM6_SPAN_FRAME; ++i) {
+        int32_t at = fm6_span_gain_seek(start, delta, i);
+        assert(fm6_span_gain_next(&at, delta) == full[i]);
     }
 }
 
