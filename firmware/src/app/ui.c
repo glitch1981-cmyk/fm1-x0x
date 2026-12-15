@@ -23,10 +23,10 @@ static uint8_t WHITE_KEY[16], BLACK_KEY[11];
 
 enum { V_HOME, V_PART, V_GEN, V_FX, V_MIX, V_GLO, V_SONG, V_PERF, V_SEQ, NVIEWS };
 static const char *const VIEW_N[NVIEWS] = {"HOME", "", "TB-3PO", "FX", "MIX", "GLOBAL", "SONG", "PERF", "SEQ"};
-static const uint16_t PART_COL[NPARTS] = {RGB(255, 150, 40), RGB(255, 72, 64), RGB(130, 240, 90), RGB(70, 205, 255),
-                                          RGB(214, 120, 255)};
-static const char *const PART_N[NPARTS] = {"909", "808", "303A", "303B", "BREAK"};
-static const char *const PART_S[NPARTS] = {"909", "808", "303A", "303B", "BRK"};   /* 4 chars: lane labels */
+static const uint16_t PART_COL[MIX_PARTS] = {RGB(255, 150, 40), RGB(255, 72, 64), RGB(130, 240, 90), RGB(70, 205, 255),
+                                             RGB(214, 120, 255), RGB(190, 180, 255)};
+static const char *const PART_N[MIX_PARTS] = {"909", "808", "303A", "303B", "BREAK", "FM6"};
+static const char *const PART_S[MIX_PARTS] = {"909", "808", "303A", "303B", "BRK", "FM6"};   /* 4 chars: lane labels */
 
 /* overlays drawn over the main area */
 enum { O_NONE, O_LIST, O_ASK };
@@ -2257,7 +2257,7 @@ static int all_on(int w)                               /* every part plays patte
 
 static const uint32_t MUTE_MASK[NPARTS] = {(1u << NDRUM) - 1u, ((1u << NDRUM) - 1u) << NDRUM, 1u << MUTE_BASS0,
                                            1u << (MUTE_BASS0 + 1), 1u << MUTE_BRK};
-static int part_muted(int p) { return (seq.mute & MUTE_MASK[p]) == MUTE_MASK[p]; }
+static int part_muted(int p) { return p >= 0 && p < NPARTS ? (seq.mute & MUTE_MASK[p]) == MUTE_MASK[p] : 0; }
 
 static int perf_testing(void) { return perf.test >= 0 && perf.phase != 4; }
 
@@ -2360,7 +2360,7 @@ static void key_event(int k, int down)
         return;
     }
     if (bl >= 0 && ui.view == V_MIX && cur_page() == 0) {   /* MIX's PARTS: black keys 1-5 pick the part */
-        if (down && bl < NPARTS) {
+        if (down && bl < MIX_PARTS) {
             ui.mixsel = (uint8_t)bl;
             build_pages();
             refresh_list();
@@ -3642,7 +3642,7 @@ static void draw_mix(int band)
         }
     }
     if (band == 0 && cur_page() != pg.n - 1) {         /* channel strips */
-        for (p = 0; p < NPARTS; p++) {
+        for (p = 0; p < MIX_PARTS; p++) {
             int x = 6 + p * 38, lvl = proj.sound.v[T_MIX][p][0], pk = eng_peak[p] * 64 / 32768;
             if (cur_page() == 0 && p == ui.mixsel)       /* PARTS: the part the knobs set */
                 box(x - 2, 0, 30, BAND_H, dim(PART_COL[p], 3));
@@ -4343,7 +4343,7 @@ static void leds(void)
                     k |= 1u << BLACK_KEY[i];
             }
         } else if (ui.view == V_MIX && (cur_page() == 0 || drum_mix_page() >= 0)) {
-            int dm = drum_mix_page(), n = dm >= 0 ? NDRUM : NPARTS, on = dm >= 0 ? ui.sel[dm] : ui.mixsel;
+            int dm = drum_mix_page(), n = dm >= 0 ? NDRUM : MIX_PARTS, on = dm >= 0 ? ui.sel[dm] : ui.mixsel;
             for (i = 0; i < (uint32_t)n && i < 11u; i++) {  /* the knobs' channel bright (blinking: muted), */
                 int mu = dm >= 0 ? track_muted(dm, (int)i) : part_muted((int)i);   /* the others dim, muted dark */
                 if ((int)i == on ? !mu || blink : 0)
