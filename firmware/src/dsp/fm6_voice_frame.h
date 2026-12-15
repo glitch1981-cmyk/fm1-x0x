@@ -17,6 +17,28 @@ typedef struct {
     uint8_t rsv[2];
 } fm6_voice_frame_t;
 
+/* Commit the portion already rendered before a mid-frame note event. Call
+ * this before note_init/key changes so a fresh retrigger cannot erase phase
+ * accumulated before the event. Feedback is already current in voice->fb. */
+static inline void fm6_voice_frame_cut(fm6_voice_t *voice,
+                                       fm6_voice_frame_t *frame)
+{
+    uint32_t k, pos;
+    if (!frame->active || !frame->pos)
+        return;
+    pos = frame->pos;
+    for (k = 0; k < 6u; ++k) {
+        const fm6_span_operator_t *src = &frame->op[k];
+        int32_t delta = fm6_span_gain_delta(src->gain_start,
+                                             src->gain_target);
+        voice->op[k].phase = (int32_t)((uint32_t)src->phase +
+                                       (uint32_t)src->freq * pos);
+        voice->op[k].gain_out = fm6_span_gain_seek(src->gain_start,
+                                                    delta, pos);
+    }
+    frame->active = 0;
+}
+
 /* Start/restart only this voice's control frame. This is also the entry point
  * for a sample-accurate note-on or note-off occurring inside another frame. */
 static inline void fm6_voice_frame_begin(fm6_voice_t *voice,
@@ -31,6 +53,7 @@ static inline void fm6_voice_frame_begin(fm6_voice_t *voice,
                                          const fm6_voice_tables_t *tables)
 {
     uint32_t k;
+    fm6_voice_frame_cut(voice, frame);
     fm6_voice_prepare(voice, patch, lfo_value, lfo_delay, logfreq,
                       alg, dt, modlvl, tables);
     for (k = 0; k < 6u; ++k) {
