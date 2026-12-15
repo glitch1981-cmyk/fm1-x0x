@@ -37,8 +37,6 @@ typedef struct {
     const uint32_t *exp2;
     const uint16_t *detune;
     const int32_t *fine;
-    const uint8_t *lfo_pms;
-    const uint32_t *lfo_amsens;
     uint32_t freq_rate_scale;
     uint32_t penv_unit;
     int32_t ams_c0;
@@ -105,7 +103,7 @@ static inline void fm6_voice_key(fm6_voice_t *n, const uint8_t *patch,
  * The caller invokes this once at the start of that voice's 32-sample frame. */
 static inline void fm6_voice_prepare(fm6_voice_t *n, const uint8_t *patch,
                                      int32_t lfo_value, int32_t lfo_delay,
-                                     int32_t logfreq, uint32_t alg, int32_t fb,
+                                     int32_t logfreq, uint32_t alg,
                                      const int32_t dt[6], int32_t modlvl,
                                      const fm6_voice_tables_t *tables)
 {
@@ -146,7 +144,12 @@ static inline void fm6_voice_prepare(fm6_voice_t *n, const uint8_t *patch,
         n->op[k].level_in = level < 0 ? 0 :
                             level > (17 << 24) ? 17 << 24 : level;
     }
-    (void)fb; /* feedback amount is applied by the span renderer's fb shift. */
+}
+
+
+static inline int32_t fm6_voice_fb_shift(int32_t feedback)
+{
+    return feedback ? 8 - feedback : 16;
 }
 
 /* A voice is retired only after every algorithm carrier is permanently silent. */
