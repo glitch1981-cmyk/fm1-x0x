@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <math.h>
 #include "fm6_span.h"
 
 static void check_ramp(int32_t start, int32_t target)
@@ -36,6 +37,59 @@ static void check_ramp(int32_t start, int32_t target)
     }
 }
 
+
+static int16_t sine_table[1025];
+
+static void test_operator_partition(void)
+{
+    int32_t input[32], reference[32], segmented[32];
+    uint32_t i, split;
+    for (i = 0; i <= 1024; ++i)
+        sine_table[i] = (int16_t)lrint(sin((double)i * 6.283185307179586 / 1024.0) * 32767.0);
+    for (i = 0; i < 32; ++i) {
+        input[i] = (int32_t)((i * 7919u) & 0x1ffffu) - 65536;
+        reference[i] = segmented[i] = (int32_t)(i * 12345u);
+    }
+    {
+        int32_t gain = 120000, delta = fm6_span_gain_delta(120000, 900000);
+        uint32_t phase = 0x12345678u, freq = 0x00123456u;
+        for (i = 0; i < 32; ++i) {
+            int32_t p, s;
+            gain += delta;
+            p = (int32_t)(phase + (uint32_t)input[i]);
+            s = (int32_t)(((int64_t)fm6_span_sine(sine_table, (uint32_t)p) * gain) >> 15);
+            reference[i] += s;
+            phase += freq;
+        }
+    }
+    for (split = 0; split <= 32; ++split) {
+        for (i = 0; i < 32; ++i)
+            segmented[i] = (int32_t)(i * 12345u);
+        fm6_span_op_run(segmented, input, 0x12345678, 0x00123456,
+                        120000, 900000, 0, split, 1, sine_table);
+        fm6_span_op_run(segmented + split, input + split, 0x12345678, 0x00123456,
+                        120000, 900000, split, 32 - split, 1, sine_table);
+        for (i = 0; i < 32; ++i)
+            assert(segmented[i] == reference[i]);
+    }
+    for (split = 1; split <= 32; ++split) {
+        uint32_t offset = 0;
+        for (i = 0; i < 32; ++i)
+            segmented[i] = (int32_t)(i * 12345u);
+        while (offset < 32) {
+            uint32_t count = split;
+            if (count > 32 - offset)
+                count = 32 - offset;
+            fm6_span_op_run(segmented + offset, input + offset,
+                            0x12345678, 0x00123456, 120000, 900000,
+                            offset, count, 1, sine_table);
+            offset += count;
+        }
+        for (i = 0; i < 32; ++i)
+            assert(segmented[i] == reference[i]);
+    }
+}
+
 int main(void)
 {
     static const int32_t cases[][2] = {
@@ -46,6 +100,7 @@ int main(void)
     uint32_t i;
     for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i)
         check_ramp(cases[i][0], cases[i][1]);
-    puts("FM6 span gain ramp: ok");
+    test_operator_partition();
+    puts("FM6 span gain ramp and operator partition: ok");
     return 0;
 }
