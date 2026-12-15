@@ -2,6 +2,14 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — FM6 upstream operator-renderer audit
+
+- Compared the X0X span helper with `hugelton/Felucca` `fm6_core.c` at pinned commit `f5b8b5d84fa322ec662f8918d78701a7366345d9`.
+- Verified the 32 algorithm rows byte-for-byte and confirmed matching threshold, bus routing/presence, add/replace, feedback selection, feedback delay update order, Q24 phase wrap, gain ramp, sine interpolation and operator arithmetic.
+- Inspected upstream note initialization, key transitions, envelope/pitch/LFO control, operator frequency/level preparation and voice-retirement logic; recorded the exact responsibilities for the next adapter layer.
+- Clarified that current host tests still lack an independently compiled upstream golden-render comparison; no full-core parity, host-suite pass, target build, or FM-1 CPU/RAM result is claimed.
+- Updated `docs/plans/2026-12-15-fm6-arbitrary-span-renderer.md` with source references, verified equivalences and remaining acceptance gates.
+
 ## 2026-12-15 — FM6 UI, patch and CPU requirements
 
 - Recorded the three operator-editing pages, eight non-destructive FM6 macros, project-owned patch requirements and Felucca's SysEx patch formats.
