@@ -5,7 +5,15 @@ name: Build and attest firmware
 
 on:
   push:
+    branches: [work]
     tags: ['v[0-9]*']
+    paths:
+      - ".github/workflows/release.yml"
+      - "firmware/src/**"
+      - "firmware/hal/**"
+      - "tools/**"
+      - "tests/**"
+      - "build.sh"
   workflow_dispatch:
 
 permissions:
