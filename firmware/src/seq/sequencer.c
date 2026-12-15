@@ -59,11 +59,11 @@ static const dpart_t *dpart(const seq_t *s, int k) { return &s->pat[s->ppat[k]].
 static int is_drum(int t) { return t < NKIT; }
 static int is_bass(int t) { return t >= TRK_BASS0 && t < TRK_BASS0 + NBASS; }
 static int is_fm6(int t) { return t == TRK_FM6; }
+static bpart_t *bpart(const seq_t *s, int b) { return &s->pat[s->ppat[TRK_BASS0 + b]].bass[b]; }
 static int part_dir(const seq_t *s, int t)
 {
     return is_bass(t) ? bpart(s, t - TRK_BASS0)->dir : is_fm6(t) ? s->pat[s->ppat[TRK_FM6]].fm6.dir : DIR_FWD;
 }
-static bpart_t *bpart(const seq_t *s, int b) { return &s->pat[s->ppat[TRK_BASS0 + b]].bass[b]; }
 
 int seq_part_len(const seq_t *s, int t)
 {
@@ -436,7 +436,7 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
     return changed;
 }
 
-static void restart(seq_t *s, uint32_t parts)  /* parts whose pattern switched: from step 1 (not the 909's) */
+static void restart(seq_t *s, uint32_t parts, const seq_sink_t *o)  /* parts whose pattern switched: from step 1 (not the 909's) */
 {
     int t;
     for (t = 1; t < NTRACKS; t++) {
@@ -709,7 +709,7 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
             if (tr->to_next < 256u) {
                 uint32_t ch = fire_step(s, t, o);
                 if (ch)
-                    restart(s, ch);                   /* a part's new pattern starts on step 1 */
+                    restart(s, ch, o);                   /* a part's new pattern starts on step 1 */
                 fired = 1;
             }
         }
