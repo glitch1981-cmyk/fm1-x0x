@@ -39,7 +39,7 @@ typedef struct {
     uint8_t sel[NKIT];
     uint8_t page[NVIEWS][NPARTS];
     uint8_t spage;                     /* the 16 steps the white keys show: 0 = 1-16 .. 3 = 49-64 */
-    uint8_t fm6_step, fm6_slot;         /* selected FM6 chord step and one of its six note slots */
+    uint8_t fm6_step, fm6_slot, fm6_factory; /* selected FM6 chord step, note slot and last factory choice */
     uint8_t pbank;                     /* the 16 patterns HOME's white keys choose: 0 = 1-16, 1 = 17-32 */
     uint8_t mixsel;                    /* MIX's PARTS: the part the knobs set (black keys 1-6) */
     int8_t oct;
@@ -363,7 +363,7 @@ static int pref_get(pref_t r)
     case R_FM6_VEL: return p->fm6.step[ui.fm6_step].velocity;
     case R_FM6_GATE: return p->fm6.step[ui.fm6_step].gate;
     case R_FM6_PATCH: return proj.sound.fm6_patch[r.c];
-    case R_FM6_FACTORY: return 0;
+    case R_FM6_FACTORY: return ui.fm6_factory;
     case R_GEN: {
         const tb3po_cfg_t *g = &p->bass[r.a].gen;
         switch (r.c) {
@@ -441,7 +441,7 @@ static void pref_set(pref_t r, int v)
     case R_FM6_NOTE: p->fm6.step[ui.fm6_step].note[ui.fm6_slot] = (uint8_t)v; ui.step_edited = 1; break;
     case R_FM6_VEL: p->fm6.step[ui.fm6_step].velocity = (uint8_t)v; ui.step_edited = 1; break;
     case R_FM6_GATE: p->fm6.step[ui.fm6_step].gate = (uint8_t)v; ui.step_edited = 1; break;
-    case R_FM6_FACTORY: project_fm6_factory(v); break;
+    case R_FM6_FACTORY: ui.fm6_factory = (uint8_t)v; project_fm6_factory(v); break;
     case R_FM6_PATCH: proj.sound.fm6_patch[r.c] = (uint8_t)v; project_fm6_patch_set(proj.sound.fm6_patch); break;
     case R_GEN: {
         tb3po_cfg_t *g = &p->bass[r.a].gen;
@@ -859,7 +859,12 @@ static void build_pages(void)
             pg_grp = GR_NONE;                          /* (not the pattern's: no P1 in its name) */
             add_page("KEYS", PR(R_FREEPLAY, b, 0, 0), NONE, NONE, NONE);
         }
-        else {
+        else if (is_fm6()) {
+            add_page("SEQUENCE", PR(R_FM6_LEN, 0, 0, 0), PR(R_FM6_RATE, 0, 0, 0),
+                     PR(R_FM6_DIR, 0, 0, 0), PR(R_FM6_TRANS, 0, 0, 0));
+            add_page("CHORD", PR(R_FM6_NOTE, 0, 0, 0), PR(R_FM6_VEL, 0, 0, 0),
+                     PR(R_FM6_GATE, 0, 0, 0), NONE);
+        } else {
             add_page("GROOVE", PR(R_BRKSET, 0, 0, BRK_COMPLEX), PR(R_BRKSET, 0, 0, BRK_ANCHOR),
                      PR(R_BRKSET, 0, 0, BRK_ROLL), PR(R_BRKSET, 0, 0, BRK_FILL));
             add_page("RETRIG", PR(R_BRKSET, 0, 0, BRK_R2), PR(R_BRKSET, 0, 0, BRK_R3), PR(R_BRKSET, 0, 0, BRK_R4),
@@ -888,6 +893,12 @@ static void build_pages(void)
             more(PR(R_ENG, T_303, b, BASS303_VOLUME));
             more(PR(R_ENG, T_303, b, BASS303_DRVTYPE));
             more(PR(R_ENG, T_303, b, BASS303_ACCDEC));
+        } else if (is_fm6()) {
+            pg_grp = GR_SOUND;
+            add_page("PATCH", PR(R_FM6_FACTORY, 0, 0, 0), PR(R_FM6_PATCH, 0, 0, FM6_FP_ALG),
+                     PR(R_FM6_PATCH, 0, 0, FM6_FP_FB), PR(R_FM6_PATCH, 0, 0, FM6_FP_TRNSP));
+            add_page("LFO", PR(R_FM6_PATCH, 0, 0, FM6_FP_LPMD), PR(R_FM6_PATCH, 0, 0, FM6_FP_LAMD),
+                     PR(R_FM6_PATCH, 0, 0, FM6_FP_LFW), PR(R_FM6_PATCH, 0, 0, FM6_FP_LPMS));
         } else {
             pg_grp = GR_PAT;                           /* (its groove and retrigs: SEQ) */
             add_page("LOOPS", PR(R_BRKSLOT, 0, 0, 0), PR(R_BRKSLOT, 1, 0, 0), PR(R_BRKSET, 0, 0, BRK_BCHANCE),
