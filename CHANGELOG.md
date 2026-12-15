@@ -2,6 +2,14 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — FM6 part clock and per-voice span frame adapter
+
+- Added `firmware/src/dsp/fm6_part_clock.h` for a part-shared 32-sample LFO clock with explicit split boundaries and immediate note-on LFO reset/value refresh.
+- Added `firmware/src/dsp/fm6_voice_frame.h` to prepare per-voice control targets once per frame and render arbitrary consecutive spans using the span renderer.
+- Added a mid-frame cut that commits the exact rendered phase/gain at an event offset; documented that it must precede a fresh note initialization so pre-event phase state is not lost.
+- Added host tests for part clock reset/ticks and per-voice partial-frame cut/completion; registered both in `tests/run_tests.sh`.
+- Audio-engine integration must still split at part and voice frame boundaries and sequencer events. Amp ramp/DC processing, voice allocation, patch handoff, mixer/profiler integration and target validation remain outstanding. Tests have not been run.
+
 ## 2026-12-15 — FM6 per-voice control preparation
 
 - Added `firmware/src/dsp/fm6_voice.h` assembling the envelope and pitch primitives into per-voice FM6 state.
