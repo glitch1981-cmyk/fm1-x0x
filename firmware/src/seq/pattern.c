@@ -33,6 +33,17 @@ void pattern_init(pattern_t *p, uint32_t seed_a, uint32_t seed_b)
             bp->step[i].flags = G_REST;
         }
     }
+    p->fm6.len = 16;
+    p->fm6.rate = RATE_16;
+    p->fm6.dir = DIR_FWD;
+    p->fm6.transpose = 24;
+    for (i = 0; i < NSTEPS; ++i) {
+        uint32_t n;
+        for (n = 0; n < FM6_CHORD_NOTES; ++n)
+            p->fm6.step[i].note[n] = 0xffu;
+        p->fm6.step[i].velocity = 100;
+        p->fm6.step[i].gate = 192;
+    }
     p->brk.steps = 0;                 /* the break is silent until switched on */
     for (i = 0; i < BRK_NSET; i++)
         p->brk.set[i] = BRK_DEFAULTS[i];
