@@ -10,6 +10,8 @@ on:
       - "firmware/src/app/engine.c"
       - "firmware/src/app/engine.h"
       - "firmware/src/app/ui.c"
+      - "firmware/src/app/project.c"
+      - "firmware/src/app/x0x.h"
       - "tools/build.py"
       - "tests/host/fm6_*"
       - "tests/run_tests.sh"
