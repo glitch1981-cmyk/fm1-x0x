@@ -1,65 +1,89 @@
-# FM6 arbitrary-span renderer design
+# FM6 arbitrary-span renderer — control and event semantics
 
 Date: 2026-12-15
-Status: design gate; no DSP implementation yet.
+Status: corrected design; supersedes the initial shared-frame sketch where it conflicts with this document.
 
-## Problem confirmed from source
+## Source behavior verified
 
-The X0X audio engine calls `render_sub()` with the exact distance to the next sequencer event. `engine_render()` repeatedly renders those spans and advances the sequencer at the boundary. A span can be shorter than 32 samples.
+The Felucca wrapper calls `fm6_block()` once per part block to update the shared LFO, then calls `fm6_render()` once per active voice. Each `fm6_render()` calls `fm6_note_compute()` once. That function advances each operator envelope and the pitch envelope once per control block, computes the operator frequency/level targets, and invokes the 32-sample algorithm renderer.
 
-Felucca's FM6 core is not merely optimized for 32 samples: its DSP state transitions are defined around `FM6_N == CTL == 32`. The operator kernels iterate exactly 32 samples, advance phase by `freq << 5`, interpolate gain over 32 samples, and envelope/control updates consume 32 samples per call. The Felucca wrapper also rejects render lengths other than 32.
+The operator renderer ramps gain from the previous block value to the new target over exactly 32 samples. Its phase and feedback state are advanced through those 32 samples. The LFO is shared per part and advances once per block. The wrapper rejects any render length other than 32.
 
-Consequently, padding a short X0X span to 32, rounding events to a 32-sample boundary, or restarting the core on each span would change timing or audio state and is not acceptable.
+Therefore, a single shared global frame cursor is not sufficient to describe every voice after a note event occurs between X0X render boundaries. A note may begin or be released at an arbitrary sample, and its envelope/control frame must be restarted without disturbing the phase or envelope clocks of other active voices.
 
-## Required behavior
+## Renderer architecture
 
-- X0X remains the owner of sample-accurate event scheduling.
-- FM6 note-on and note-off take effect at the exact sample where the sequencer splits the render.
-- The FM6 control-rate cadence remains anchored to a continuous 32-sample timeline; a render call boundary must not reset that cadence.
-- Operator phase, feedback history, amplitude envelopes, pitch envelope, LFO phase/delay, and gain interpolation must be continuous across any number of arbitrary render spans.
-- A render span may be 1..256 samples and may cross one or more FM6 control boundaries.
-- No allocation, blocking, or main-loop patch mutation occurs in the audio ISR.
+Use a persistent **per-voice 32-sample control frame**, plus a persistent **per-part LFO control state**.
 
-## Proposed implementation: persistent 32-sample control frame
+### Per-voice state
 
-Do not make the FM6 control rate depend on X0X render-call sizes. Give each voice/part persistent control-frame state:
+Extend the note/operator state with:
+- `frame_pos` in 0..31;
+- each operator's `gain_start` and `gain_target` for the current frame;
+- the current operator frequency and existing phase/feedback state;
+- the current frame's pitch/modulation values needed by the operator renderer.
 
-1. A control-frame position in the range 0..31, shared by the FM6 part so all active voices remain aligned.
-2. At the start of a control frame, update envelope/pitch-envelope/LFO control values exactly once, using the existing 32-sample update semantics.
-3. Snapshot each operator's starting and target gain for this frame, plus the frequency/control values used during the frame.
-4. Render only the requested subrange up to either the X0X span end or the next 32-sample boundary, whichever comes first.
-5. For each operator, evaluate the existing linear gain ramp at the subrange's absolute frame offsets. Start phase at the saved phase plus frequency times the frame offset; advance phase only by the number of samples actually rendered.
-6. Preserve the two FM algorithm buses and their initialization/add semantics for each rendered subrange. Feedback history must advance sample-by-sample and remain continuous between subranges.
-7. At position 32, commit the operator end gains and begin the next control frame. Continue until the caller's requested span is consumed.
+At the start of a voice frame:
+1. Call the existing note-control calculation once: advance its six amplitude envelopes and pitch envelope, and calculate each operator's frequency and target level.
+2. Save each operator's previous output gain as `gain_start`; calculate and save the new `gain_target`.
+3. Set `frame_pos = 0`.
 
-This requires refactoring the operator kernels and algorithm renderer to accept `offset` and `count`, rather than assuming `FM6_N`. The current `fm6_note_compute()` combines control updates with a full-block render; split it into (a) control-frame preparation and (b) arbitrary subrange rendering. Preserve the original 32-sample path as a reference/test mode.
+For an arbitrary render request, render only:
+`min(requested_length, 32 - frame_pos)` samples.
+The operator kernel must accept an offset and count. Its gain ramp must use the same 32-sample integer increment as the original path, starting at the exact absolute frame offset; it must not restart or re-divide the ramp at each caller boundary. Advance phase and feedback only for the samples actually rendered. When `frame_pos` reaches 32, prepare the next voice frame.
 
-## Event semantics
+This keeps every voice's envelope and operator-control cadence independent of X0X's variable render-span partitioning.
 
-- A note-on at an arbitrary sample must update note allocation and initialize/retrigger the voice at that exact point. Its first generated sample is the event sample, not the next control-frame boundary.
-- A note-off must switch the operator and pitch envelopes at the exact event sample. The envelope's control-rate progression may retain the existing 32-sample update cadence, but release state must be marked at the event boundary and applied to the next rendered sample.
-- If note-on/off occurs mid-control-frame, do not reset the frame position or other voices' control-frame state.
-- Stop, mute, panic, pattern change, project load, and voice stealing must release/retire the relevant notes without leaving stuck voices.
+### Per-part LFO state
 
-## Reference and regression tests
+Keep the LFO shared by the DX7 part, as in Felucca. Advance its sample and delay state on its own persistent 32-sample cadence. A render-call boundary must not advance or reset it.
 
-Before connecting the sequencer or UI:
+A note-on resets the patch's LFO delay/sync state using the existing `fm6_lfo_key()` semantics. Refresh the part LFO value at that event so the new note starts with the reset LFO state; all other voices on the part observe the same shared LFO from that point onward. Do not give each voice an independent LFO.
 
-1. Render fixed notes/patches through the untouched Felucca 32-sample path and the refactored path in 32-sample calls; compare output samples and final voice state.
-2. Render the same material using irregular partitions (including 1, 7, 13, 31, 32, 33, and mixed partitions summing to the same duration); output must match the reference path within a documented fixed-point tolerance.
-3. Inject note-on and note-off at every offset 0..31. Confirm the first affected sample and release transition occur at the exact offset.
-4. Exercise feedback algorithms, multiple carriers, fixed-frequency and ratio operators, pitch envelope, LFO delay, velocity scaling, retrigger, and voice completion.
-5. Test overlapping notes, repeated pitches, voice stealing, panic, stop and all-notes-off.
-6. Measure cycles and RAM on FM-1 with one through six voices, then with 303, 909, FX and master active.
+### Exact event semantics
 
-## Implementation constraints
+- **Note-on:** allocate/init the voice at the exact X0X event sample, initialize its oscillator/feedback state according to fresh/retrigger rules, reset that voice's 32-sample frame origin to the event sample, and prepare its first control frame immediately. Its first rendered sample is the event sample.
+- **Note-off:** apply `fm6_note_key(..., 0)` at the exact event sample, reset that voice's control-frame origin there, and prepare the release frame immediately. The release ramp therefore begins at the event sample rather than waiting for the next X0X or LFO boundary.
+- Other voices keep their own frame positions and are not reset by a note event on a different voice.
+- Voice stealing, repeated pitches, overlapping notes, stop, mute, panic, pattern changes, and project load must use stable note identity and must not leave a stuck voice.
 
-- Keep the Apache-2.0 notice and license for `fm6_core.c`; preserve Dexed/msfa attribution and upstream copyright notices.
-- Keep Felucca's GPL-3.0-only wrapper attribution where adapted, while implementing an X0X-native adapter rather than importing Felucca app/engine types.
-- Do not import Felucca's sequencer or UI framework.
-- Do not add a Felucca-Engines dependency solely for the SINE/pitch tables; isolate the minimal licensed table-generation input.
-- No X0X source changes are authorized by this design note. The next code change should be a separately testable FM6 DSP module and host-side tests.
+Resetting the affected voice's frame origin on note-on/note-off is an intentional adaptation for X0X's sample-accurate event model. At events exactly on a 32-sample boundary, the result must match the original Felucca path. Mid-frame event behavior is validated separately and documented as the X0X adaptation.
+
+## Operator kernel refactor
+
+Refactor the current fixed loops to accept `offset` and `count`:
+- Compute the original rounded 32-sample gain increment once per voice frame.
+- Initialize the local gain at the same repeated-addition value it would have at `offset`; preserve integer rounding.
+- Run only `count` samples.
+- Advance the oscillator phase by exactly `count * freq`.
+- Advance the feedback delay by exactly the rendered samples.
+- Keep the algorithm buses local to each rendered subrange, preserving the original bus `has[]` initialization/add semantics.
+
+The original 32-sample render path must remain available in host tests as the reference. Do not implement arbitrary spans by padding, rounding event positions, or rendering/discarding samples before an event.
+
+## Regression tests
+
+1. Compare original and refactored renders for events on 32-sample boundaries, including all 32 algorithms, feedback, fixed/ratio operators, velocity scaling, pitch envelope, LFO, and envelope stages.
+2. Render the same continuous note using partitions 1, 7, 13, 31, 32, 33 and mixed partitions. Samples and final DSP state must be invariant to caller partitioning.
+3. Inject note-on and note-off at each offset 0..31. Verify silence before note-on, first note sample at the event, release beginning at the event, and continuity of unaffected voices.
+4. Verify phase, feedback, LFO and envelope state after many irregular partitions against an equivalent uninterrupted render.
+5. Test retrigger, overlapping/repeated notes, voice stealing, stop, mute, panic, pattern change, and project reload.
+6. Measure CPU and RAM on FM-1 for one through six voices, then with 303, 909, shared FX and master active.
+
+## Integration constraints
+
+- Keep X0X's sequencer and transport. Never quantize its event positions to 32-sample boundaries.
+- The FM6 module must own all voice state in the audio context. Main-loop patch changes must be published through an X0X-safe handoff.
+- Keep the Apache-2.0 license and all upstream copyright/attribution notices on the msfa-derived core.
+- Keep Felucca's GPL-3.0-only wrapper attribution for any adapted wrapper logic, but do not import Felucca's application types, editor framework, or sequencer.
+- Generate only the minimal FM6 tables needed by X0X; do not introduce a dependency on the complete Felucca-Engines submodule solely for table generation.
+- Do not remove existing instruments or alter project/storage formats in this DSP milestone.
 
 ## Acceptance gate
 
-The adapter is ready for sequencer integration only when arbitrary-span rendering is partition-invariant against the 32-sample reference, event offsets are sample-accurate, and host tests pass. Do not change the X0X sequencer to accommodate the FM6 block size.
+The DSP adapter is not ready for sequencer/UI integration until:
+- boundary-aligned output matches the original 32-sample reference;
+- arbitrary render partitioning is invariant;
+- note-on/note-off take effect at their exact event samples;
+- all host tests pass;
+- target CPU/RAM measurements are recorded.
