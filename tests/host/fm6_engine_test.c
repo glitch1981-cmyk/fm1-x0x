@@ -1,0 +1,88 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#include <assert.h>
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include "fm6.h"
+
+static void render_chunks(fm6_t *fm, float *out, uint32_t n)
+{
+    static const uint8_t chunks[] = {1, 17, 5, 32, 3, 29, 64, 7};
+    uint32_t done = 0;
+    unsigned k = 0;
+    while (done < n) {
+        uint32_t take = chunks[k++ % (sizeof(chunks) / sizeof(chunks[0]))];
+        if (take > n - done)
+            take = n - done;
+        fm6_render(fm, out + done, take);
+        done += take;
+    }
+}
+
+static void test_factory_and_polyphony(void)
+{
+    fm6_t fm;
+    float out[512];
+    unsigned i, live = 0;
+    fm6_init(&fm);
+    assert(fm6_patch_factory(&fm, 0));
+    fm6_note_on(&fm, 48, 100);
+    fm6_note_on(&fm, 55, 100);
+    fm6_note_on(&fm, 60, 100);
+    fm6_note_on(&fm, 64, 100);
+    fm6_note_on(&fm, 67, 100);
+    fm6_note_on(&fm, 72, 100);
+    fm6_note_on(&fm, 76, 100); /* steals the oldest of six */
+    for (i = 0; i < FM6_POLYPHONY; ++i)
+        live += fm.voice[i].live != 0;
+    assert(live == FM6_POLYPHONY);
+    fm6_render(&fm, out, 512);
+    for (i = 0; i < 512; ++i)
+        assert(isfinite(out[i]));
+}
+
+static void test_partition_invariance_and_note_events(void)
+{
+    fm6_t a, b;
+    float whole[256], split[256];
+    unsigned i;
+    fm6_init(&a);
+    fm6_init(&b);
+    assert(fm6_patch_factory(&a, 0));
+    assert(fm6_patch_factory(&b, 0));
+    fm6_note_on(&a, 60, 110);
+    fm6_note_on(&b, 60, 110);
+    fm6_render(&a, whole, 13);
+    fm6_render(&b, split, 13);
+    fm6_note_off(&a, 60);
+    fm6_note_off(&b, 60);
+    fm6_render(&a, whole + 13, 243);
+    render_chunks(&b, split + 13, 243);
+    for (i = 0; i < 256; ++i)
+        assert(whole[i] == split[i]);
+}
+
+static void test_patch_publication(void)
+{
+    fm6_t fm;
+    uint8_t patch[FM6_FP_SIZE];
+    fm6_init(&fm);
+    fm6_patch_copy(&fm, patch);
+    assert(patch[FM6_FP_ALG] < 32);
+    patch[FM6_FP_ALG] = 31;
+    patch[FM6_FP_NAME] = 'T';
+    fm6_patch_set(&fm, patch);
+    fm6_note_on(&fm, 60, 100); /* audio-side sync consumes the published copy */
+    assert(fm.patch[FM6_FP_ALG] == 31);
+    assert(fm.patch[FM6_FP_NAME] == 'T');
+}
+
+int main(void)
+{
+    test_factory_and_polyphony();
+    test_partition_invariance_and_note_events();
+    test_patch_publication();
+    puts("FM6 six-voice part, factory patch, note events and partitioning: ok");
+    return 0;
+}
