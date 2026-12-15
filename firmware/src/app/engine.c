@@ -268,6 +268,7 @@ void engine_sound_defaults(sound_t *s)
      * against a funk break, a 909 kick under it and a 303 line. The break leads, the kick sits
      * under it, the 303 screams through its RAT; the master squeezes and pumps. Each engine's
      * own voicing (its pot defaults) is left as its original; only these are X0X's. */
+    fm6_default_patch_copy(s->fm6_patch);
     s->v[T_MIX][PART_909][MX_LEVEL] = 75;            /* 9W9's kit is hot (it drives its own glue): -5 dB */
     s->v[T_909][DR_BD][3] = 61;                      /* its kick under the break, its clap and hats over */
     s->v[T_909][DR_BD][2] = 80;                      /* the kick: a little shorter, and driven. Its Attack */
@@ -320,6 +321,7 @@ void engine_sound_centre_drum_pans(sound_t *s)
 void engine_apply_sound(const sound_t *s)
 {
     int t, v, i;
+    fm6_patch_set(&fm6, s->fm6_patch);
     engine_set(T_MST, 0, MST_COMP1, s->v[T_MST][0][MST_COMP1]);   /* the macros first: the pots they set */
     engine_set(T_MST, 0, MST_DJF, s->v[T_MST][0][MST_DJF]);       /* follow as saved (a project's own sound) */
     for (t = 0; t < NTARGETS; t++)
@@ -358,6 +360,11 @@ void engine_fm6_midi_channel(int channel)
 }
 int engine_fm6_factory(int index) { return index >= 0 ? fm6_patch_factory(&fm6, (uint32_t)index) : 0; }
 void engine_fm6_patch_set(const uint8_t patch[155]) { fm6_patch_set(&fm6, patch); }
+void engine_fm6_patch_copy(uint8_t patch[155]) { fm6_patch_copy(&fm6, patch); }
+int engine_fm6_factory_patch(int index, uint8_t patch[155])
+{
+    return index >= 0 ? fm6_factory_patch_copy((uint32_t)index, patch) : 0;
+}
 
 /* ------------------------------------------------------- sequencer sink --- */
 /* probability: each part's (and drum track's) chance on the step playing now, set by its T_PROB lane
