@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#ifndef X0X_FM6_H
+#define X0X_FM6_H
+
+#include <stdint.h>
+#include "fm6_part_clock.h"
+#include "fm6_voice_frame.h"
+
+#define FM6_POLYPHONY 6u
+
+typedef struct {
+    fm6_voice_t voice;
+    fm6_voice_frame_t frame;
+    uint32_t age;
+    uint8_t note;
+    uint8_t pitch;
+    uint8_t velocity;
+    uint8_t held;
+    uint8_t live;
+    uint8_t rsv[3];
+} fm6_voice_slot_t;
+
+typedef struct {
+    /* Main-loop patch publication; the audio side copies the published
+     * immutable slot into patch[] at a render boundary. */
+    uint8_t patch_buf[2][FM6_FP_SIZE];
+    uint8_t patch[FM6_FP_SIZE];
+    volatile uint8_t patch_pub;
+    uint8_t patch_seen;
+    uint8_t rsv[2];
+    fm6_part_clock_t clock;
+    fm6_voice_slot_t voice[FM6_POLYPHONY];
+    uint32_t age;
+} fm6_t;
+
+void fm6_init(fm6_t *fm);
+void fm6_patch_set(fm6_t *fm, const uint8_t patch[FM6_FP_SIZE]);
+int fm6_patch_factory(fm6_t *fm, uint32_t index);
+void fm6_patch_copy(const fm6_t *fm, uint8_t patch[FM6_FP_SIZE]);
+void fm6_note_on(fm6_t *fm, uint8_t note, uint8_t velocity);
+void fm6_note_off(fm6_t *fm, uint8_t note);
+void fm6_all_notes_off(fm6_t *fm);
+void fm6_render(fm6_t *fm, float *mono, uint32_t samples);
+
+#endif
