@@ -2,6 +2,12 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — FM6 host-test workflow
+
+- Added `.github/workflows/fm6-host.yml` to compile/run the isolated FM6 C tests and validate the standalone FM6 table generator on `work` pushes or manual dispatch.
+- The workflow is scoped to DSP host tests and does not replace the complete project test suite or target firmware build.
+- Workflow file is active in GitHub Actions. A run has not yet appeared in the Actions runs API, so no test result is claimed.
+
 ## 2026-12-15 — Standalone FM6 lookup-table generation
 
 - Added `tools/gen_fm6_tables.py` to generate the exact FM6 SINE, Exp2, LFO delta, detune and fine-pitch tables plus the fixed-point FM6 scalar constants.
