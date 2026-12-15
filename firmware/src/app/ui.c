@@ -3319,6 +3319,8 @@ static int steps_len(void)
         return cur_pat()->drum[ui.part].len;
     if (is_303() && !ui.rec)
         return cur_pat()->bass[bidx()].len;
+    if (is_fm6())
+        return cur_pat()->fm6.len;
     return 0;
 }
 
@@ -3537,6 +3539,70 @@ static void draw_303(int band, int gen)
         put_s(q, TB3PO_SCALE_NAMES[bp->gen.scale % TB3PO_NSCALES]);
         put_hex(put_s(t2, "SEED "), bp->gen.seed & 0xFFFFu, 4);
         segs(4, vc(&FONT_S, 122, 16) - o, &FONT_S, C_GRAY, 18, t, t2, 0, 0);
+    }
+}
+
+static void draw_fm6(int band)
+{
+    const fm6part_t *fp = &cur_pat()->fm6;
+    int c, ph = seq.playing ? eng_step[TRK_FM6] : -1;
+    uint16_t col = part_col();
+    if (band == 0) {
+        for (c = 0; c < 16; ++c) {
+            int step = step_of(c), x = col_x(c), n = 0, root = -1, k;
+            char t[8], *q = t;
+            for (k = 0; k < FM6_CHORD_NOTES; ++k) {
+                int note = fp->step[step].note[k];
+                if (note != 0xffu) {
+                    if (root < 0)
+                        root = note;
+                    ++n;
+                }
+            }
+            if (step >= fp->len) {
+                cv_rect(x + 4, 10, 4, 3, C_LINE);
+                continue;
+            }
+            if (step == ui.fm6_step)
+                box(x, 3, 12, 24, col);
+            else
+                box(x, 3, 12, 24, step == ph ? C_DIM : C_LINE);
+            if (n) {
+                q = put_i(q, root);
+                *q = 0;
+                text_c(x + 6, 10, &FONT_XS, t, step == ui.fm6_step ? C_BLACK : C_WHITE);
+                text_c(x + 6, 20, &FONT_XS, n == 1 ? "1" : n == 2 ? "2" : n == 3 ? "3" :
+                       n == 4 ? "4" : n == 5 ? "5" : "6", step == ui.fm6_step ? C_BLACK : C_WHITE);
+            } else
+                text_c(x + 6, 14, &FONT_XS, "--", C_LINE);
+        }
+    } else {
+        int step = ui.fm6_step < NSTEPS ? ui.fm6_step : 0;
+        for (c = 0; c < FM6_CHORD_NOTES; ++c) {
+            int x = 4 + c * 39, note = fp->step[step].note[c];
+            char t[8], *q = t;
+            if (c == ui.fm6_slot)
+                box(x, 3, 35, 20, col);
+            else
+                frame(x, 3, 35, 20, C_LINE);
+            *q++ = (char)('1' + c);
+            *q++ = ':';
+            if (note == 0xffu)
+                put_s(q, "--");
+            else
+                put_i(q, note);
+            text_c(x + 17, 10, &FONT_XS, t, c == ui.fm6_slot ? C_BLACK : C_WHITE);
+        }
+        {
+            char t[32], *q = t;
+            q = put_s(q, "STEP ");
+            q = put_i(q, step + 1);
+            q = put_s(q, " V");
+            q = put_i(q, fp->step[step].velocity);
+            q = put_s(q, " G");
+            put_i(q, fp->step[step].gate);
+            text_c(120, 30, &FONT_XS, t, C_GRAY);
+        }
     }
 }
 
@@ -4244,6 +4310,8 @@ static void draw_main(void)
             draw_drum(band);
         else if (is_303())
             draw_303(band, ui.view == V_GEN);
+        else if (is_fm6())
+            draw_fm6(band);
         else
             draw_break(band);
         if (band == 1 && readout)
