@@ -39,7 +39,7 @@ typedef struct {
     uint8_t page[NVIEWS][NPARTS];
     uint8_t spage;                     /* the 16 steps the white keys show: 0 = 1-16 .. 3 = 49-64 */
     uint8_t pbank;                     /* the 16 patterns HOME's white keys choose: 0 = 1-16, 1 = 17-32 */
-    uint8_t mixsel;                    /* MIX's PARTS: the part the knobs set (black keys 1-5) */
+    uint8_t mixsel;                    /* MIX's PARTS: the part the knobs set (black keys 1-6) */
     int8_t oct;
     uint8_t rec;
     uint8_t freeplay[NBASS];           /* SEQ > FREE PLAY: the keys play the 303, nothing written (not saved) */
