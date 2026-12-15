@@ -272,3 +272,8 @@ Added `tools/gen_fm6_tables.py` and integrated it into `tools/build.py generate(
 - Added `tests/host/fm6_tables_test.py` to validate generated table sizes and required constants; registered it in `tests/run_tests.sh`.
 
 The generator has been source-reviewed but not executed in this environment. The current firmware does not yet include the generated header in a production FM6 translation unit.
+
+
+## FM6 host-test workflow — 2026-12-15
+
+Added `.github/workflows/fm6-host.yml` to compile and execute the isolated FM6 C tests (span, envelope, LFO, pitch, voice control, part clock and voice-frame adapter) and run the standalone table-generator test on pushes to `work` and manual dispatch. This workflow intentionally does not claim to build target firmware or run the full project suite.
