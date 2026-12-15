@@ -23,6 +23,7 @@ run() {
 }
 W="-O2 -ffp-contract=off -Wall -Wextra -Wdouble-promotion -Werror"
 run fastmath sh -c "$CC -O2 -ffp-contract=off -Wall -Wextra -Werror -o $OUT/fastmath_test tests/host/fastmath_test.c -lm && $OUT/fastmath_test"   # its reference is double on purpose
+run fm6-span sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_span_test tests/host/fm6_span_test.c && $OUT/fm6_span_test"
 TB3PO_REF="${TB3PO_REF:-../schwung-tb3po/src/dsp/tb3po.c}"
 seq_test() {
     if [ -f "$TB3PO_REF" ]; then
