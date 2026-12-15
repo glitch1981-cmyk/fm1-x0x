@@ -1124,6 +1124,15 @@ static int part_used(const pattern_t *pt, int part)
     }
     if (part == PART_BRK)
         return pt->brk.steps != 0;
+    if (part == PART_FM6) {
+        for (s = 0; s < NSTEPS; ++s) {
+            int k;
+            for (k = 0; k < FM6_CHORD_NOTES; ++k)
+                if (pt->fm6.step[s].note[k] != 0xffu)
+                    return 1;
+        }
+        return 0;
+    }
     for (s = 0; s < NSTEPS; s++)
         if (bstep_gate(&pt->bass[part - NKIT].step[s]) != G_REST)
             return 1;
@@ -1135,8 +1144,12 @@ static int pattern_used(const pattern_t *pt)
     int v, s, used = pt->brk.steps != 0;
     for (v = 0; v < NDRUM; v++)
         used |= sm_any(pt->drum[0].hit[v]) | sm_any(pt->drum[1].hit[v]);
-    for (s = 0; s < NSTEPS; s++)
+    for (s = 0; s < NSTEPS; s++) {
+        int k;
         used |= bstep_gate(&pt->bass[0].step[s]) != G_REST || bstep_gate(&pt->bass[1].step[s]) != G_REST;
+        for (k = 0; k < FM6_CHORD_NOTES; ++k)
+            used |= pt->fm6.step[s].note[k] != 0xffu;
+    }
     return used;
 }
 
@@ -1166,8 +1179,10 @@ static int copy_part(int dst, int src, int part)
             d->swing = a->swing;                      /* the 909 is the bar: its groove goes with it */
     } else if (part < PART_BRK)
         d->bass[part - NKIT] = a->bass[part - NKIT];
-    else
+    else if (part == PART_BRK)
         d->brk = a->brk;
+    else
+        d->fm6 = a->fm6;
     clear_lanes(dst, part);
     for (k = 0; k < NLANE; k++) {                     /* a copy lands on pattern dst: never copied again */
         const lane_t *l = &proj.arr.lane[k];
@@ -1197,10 +1212,18 @@ static void clear_part(pattern_t *p, int part)
     } else if (part < PART_BRK) {
         for (i = 0; i < NSTEPS; i++)
             p->bass[part - NKIT].step[i].flags = G_REST;
-    } else {
+    } else if (part == PART_BRK) {
         p->brk.steps = 0;
         for (i = 0; i < 16; i++)
             p->brk.slice[i] = 0;
+    } else {
+        int k;
+        for (i = 0; i < NSTEPS; ++i) {
+            for (k = 0; k < FM6_CHORD_NOTES; ++k)
+                p->fm6.step[i].note[k] = 0xffu;
+            p->fm6.step[i].velocity = 100;
+            p->fm6.step[i].gate = 192;
+        }
     }
 }
 
@@ -1671,7 +1694,7 @@ static void run_action(int act, int arg)
         say("PATTERN CLEARED", 0);
         break;
     }
-    case ACT_COPY: {                                  /* arg: the pattern to paste onto (all five parts, */
+    case ACT_COPY: {                                  /* arg: the pattern to paste onto (all six parts, */
         int dst = arg & 0xFF, i, rc = 0;              /* each as it plays now) */
         for (i = 0; i < NPARTS; i++)
             if (seq.ppat[i] != dst)
@@ -2602,7 +2625,7 @@ static void list_enter(void)
     if (r.kind != R_ACT)
         return;
     if (r.a == ACT_CLEAR_PAT)
-        ask(ACT_CLEAR_PAT, 0, "CLEAR THIS PATTERN?", "ALL FIVE PARTS");
+        ask(ACT_CLEAR_PAT, 0, "CLEAR THIS PATTERN?", "ALL SIX PARTS");
     else if (r.a == ACT_RESET)
         ask(ACT_RESET, 0, "FACTORY RESET?", "SOUND, PATTERNS, SONG");
     else if (r.a == ACT_SONG_CLR)
