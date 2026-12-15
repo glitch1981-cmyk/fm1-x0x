@@ -2,6 +2,13 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — Standalone FM6 lookup-table generation
+
+- Added `tools/gen_fm6_tables.py` to generate the exact FM6 SINE, Exp2, LFO delta, detune and fine-pitch tables plus the fixed-point FM6 scalar constants.
+- Integrated the generator into `tools/build.py generate()`; no Felucca-Engines submodule or runtime floating-point math is required.
+- Added `tests/host/fm6_tables_test.py` to check generated table dimensions and constants, and registered it in `tests/run_tests.sh`.
+- Generator source was reviewed against the pinned Felucca and Felucca-Engines formulas; it has not been executed here. The generated header is not yet consumed by a production FM6 translation unit.
+
 ## 2026-12-15 — FM6 part clock and per-voice span frame adapter
 
 - Added `firmware/src/dsp/fm6_part_clock.h` for a part-shared 32-sample LFO clock with explicit split boundaries and immediate note-on LFO reset/value refresh.
