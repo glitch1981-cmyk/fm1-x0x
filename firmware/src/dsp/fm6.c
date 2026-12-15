@@ -12,7 +12,8 @@ static const fm6_voice_tables_t FM6_TABLES = {
     FM6_FREQ_R, FM6_PENV_UNIT, FM6_AMS_C0, FM6_AMS_K
 };
 static const int32_t FM6_ZERO_DT[6] = {0, 0, 0, 0, 0, 0};
-static const float FM6_OUTPUT_SCALE = 1.0f / (16777216.0f * 6.0f);
+/* Felucca VOICE_FS=24000 with a full Q15 amp ramp, converted from its Q24 core output to X0X float. */
+static const float FM6_OUTPUT_SCALE = 24000.0f / (67108864.0f * 32768.0f);
 
 static const uint8_t FM6_OP_MAX[21] = {
     99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99,
