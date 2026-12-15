@@ -121,3 +121,10 @@ Added an arbitrary-span non-feedback operator kernel to `firmware/src/dsp/fm6_sp
 Extended `tests/host/fm6_span_test.c` to compare a synthetic full-frame reference loop against every two-way split and every fixed chunk size from 1 through 32. The test uses a generated 1025-entry sine table and covers modulation input and additive output. The test runner links `-lm` for the generated sine table.
 
 This is not yet a port of `fm6_core.c`: the feedback operator kernel, algorithm buses, note/envelope/LFO control, patch handling, and independent Felucca reference-render comparison remain outstanding. The new kernel is not wired into the production engine. No complete test suite or target firmware build has been run in this step.
+
+
+## Feedback operator kernel implementation slice
+
+Added `fm6_span_op_fb_run()` to the isolated span helper. It mirrors the upstream feedback loop's exact per-sample order: derive modulation from the two prior outputs, advance gain, evaluate the modulated sine, write/add the sample, then shift the two-sample feedback history. The caller must preserve `fb[0..1]` across sequential spans; unlike phase and gain, feedback history cannot be reconstructed from an offset without rendering earlier samples.
+
+Extended the host test with an independent full-frame feedback loop and comparisons for chunk sizes 1..32, including final feedback delay state. This is still a helper-level test, not a comparison against a separately compiled upstream FM6 core. No algorithm-bus or production-engine integration is included.
