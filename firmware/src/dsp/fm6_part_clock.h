@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 #include "fm6_lfo.h"
+#include "fm6_span.h"
 
 typedef struct {
     fm6_lfo_t lfo;
