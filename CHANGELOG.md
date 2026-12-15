@@ -2,6 +2,16 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — Felucca FM6 and sequencer source audit
+
+- Located the actual FM6 implementation in `hugelton/Felucca`, not `felucca-bsp`; the latter is the hardware/BSP layer. `Felucca-Engines` also does not contain FM6.
+- Identified `firmware/src/eng_fm6.c` (GPL-3.0-only) and `firmware/src/fm6_core.c` (Apache-2.0, integer-C msfa/Dexed core), plus the FM6 editor, operator UI, patch storage, bank storage, generated patches, and dedicated tests.
+- Confirmed the FM6 implementation provides six-operator FM, 32 algorithms, six voices per part, a 155-byte voice model, 128-byte packed voices, and tested single-voice / 32-voice SysEx paths. Full DX7 compatibility still requires variant/behavior verification.
+- Confirmed Felucca uses one generic sequencer for all instruments; FM6 is connected through ordinary note events and engine callbacks. There is no separate FM6-only sequencer to transplant.
+- X0X already has its own sample-accurate shared sequencer and transport. Its sink currently lacks a generic melodic note part, so integration requires adding a DX7 note/gate/velocity event path rather than importing Felucca's entire sequencer.
+- Recorded the engine adapter boundary, ISR/command-queue risks, source paths, test coverage, and licensing obligations in the migration plan.
+- No source code or upstream repository was modified; this was a read-only source audit.
+
 ## 2026-12-15 — Reuse-first DX7 integration scope
 
 - Clarified that this is not a rewrite of the existing X0X instruments: retain the current TB-303 A and TR-909 engines.
