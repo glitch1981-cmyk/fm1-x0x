@@ -26,6 +26,7 @@ run fastmath sh -c "$CC -O2 -ffp-contract=off -Wall -Wextra -Werror -o $OUT/fast
 run fm6-span sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_span_test tests/host/fm6_span_test.c -lm && $OUT/fm6_span_test"
 run fm6-envelope sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_envelope_test tests/host/fm6_envelope_test.c && $OUT/fm6_envelope_test"
 run fm6-lfo sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_lfo_test tests/host/fm6_lfo_test.c && $OUT/fm6_lfo_test"
+run fm6-pitch sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_pitch_test tests/host/fm6_pitch_test.c && $OUT/fm6_pitch_test"
 TB3PO_REF="${TB3PO_REF:-../schwung-tb3po/src/dsp/tb3po.c}"
 seq_test() {
     if [ -f "$TB3PO_REF" ]; then
