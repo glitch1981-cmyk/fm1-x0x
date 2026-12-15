@@ -2606,13 +2606,17 @@ static void key_event(int k, int down)
     } else if (is_fm6()) {
         if (ui.rec)
             fm6_kbd(k, down);
-        else if (bl >= 0) {
-            if (down && bl < FM6_CHORD_NOTES) {
+        else if (bl >= 0 && down) {
+            if (ui.view == V_PART && bl < FM6_POLYPHONY) {
+                ui.fm6_op = (uint8_t)bl;
+                build_pages();
+                refresh_list();
+            } else if (ui.view == V_SEQ && bl < FM6_CHORD_NOTES) {
                 ui.fm6_slot = (uint8_t)bl;
                 build_pages();
                 refresh_list();
             }
-        } else if (w >= 0)
+        } else if (w >= 0 && ui.view == V_SEQ)
             fm6_step_key(w, down);
     } else {
         brkpart_t *bp = &cur_pat()->brk;
@@ -3621,6 +3625,48 @@ static void draw_fm6(int band)
     const fm6part_t *fp = &cur_pat()->fm6;
     int c, ph = seq.playing ? eng_step[TRK_FM6] : -1;
     uint16_t col = part_col();
+    if (ui.view == V_PART) {
+        const uint8_t *patch = proj.sound.fm6_patch;
+        int base = ui.fm6_op * FM6_FP_OP;
+        if (band == 0) {
+            for (c = 0; c < FM6_POLYPHONY; ++c) {
+                int x = 5 + c * 39, b = c * FM6_FP_OP;
+                char t[8], *q = t;
+                if (c == ui.fm6_op)
+                    box(x, 3, 35, 24, col);
+                else
+                    frame(x, 3, 35, 24, C_LINE);
+                q = put_s(q, "OP");
+                q = put_i(q, c + 1);
+                *q = 0;
+                text_c(x + 17, 9, &FONT_XS, t, c == ui.fm6_op ? C_BLACK : C_WHITE);
+                text_c(x + 17, 19, &FONT_XS, (patch[b + FM6_FP_MODE] & 1u) ? "FIX" : "RAT",
+                       c == ui.fm6_op ? C_BLACK : C_GRAY);
+            }
+        } else {
+            char t[32], *q = t;
+            q = put_s(q, "OP ");
+            q = put_i(q, ui.fm6_op + 1);
+            q = put_s(q, " LVL ");
+            q = put_i(q, patch[base + FM6_FP_OL]);
+            q = put_s(q, " F ");
+            q = put_i(q, patch[base + FM6_FP_FC]);
+            q = put_s(q, ".");
+            put_i(q, patch[base + FM6_FP_FF]);
+            text_c(120, 8, &FONT_S, t, C_WHITE);
+            q = t;
+            q = put_s(q, "ENV ");
+            q = put_i(q, patch[base + FM6_FP_R1]);
+            q = put_s(q, "/");
+            q = put_i(q, patch[base + FM6_FP_R1 + 1]);
+            q = put_s(q, "/");
+            q = put_i(q, patch[base + FM6_FP_R1 + 2]);
+            q = put_s(q, "/");
+            put_i(q, patch[base + FM6_FP_R1 + 3]);
+            text_c(120, 23, &FONT_S, t, C_GRAY);
+        }
+        return;
+    }
     if (band == 0) {
         for (c = 0; c < 16; ++c) {
             int step = step_of(c), x = col_x(c), n = 0, root = -1, k;
