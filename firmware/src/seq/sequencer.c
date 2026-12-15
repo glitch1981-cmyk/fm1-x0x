@@ -165,6 +165,61 @@ static void bass_release(seq_t *s, int b, const seq_sink_t *o)
     tr->to_off = 0;
 }
 
+static void fm6_release(seq_t *s, const seq_sink_t *o)
+{
+    seq_track_t *tr = &s->t[TRK_FM6];
+    uint32_t i;
+    for (i = 0; i < s->fm6_count; ++i) {
+        uint8_t note = s->fm6_notes[i];
+        if (o->fm6_off)
+            o->fm6_off(o->ctx, note);
+        if (s->send_notes && s->ch[TRK_FM6] != SEQ_CH_OFF)
+            midi(o, (uint8_t)(0x80u | s->ch[TRK_FM6]), note, 0);
+        s->fm6_notes[i] = 0xffu;
+    }
+    s->fm6_count = 0;
+    tr->sounding = 0;
+    tr->to_off = 0;
+}
+
+static void fire_fm6(seq_t *s, int p, uint32_t step_q8, uint32_t carry,
+                     const seq_sink_t *o)
+{
+    seq_track_t *tr = &s->t[TRK_FM6];
+    const fm6part_t *part = &s->pat[s->ppat[TRK_FM6]].fm6;
+    const fm6_step_t *step = &part->step[p];
+    uint32_t i, gate;
+    fm6_release(s, o);                  /* a new chord replaces the previous gate */
+    if (s->mute & (1u << MUTE_FM6))
+        return;
+    gate = step->gate ? step->gate : 192u;
+    for (i = 0; i < FM6_CHORD_NOTES; ++i) {
+        int note = step->note[i];
+        int velocity = step->velocity ? step->velocity : 100;
+        if (note == 0xff)
+            continue;
+        note += (int)part->transpose - 24;
+        if (note < 0)
+            note = 0;
+        if (note > 127)
+            note = 127;
+        if (velocity > 127)
+            velocity = 127;
+        if (o->fm6_on)
+            o->fm6_on(o->ctx, note, velocity);
+        if (s->send_notes && s->ch[TRK_FM6] != SEQ_CH_OFF)
+            midi(o, (uint8_t)(0x90u | s->ch[TRK_FM6]), (uint8_t)note, (uint8_t)velocity);
+        s->fm6_notes[s->fm6_count++] = (uint8_t)note;
+    }
+    if (s->fm6_count) {
+        uint64_t duration = ((uint64_t)step_q8 * gate + 127u) / 255u;
+        if (!duration)
+            duration = 1;
+        tr->to_off = carry + (uint32_t)duration;
+        tr->sounding = 1;
+    }
+}
+
 static void fire_drum(seq_t *s, int k, int p, const seq_sink_t *o)
 {
     const dpart_t *d = dpart(s, k);
