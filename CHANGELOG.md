@@ -2,6 +2,14 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — FM6 part-shared LFO and fixed-point pitch primitives
+
+- Added `firmware/src/dsp/fm6_lfo.h` with six LFO waveform modes, patch-driven rate/delay reset, key sync and delay-ramp transitions. The caller owns one LFO per part and samples it once per 32-sample control frame.
+- Added `firmware/src/dsp/fm6_pitch.h` with the Felucca 155-byte voice patch offsets, Exp2/frequency conversion, note log-frequency, ratio/fixed operator pitch, detune/fine and keyboard/velocity/breakpoint scaling helpers.
+- Kept generated table inputs explicit; no Felucca-Engines dependency was added.
+- Added `tests/host/fm6_lfo_test.c` and `tests/host/fm6_pitch_test.c`; registered both in `tests/run_tests.sh`.
+- These are isolated primitives, not yet a complete FM6 voice adapter. Tests have not been run and no target build or full-core parity is claimed.
+
 ## 2026-12-15 — FM6 fixed-point pitch and scaling primitives
 
 - Added `firmware/src/dsp/fm6_pitch.h` with Felucca-derived patch offsets, Exp2/frequency conversion, note log-frequency, ratio/fixed operator pitch, detune/fine, velocity, keyboard-rate and breakpoint/curve scaling helpers.
