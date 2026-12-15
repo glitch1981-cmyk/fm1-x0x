@@ -45,6 +45,5 @@ jobs:
           done
           python3 tests/host/fm6_tables_test.py
           python3 tests/host/fm6_patches_test.py
-          cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -Ibuild/gen \\
-            -o build/host/fm6_engine_test tests/host/fm6_engine_test.c firmware/src/dsp/fm6.c -lm
+          cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -Ibuild/gen -o build/host/fm6_engine_test tests/host/fm6_engine_test.c firmware/src/dsp/fm6.c -lm
           build/host/fm6_engine_test
