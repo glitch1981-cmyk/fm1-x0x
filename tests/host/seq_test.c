@@ -105,13 +105,13 @@ static void test_fm6_chord_gate_and_stop(void)
     off64 = find(E_FM6_OFF, 64, 0);
     CHECK(off60 >= 0 && off64 >= 0, "FM6 chord gate releases every note");
     if (off60 >= 0)
-        CHECK(evs[off60].t == off_at, "FM6 note-off is sample-accurate at the fractional gate boundary");
+        CHECK(evs[off60].t == off_at, "FM6 note-off expected sample %u, got %u", off_at, evs[off60].t);
     if (off64 >= 0)
-        CHECK(evs[off64].t == off_at, "all notes in an FM6 chord share the gate");
+        CHECK(evs[off64].t == off_at, "FM6 chord note-off expected sample %u, got %u", off_at, evs[off64].t);
     if (next_at > now)
         run(next_at - now);
     on67 = find(E_FM6_ON, 67, 0);
-    CHECK(on67 >= 0 && evs[on67].t == next_at, "FM6 next chord follows the part's own step clock");
+    CHECK(on67 >= 0 && evs[on67].t == next_at, "FM6 next chord expected sample %u, got %d", next_at, on67 >= 0 ? (int)evs[on67].t : -1);
     seq_stop(&S);
     run(1);
     off67 = find(E_FM6_OFF, 67, 0);
