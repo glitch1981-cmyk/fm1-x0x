@@ -2,6 +2,14 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — FM6 independent algorithm reference test
+
+- Added a separate full-frame reference implementation to `tests/host/fm6_span_test.c`, with an independent copy of all 32 routing rows and the upstream 32-sample operator, bus and feedback update loops.
+- Changed the all-algorithm partition test to compare the arbitrary-span renderer against this independent reference, checking output samples and final feedback state for every algorithm and chunk size 1–32.
+- This reference covers the algorithm/operator layer only; it is not a compilation of the complete upstream core and does not cover note envelopes, pitch envelope, LFO, patch decoding or the engine wrapper.
+- The test has not been executed in this environment; no host-suite pass or target build is claimed.
+- Updated the FM6 arbitrary-span plan with the new test scope and remaining validation gates.
+
 ## 2026-12-15 — FM6 upstream operator-renderer audit
 
 - Compared the X0X span helper with `hugelton/Felucca` `fm6_core.c` at pinned commit `f5b8b5d84fa322ec662f8918d78701a7366345d9`.
