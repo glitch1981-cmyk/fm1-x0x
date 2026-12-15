@@ -233,3 +233,17 @@ void fm6_render(fm6_t *fm, float *mono, uint32_t samples)
         done += span;
     }
 }
+
+void fm6_default_patch_copy(uint8_t patch[FM6_FP_SIZE])
+{
+    memcpy(patch, FM6_INIT_VOICE, FM6_FP_SIZE);
+}
+
+int fm6_factory_patch_copy(uint32_t index, uint8_t patch[FM6_FP_SIZE])
+{
+    if (index >= FM6_NFACTORY)
+        return 0;
+    memcpy(patch, FM6_FACTORY_VOICE[index], FM6_FP_SIZE);
+    return 1;
+}
+
