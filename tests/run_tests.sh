@@ -31,6 +31,7 @@ run fm6-voice sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -
 run fm6-part-clock sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_part_clock_test tests/host/fm6_part_clock_test.c && $OUT/fm6_part_clock_test"
 run fm6-voice-frame sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_voice_frame_test tests/host/fm6_voice_frame_test.c && $OUT/fm6_voice_frame_test"
 run fm6-tables python3 tests/host/fm6_tables_test.py
+run fm6-patches python3 tests/host/fm6_patches_test.py
 TB3PO_REF="${TB3PO_REF:-../schwung-tb3po/src/dsp/tb3po.c}"
 seq_test() {
     if [ -f "$TB3PO_REF" ]; then
