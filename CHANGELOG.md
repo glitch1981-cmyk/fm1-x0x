@@ -2,6 +2,14 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — FM6 part-shared LFO primitives
+
+- Added `firmware/src/dsp/fm6_lfo.h` with the original six LFO waveform modes, rate/delay reset, key sync and delay-ramp state transitions.
+- Corrected and verified the Felucca voice-patch offsets for LFS, LFD, LKS and LFW.
+- Kept the LFO explicitly part-shared; callers must advance it once per 32-sample control frame, not once per voice.
+- Added `tests/host/fm6_lfo_test.c` and registered `fm6-lfo` in `tests/run_tests.sh`.
+- LFO primitives are not yet connected to the FM6 voice adapter; tests have not been executed and no full-core parity or target build is claimed.
+
 ## 2026-12-15 — FM6 amplitude and pitch envelope primitives
 
 - Added `firmware/src/dsp/fm6_envelope.h` with the integer amplitude-envelope and pitch-envelope state machines adapted from the pinned Felucca FM6 core.
