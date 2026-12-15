@@ -2,6 +2,13 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — X0X/FM6 timing and integration audit
+
+- Mapped the X0X sequencer sink, pattern structures, audio ISR, live-note command queue, variable-length render spans, mixer/sends/meters and optimized build units.
+- Identified a critical timing mismatch: Felucca FM6 renders fixed 32-sample blocks, while X0X splits rendering at sample-accurate sequencer events into arbitrary spans. A direct copy would not work; the FM6 DSP must be adapted without quantizing note events.
+- Recorded the required FM6 lookup-table generation, six-voice memory budget, ISR ownership rules, note-off/panic handling and integration sequence in the migration plan.
+- No firmware or DSP source code was changed.
+
 ## 2026-12-15 — Felucca FM6 and sequencer source audit
 
 - Located the actual FM6 implementation in `hugelton/Felucca`, not `felucca-bsp`; the latter is the hardware/BSP layer. `Felucca-Engines` also does not contain FM6.
