@@ -141,7 +141,7 @@ static inline int fm6_span_core_run(int32_t *out, const fm6_span_operator_t op[6
     int32_t bus1[FM6_SPAN_FRAME], bus2[FM6_SPAN_FRAME];
     uint8_t has[3] = {0, 0, 0};
     const uint8_t *a = fm6_span_alg[alg & 31u];
-    uint32_t k, i;
+    uint32_t k;
     if (frame_offset > FM6_SPAN_FRAME)
         frame_offset = FM6_SPAN_FRAME;
     if (count > FM6_SPAN_FRAME - frame_offset)
@@ -171,10 +171,7 @@ static inline int fm6_span_core_run(int32_t *out, const fm6_span_operator_t op[6
             has[outbus] = 0;
         }
     }
-    if (has[0])
-        return 1;
-    (void)i;
-    return 0;
+    return has[0] != 0;
 }
 
 #endif
