@@ -518,6 +518,7 @@ static void do_sync(seq_t *s, const seq_sink_t *o)
     float in, e;
     if (!d->started || !d->step_len)
         return;
+    fm6_release(s, o);
     dp = d->pos < seq_part_len(s, TRK_DRUM) ? d->pos : seq_part_len(s, TRK_DRUM) - 1;
     ql = seq_part_len(s, TRK_DRUM) - (dp - dp % q);   /* the quarter's steps: fewer in a short bar's last */
     ql = ql < q ? ql : q;
