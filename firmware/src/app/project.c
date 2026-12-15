@@ -530,14 +530,16 @@ int project_load(void)
             }
         }
     } else {
-        if (load_patterns1()) {                       /* half a set is no set: the defaults */
-            patterns_defaults();
-            bad = 1;
+        /* Stream 3 is the clean FM6 + 303 + 909 project model. Do not import
+         * legacy X0X pattern/song objects into this incompatible part layout. */
+        if (0) {
+            (void)load_patterns1();
+            (void)load_arrange1();
         }
-        /* the song and the lanes: absent in a project saved before they existed, which is no fault */
-        if (load_arrange1())
-            arrange_defaults();
+        patterns_defaults();
+        arrange_defaults();
         stored_known[OBJ_PAT0] = stored_known[OBJ_PAT1] = 0;
+        bad = 1;
     }
     if (proj.arr.song.len > NSONG)
         proj.arr.song.len = NSONG;
