@@ -2,6 +2,13 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — FM6 amplitude and pitch envelope primitives
+
+- Added `firmware/src/dsp/fm6_envelope.h` with the integer amplitude-envelope and pitch-envelope state machines adapted from the pinned Felucca FM6 core.
+- Preserved the 32-sample envelope cadence, static-stage counters, rate/level curves, key-down/key-up transitions and pitch-envelope unit scaling.
+- Added host transition tests in `tests/host/fm6_envelope_test.c` and registered `fm6-envelope` in `tests/run_tests.sh`.
+- This is an isolated DSP control layer; patch decoding, LFO, operator calculations, voice lifecycle and audio integration remain outstanding. Tests have not been run in this environment.
+
 ## 2026-12-15 — FM6 independent algorithm reference test
 
 - Added a separate full-frame reference implementation to `tests/host/fm6_span_test.c`, with an independent copy of all 32 routing rows and the upstream 32-sample operator, bus and feedback update loops.
