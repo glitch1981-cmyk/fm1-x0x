@@ -8,6 +8,8 @@ engine = (ROOT / "firmware/src/app/engine.c").read_text()
 header = (ROOT / "firmware/src/app/engine.h").read_text()
 project_header = (ROOT / "firmware/src/app/x0x.h").read_text()
 project = (ROOT / "firmware/src/app/project.c").read_text()
+seq_header = (ROOT / "firmware/src/seq/sequencer.h").read_text()
+seq_source = (ROOT / "firmware/src/seq/sequencer.c").read_text()
 ui = (ROOT / "firmware/src/app/ui.c").read_text()
 build = (ROOT / "tools/build.py").read_text()
 
@@ -35,14 +37,20 @@ for token in (
     "engine_fm6_factory",
     "engine_fm6_patch_set",
     "PR_FM6",
-    "MIX_PARTS (NPARTS + 1)",
+    "#define MIX_PARTS NPARTS",
     "uint8_t fm6_patch[155];",
 ):
     assert token in header, f"engine API/profiler declaration missing: {token}"
 
-assert "case T_MIX: return MIX_PARTS;" in engine, "engine mixer must expose the FM6 strip"
+assert "case T_MIX: return MIX_PARTS;" in engine, "engine mixer must expose all six parts"
 assert "static float mix_level[MIX_PARTS]" in engine, "FM6 mixer glides must be allocated"
 assert "PROJ_SND_REV 8u" in project_header, "project sound format must version the FM6 patch"
+assert "PROJ_FORMAT 2u" in project_header and "#define PROJ_STREAM 3u" in project
+assert "uint8_t midi_ch[6]" in project_header, "project settings must persist six MIDI channels"
+for token in ("TRK_FM6", "MUTE_FM6", "fm6_on", "fm6_off", "fm6_notes[FM6_CHORD_NOTES]"):
+    assert token in seq_header, f"sequencer FM6 interface missing: {token}"
+for token in ("fire_fm6", "fm6_release", "gate falls"):
+    assert token in seq_source, f"sequencer FM6 behavior missing: {token}"
 assert "sound_obj_fits" in project, "project sound object must fit the persistent object limit"
 assert "project_fm6_factory" in project and "project_fm6_patch_set" in project
 assert '"FM6"' in ui, "PERF page must label the FM6 render stage"
