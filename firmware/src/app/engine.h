@@ -11,7 +11,7 @@
  *   T_BRK           voice 0: breaks.h params (the per-pattern ones live in the pattern)
  *   T_FX            fxbus.h params (reverb, delay, master drive / comp), 16 a voice: param k is voice
  *                   k / 16, index k % 16 (voice 0: the first 16; voice 1: TAPE, and those added since)
- *   T_MIX           voice = part 0..5: Level, Rev send, Dly send (5 = FM6 mix-only) (drums: on top of the per-voice sends)
+ *   T_MIX           voice = part 0..5: Level, Rev send, Dly send (5 = FM6) (drums: on top of the per-voice sends)
  *   T_MST           voice 0: master filter + limiter
  */
 #pragma once
@@ -23,9 +23,9 @@
 enum { T_909, T_808, T_303, T_BRK, T_FX, T_MIX, T_MST, NTARGETS };
 #define T_PROB NTARGETS                /* a lane's pseudo-target: a step's chance, 5..100 % (not in sound_t);
                                         * voice = part << 4 | drum track (0 on the 303s and the break) */
-enum { PART_909, PART_808, PART_303A, PART_303B, PART_BRK, NPARTS };
-#define MIX_PARTS (NPARTS + 1)          /* the five sequenced parts plus the live FM6 part */
-#define MIX_FM6 NPARTS
+enum { PART_909, PART_808, PART_303A, PART_303B, PART_BRK, PART_FM6, NPARTS };
+#define MIX_PARTS NPARTS
+#define MIX_FM6 PART_FM6
 /* T_MIX, per part: level, reverb send, delay send, pan (64 = centre) */
 enum { MX_LEVEL, MX_REV, MX_DLY, MX_PAN, MX_NPARAMS };
 #define NVOICES_MAX 12                 /* a drum machine: 11 tracks + the kit */
