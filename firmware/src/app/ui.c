@@ -39,7 +39,7 @@ typedef struct {
     uint8_t sel[NKIT];
     uint8_t page[NVIEWS][NPARTS];
     uint8_t spage;                     /* the 16 steps the white keys show: 0 = 1-16 .. 3 = 49-64 */
-    uint8_t fm6_step, fm6_slot, fm6_factory; /* selected FM6 chord step, note slot and last factory choice */
+    uint8_t fm6_step, fm6_slot, fm6_factory, fm6_preview_note; /* selected FM6 chord step, note slot and last factory choice */
     uint8_t pbank;                     /* the 16 patterns HOME's white keys choose: 0 = 1-16, 1 = 17-32 */
     uint8_t mixsel;                    /* MIX's PARTS: the part the knobs set (black keys 1-6) */
     int8_t oct;
@@ -2301,6 +2301,77 @@ static void bass_step_key(int white, int down)
         ui.step_preview = 0;
         ui.held_step = -1;
     }
+}
+
+static void fm6_step_key(int white, int down)
+{
+    int step = ui.spage * 16 + white;
+    fm6_step_t *st;
+    uint8_t note;
+    if (step >= NSTEPS)
+        return;
+    st = &cur_pat()->fm6.step[step];
+    if (down) {
+        ui.fm6_step = (uint8_t)step;
+        ui.held_step = (int8_t)step;
+        ui.step_edited = 0;
+        note = st->note[ui.fm6_slot];
+        ui.step_created = note == 0xffu;
+        if (ui.step_created) {
+            note = 60;
+            st->note[ui.fm6_slot] = note;
+            st->velocity = 100;
+            mark_dirty();
+        }
+        ui.fm6_preview_note = note;
+        ui.step_preview = (uint8_t)(key_sounds() && !seq.playing);
+        if (ui.step_preview)
+            engine_fm6_note_on(note, st->velocity ? st->velocity : 100);
+    } else if (ui.held_step == step) {
+        if (!ui.step_created && !ui.step_edited && key_tap_ms < STEP_TAP_MS &&
+            st->note[ui.fm6_slot] != 0xffu) {
+            st->note[ui.fm6_slot] = 0xffu;
+            mark_dirty();
+        }
+        if (ui.step_preview && ui.fm6_preview_note != 0xffu)
+            engine_fm6_note_off(ui.fm6_preview_note);
+        ui.step_preview = 0;
+        ui.fm6_preview_note = 0xffu;
+        ui.held_step = -1;
+    }
+}
+
+static void fm6_kbd(int key, int down)
+{
+    int note = kbd_note(key);
+    if (down) {
+        engine_fm6_note_on(note, 100);
+        if (ui.rec) {
+            int step = seq.playing ? eng_step[TRK_FM6] : ui.fm6_step;
+            int slot = -1, i;
+            fm6_step_t *st;
+            if (step < 0 || step >= NSTEPS)
+                step = ui.fm6_step;
+            st = &cur_pat()->fm6.step[step];
+            for (i = 0; i < FM6_CHORD_NOTES; ++i) {
+                int k = (ui.fm6_slot + i) % FM6_CHORD_NOTES;
+                if (st->note[k] == (uint8_t)note) {
+                    slot = k;
+                    break;
+                }
+                if (slot < 0 && st->note[k] == 0xffu)
+                    slot = k;
+            }
+            if (slot < 0)
+                slot = ui.fm6_slot;
+            st->note[slot] = (uint8_t)note;
+            st->velocity = 100;
+            ui.fm6_step = (uint8_t)step;
+            ui.fm6_slot = (uint8_t)((slot + 1) % FM6_CHORD_NOTES);
+            mark_dirty();
+        }
+    } else
+        engine_fm6_note_off(note);
 }
 
 static int all_on(int w)                               /* every part plays pattern w */
