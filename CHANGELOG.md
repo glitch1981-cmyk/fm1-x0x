@@ -93,3 +93,10 @@ This entry records project policy and scope; no instrument engines or firmware c
 - Added a host test covering all chunk sizes from 1 to 32 and all frame offsets across rising, falling, zero, and large integer ramps; registered it in `tests/run_tests.sh`.
 - Compiled and ran the standalone C test locally with strict warnings; it passed. This is a helper-level test only, not an FM6 audio/core or firmware test.
 - The helper is not yet connected to FM6 operators. No sequencer, UI, project format, storage, or instrument-removal changes were made.
+
+
+## 2026-12-15 — FM6 arbitrary-span operator kernel
+
+- Added a non-feedback FM6 operator kernel that renders an arbitrary subrange of the original 32-sample frame while preserving the original gain-ramp rounding, per-sample update order, phase wrap, modulation input, and add/replace behavior.
+- Extended the FM6 host test to compare segmented calls with a synthetic full-frame reference for every two-way split and chunk sizes 1–32; linked the test with `libm` for its generated sine table.
+- This is a kernel-level test only. It does not yet cover feedback, algorithm buses, envelopes, LFO, the complete Felucca core, or target firmware. The production engine is unchanged.
