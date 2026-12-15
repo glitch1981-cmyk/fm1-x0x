@@ -93,6 +93,7 @@ static void test_fm6_chord_gate_and_stop(void)
 
     seq_start(&S);
     run(1);
+    printf("FM6 timing: step_q8=%u gate_q8=%u runtime_to_off=%u now=%u\\n", step_q8, gate_q8, S.t[TRK_FM6].to_off, now);
     on60 = find(E_FM6_ON, 60, 0);
     on64 = find(E_FM6_ON, 64, 0);
     CHECK(on60 >= 0 && on64 >= 0, "FM6 fires a two-note chord at step 1");
