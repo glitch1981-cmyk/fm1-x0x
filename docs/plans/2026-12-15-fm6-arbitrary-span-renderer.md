@@ -128,3 +128,10 @@ This is not yet a port of `fm6_core.c`: the feedback operator kernel, algorithm 
 Added `fm6_span_op_fb_run()` to the isolated span helper. It mirrors the upstream feedback loop's exact per-sample order: derive modulation from the two prior outputs, advance gain, evaluate the modulated sine, write/add the sample, then shift the two-sample feedback history. The caller must preserve `fb[0..1]` across sequential spans; unlike phase and gain, feedback history cannot be reconstructed from an offset without rendering earlier samples.
 
 Extended the host test with an independent full-frame feedback loop and comparisons for chunk sizes 1..32, including final feedback delay state. This is still a helper-level test, not a comparison against a separately compiled upstream FM6 core. No algorithm-bus or production-engine integration is included.
+
+
+## Six-operator algorithm-bus slice
+
+Added the 32 upstream FM6 algorithm routing rows and a span renderer for the six operators. It rebuilds the two modulation buses for each requested subrange, applies the upstream bus-presence/add/replace rules and routes the designated feedback operator through the persistent two-sample delay state. Operator frame origins and gain endpoints remain immutable inputs, so every subrange uses the same absolute frame offset.
+
+The host test compares a complete 32-sample render with sequential partitions of sizes 1–32 for all 32 algorithms, including feedback history. This validates the helper's own algorithm routing and partition invariance, but is not yet a golden comparison against upstream `fm6_core.c`; envelope/LFO preparation, note state, patch decoding and integration remain outstanding.
