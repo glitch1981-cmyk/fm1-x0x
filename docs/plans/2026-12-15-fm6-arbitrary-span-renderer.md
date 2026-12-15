@@ -344,3 +344,16 @@ The expanded FM6 CI run `49658673529` passed on commit `3051d9894dbc148520491590
 - Host ABI footprint measured by the compiler: `sizeof(fm6_voice_t)=296` bytes, `sizeof(fm6_voice_slot_t)=408` bytes, `sizeof(fm6_t)=2960` bytes. This supersedes the earlier rough 244-byte-per-voice estimate. Target ABI / static RAM placement still needs a target build.
 
 The wiring test is structural only; it does not compile the full platform-dependent `engine.c`. No target firmware build or hardware test is claimed.
+
+
+## FM6 mixer and meter integration — 2026-12-15
+
+Extended the existing mixer without changing the five sequencer track IDs:
+
+- Added `MIX_PARTS = NPARTS + 1` and a mixer-only FM6 strip at voice index 5 of `T_MIX`. The five sequencer parts remain unchanged at this stage.
+- Expanded mix level, pan, reverb-send, delay-send glide state and peak-meter storage to six sources.
+- Routed FM6 through the same `mix_targets()` / `add_glide()` path as the other instruments: independent level, pan, reverb send, delay send and meter.
+- Extended the MIX view to six strips and six black-key selections, including FM6 level/pan/reverb/delay controls.
+- FM6 remains non-mutable by the five-part sequencer mute mask; its level control can silence it. A dedicated FM6 mute is deferred to the sequencer-part migration.
+
+Validation: GitHub Actions run `49660033095` passed on commit `640e30bcbe9b55c948788f6fce6dd54f851f0abf`. It compiled and ran the integrated FM6 part tests and passed the structural check for engine, profiler, mixer, meter, UI and target-build registration. The full platform-dependent `engine.c` and target firmware still have not been compiled in CI.
