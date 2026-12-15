@@ -38,20 +38,20 @@ static const uint8_t fm6_expscale[33] = {
     80, 94, 110, 126, 142, 158, 174, 190, 206, 222, 238, 250
 };
 
-static int32_t fm6_scale_vel(int32_t vel, int32_t sens)
+static inline int32_t fm6_scale_vel(int32_t vel, int32_t sens)
 {
     int32_t v = fm6_veldata[(vel < 0 ? 0 : vel > 127 ? 127 : vel) >> 1] - 239;
     return ((sens * v + 7) >> 3) * 16;
 }
 
-static int32_t fm6_scale_rate(int32_t note, int32_t sens)
+static inline int32_t fm6_scale_rate(int32_t note, int32_t sens)
 {
     int32_t x = note / 3 - 7;
     x = x < 0 ? 0 : x > 31 ? 31 : x;
     return (sens * x) >> 3;
 }
 
-static int32_t fm6_scale_curve(int32_t group, int32_t depth, int32_t curve)
+static inline int32_t fm6_scale_curve(int32_t group, int32_t depth, int32_t curve)
 {
     int32_t s;
     if (curve == 0 || curve == 3)
@@ -61,14 +61,14 @@ static int32_t fm6_scale_curve(int32_t group, int32_t depth, int32_t curve)
     return curve < 2 ? -s : s;
 }
 
-static int32_t fm6_scale_level(int32_t note, const uint8_t *op)
+static inline int32_t fm6_scale_level(int32_t note, const uint8_t *op)
 {
     int32_t off = note - op[FM6_FP_BP] - 17;
     return off >= 0 ? fm6_scale_curve((off + 1) / 3, op[FM6_FP_RD], op[FM6_FP_RC])
                     : fm6_scale_curve(-(off - 1) / 3, op[FM6_FP_LD], op[FM6_FP_LC]);
 }
 
-static uint32_t fm6_mant(int32_t x, const uint32_t exp2_table[1025])
+static inline uint32_t fm6_mant(int32_t x, const uint32_t exp2_table[1025])
 {
     uint32_t f = (uint32_t)x & 0xffffffu;
     uint32_t k = f >> 14;
@@ -77,14 +77,14 @@ static uint32_t fm6_mant(int32_t x, const uint32_t exp2_table[1025])
            (uint32_t)(((uint64_t)(exp2_table[k + 1u] - a) * (f & 0x3fffu)) >> 14);
 }
 
-static int32_t fm6_exp2(int32_t x, const uint32_t exp2_table[1025])
+static inline int32_t fm6_exp2(int32_t x, const uint32_t exp2_table[1025])
 {
     int32_t i = x >> 24;
     uint32_t m = fm6_mant(x, exp2_table);
     return i < -24 ? 0 : (int32_t)(m >> (i > 5 ? 1 : 6 - i));
 }
 
-static int32_t fm6_freq(int32_t x, const uint32_t exp2_table[1025],
+static inline int32_t fm6_freq(int32_t x, const uint32_t exp2_table[1025],
                         uint32_t freq_rate_scale)
 {
     int32_t i = x >> 24;
@@ -94,13 +94,13 @@ static int32_t fm6_freq(int32_t x, const uint32_t exp2_table[1025],
     return (int32_t)(q >> (21 - (i > 21 ? 21 : i)));
 }
 
-static int32_t fm6_note_logfreq(int32_t pitch16, int32_t fine)
+static inline int32_t fm6_note_logfreq(int32_t pitch16, int32_t fine)
 {
     return FM6_LOGF0 + (int32_t)(((int64_t)pitch16 * ((1 << 24) / 12)) >> 4) + fine * 5909;
 }
 
 /* extra is the per-operator detune/macro offset in Q24 log2 units. */
-static int32_t fm6_osc_base(const uint8_t *op, int32_t note, int32_t extra,
+static inline int32_t fm6_osc_base(const uint8_t *op, int32_t note, int32_t extra,
                             const uint16_t detune[128], const int32_t fine[100])
 {
     int32_t det = op[FM6_FP_DET];
