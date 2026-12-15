@@ -75,12 +75,16 @@ static int find(int kind, int a, int from)
 static void test_fm6_chord_gate_and_stop(void)
 {
     uint32_t step_q8, gate_q8, off_at, next_at;
-    int on60, on64, off60, off64, on67, off67;
+    int on60, on64, off60, off64, on67, off67, k;
     reset();
     S.bpm = 120.0f;
     S.send_notes = 0;
     P[0].fm6.step[0].note[0] = 60;
     P[0].fm6.step[0].note[1] = 64;
+    P[0].fm6.step[0].note[2] = 67;
+    P[0].fm6.step[0].note[3] = 71;
+    P[0].fm6.step[0].note[4] = 74;
+    P[0].fm6.step[0].note[5] = 77;
     P[0].fm6.step[0].velocity = 103;
     P[0].fm6.step[0].gate = 128;
     P[0].fm6.step[1].note[0] = 67;
@@ -95,7 +99,9 @@ static void test_fm6_chord_gate_and_stop(void)
     run(1);
     on60 = find(E_FM6_ON, 60, 0);
     on64 = find(E_FM6_ON, 64, 0);
-    CHECK(on60 >= 0 && on64 >= 0, "FM6 fires a two-note chord at step 1");
+    CHECK(on60 >= 0 && on64 >= 0, "FM6 fires a polyphonic chord at step 1");
+    for (k = 2; k < FM6_CHORD_NOTES; ++k)
+        CHECK(find(E_FM6_ON, P[0].fm6.step[0].note[k], 0) >= 0, "FM6 chord supports all six operator voices");
     if (on60 >= 0)
         CHECK(evs[on60].t == 0 && evs[on60].b == 103, "FM6 chord note 60 starts at sample zero with velocity");
     if (on64 >= 0)
@@ -104,6 +110,8 @@ static void test_fm6_chord_gate_and_stop(void)
     off60 = find(E_FM6_OFF, 60, 0);
     off64 = find(E_FM6_OFF, 64, 0);
     CHECK(off60 >= 0 && off64 >= 0, "FM6 chord gate releases every note");
+    for (k = 2; k < FM6_CHORD_NOTES; ++k)
+        CHECK(find(E_FM6_OFF, P[0].fm6.step[0].note[k], 0) >= 0, "FM6 chord gate releases all six notes");
     if (off60 >= 0)
         CHECK(evs[off60].t == off_at, "FM6 note-off expected sample %u, got %u", off_at, evs[off60].t);
     if (off64 >= 0)
