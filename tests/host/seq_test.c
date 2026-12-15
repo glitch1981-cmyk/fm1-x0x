@@ -118,6 +118,23 @@ static void test_fm6_chord_gate_and_stop(void)
     CHECK(off67 >= 0, "transport Stop releases the FM6 chord");
 }
 
+static void test_fm6_mute_and_song_repeat_bits(void)
+{
+    song_bar_t bar;
+    memset(&bar, 0, sizeof bar);
+    bar.mute = (uint8_t)(1u << PART_FM6);
+    bar.repeat = 3;
+    CHECK(SONG_REP(&bar) == 4, "song repeat remains independent of the sixth mute bit");
+    CHECK(seq_part_mask(TRK_FM6) == (1u << MUTE_FM6), "FM6 has its own sequencer mute bit");
+
+    reset();
+    P[0].fm6.step[0].note[0] = 60;
+    S.mute = 1u << MUTE_FM6;
+    seq_start(&S);
+    run(1);
+    CHECK(find(E_FM6_ON, 60, 0) < 0, "muted FM6 part does not fire chord notes");
+}
+
 static void test_drum_timing(void)
 {
     int i, k, n = 0;
@@ -925,6 +942,7 @@ static void test_transport_batch(void)
 int main(void)
 {
     test_fm6_chord_gate_and_stop();
+    test_fm6_mute_and_song_repeat_bits();
     test_drum_timing();
     test_swing_and_rates();
     test_swing_grid();
