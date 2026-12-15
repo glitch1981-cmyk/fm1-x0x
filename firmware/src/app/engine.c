@@ -22,7 +22,7 @@ volatile uint32_t eng_prof[ENG_PROF_N], eng_prof_frames;
 /* ---------------------------------------------------------------- state --- */
 seq_t seq;
 volatile uint8_t eng_step[NTRACKS];
-volatile uint16_t eng_peak[NPARTS];
+volatile uint16_t eng_peak[MIX_PARTS];
 volatile uint8_t eng_hit[NKIT][NDRUM];
 int16_t eng_scope[SCOPE_N];
 volatile uint32_t eng_scope_w;
@@ -97,11 +97,11 @@ static void guard_apply(void)
 /* mixer: per part Level, Rev send, Dly send (a drum machine's add to its voices' own sends) */
 static const x0x_param_t MIX_P[MX_NPARAMS] = {{"LEVEL", 127, 100, 0}, {"REV", 127, 0, 0}, {"DLY", 127, 0, 0},
                                                {"PAN", 127, 64, 0}};
-static const char *const PART_NAMES[NPARTS] = {"909", "808", "303 A", "303 B", "BREAK"};
-static float mix_level[NPARTS], mix_rev[NPARTS], mix_dly[NPARTS];
+static const char *const PART_NAMES[MIX_PARTS] = {"909", "808", "303 A", "303 B", "BREAK", "FM6"};
+static float mix_level[MIX_PARTS], mix_rev[MIX_PARTS], mix_dly[MIX_PARTS];
 /* pan: a balance law. Centre is full level on both sides (a centred mix is the mono one exactly);
  * turning toward a side fades the other out along a quarter cosine, the near side stays at 1 */
-static float mix_pl[NPARTS] = {1, 1, 1, 1, 1}, mix_pr[NPARTS] = {1, 1, 1, 1, 1};
+static float mix_pl[MIX_PARTS] = {1, 1, 1, 1, 1, 1}, mix_pr[MIX_PARTS] = {1, 1, 1, 1, 1, 1};
 
 /* ------------------------------------------------------- command queue --- */
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR):
@@ -136,7 +136,7 @@ int engine_nvoices(int t)
     case T_808: return D8_NUM + 1;
     case T_303: return NBASS;
     case T_FX: return (fxbus_nparams() + NPARAMS_MAX - 1) / NPARAMS_MAX;
-    case T_MIX: return NPARTS;
+    case T_MIX: return MIX_PARTS;
     default: return 1;
     }
 }
@@ -181,7 +181,7 @@ const char *engine_voice_name(int t, int v)
     case T_909: return (v >= 0 && v <= DR_NUM) ? N909[v] : "";
     case T_808: return (v >= 0 && v <= D8_NUM) ? N808[v] : "";
     case T_303: return v ? "303 B" : "303 A";
-    case T_MIX: return (v >= 0 && v < NPARTS) ? PART_NAMES[v] : "";
+    case T_MIX: return (v >= 0 && v < MIX_PARTS) ? PART_NAMES[v] : "";
     case T_BRK: return "BREAK";
     case T_FX: return "FX";
     case T_MST: return "MASTER";
@@ -198,7 +198,7 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
     case T_BRK: breaks_set(&brk, BRK_NSET + i, val); break;
     case T_FX: fxbus_set(&fx, fx_param_at(v, i), val); break;
     case T_MIX:
-        if (v < 0 || v >= NPARTS)
+        if (v < 0 || v >= MIX_PARTS)
             break;
         if (i == MX_LEVEL)
             mix_level[v] = (float)val * (float)val / (100.0f * 100.0f);     /* 100 = unity, square law */
@@ -807,7 +807,7 @@ static void drain(void)
         midi_in(pkt);
 }
 
-static float part_peak[NPARTS];
+static float part_peak[MIX_PARTS];
 __attribute__((noinline)) static void meter(int p, const float *x, float g, uint32_t n)
 {
     uint32_t i;
@@ -852,9 +852,10 @@ __attribute__((noinline)) static void add_glide(float *dst, const float *src, gl
 }
 /* each part's gains: dry left and right, its reverb and delay sends, and (drums) the voices' own sends */
 enum { GL_L, GL_R, GL_REV, GL_DLY, GL_VREV, GL_VDLY, GL_N };
-static glide_t mix_glide[NPARTS][GL_N] = {
+static glide_t mix_glide[MIX_PARTS][GL_N] = {
     {{-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}}, {{-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}},
     {{-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}}, {{-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}},
+    {{-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}},
     {{-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}}};
 static void mix_targets(int p, float g)                     /* g: the part level */
 {
@@ -1006,10 +1007,12 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         add_glide(dly, bb[b], &mix_glide[p][GL_DLY], n);
         meter(p, bb[b], mix_level[p], n);
     }
-    for (i = 0; i < n; ++i) {
-        dry_l[i] += fm6_buf[i];
-        dry_r[i] += fm6_buf[i];
-    }
+    mix_targets(MIX_FM6, mix_level[MIX_FM6]);
+    add_glide(dry_l, fm6_buf, &mix_glide[MIX_FM6][GL_L], n);
+    add_glide(dry_r, fm6_buf, &mix_glide[MIX_FM6][GL_R], n);
+    add_glide(rev, fm6_buf, &mix_glide[MIX_FM6][GL_REV], n);
+    add_glide(dly, fm6_buf, &mix_glide[MIX_FM6][GL_DLY], n);
+    meter(MIX_FM6, fm6_buf, mix_level[MIX_FM6], n);
     if (!brk_hold && !brk_silent_now) {
         float g = mix_level[PART_BRK];
         mix_targets(PART_BRK, g);
@@ -1078,7 +1081,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
         if (i & 1u)
             eng_scope[eng_scope_w++ & (SCOPE_N - 1u)] = (int16_t)((out_l[i] + out_r[i]) * 16383.5f);
     }
-    for (p = 0; p < NPARTS; p++) {                      /* meters: peak hold, ~300 ms decay at the UI */
+    for (p = 0; p < MIX_PARTS; p++) {                   /* meters: peak hold, ~300 ms decay at the UI */
         uint32_t q = (uint32_t)(fm_minf(part_peak[p], 1.0f) * 32767.0f);
         if (q > eng_peak[p])
             eng_peak[p] = (uint16_t)q;
@@ -1265,7 +1268,7 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     mot.base = mot_base;
     mot.apply = mot_apply;
     mot_base_snd = base;
-    for (p = 0; p < NPARTS; p++) {
+    for (p = 0; p < MIX_PARTS; p++) {
         mix_level[p] = 1.0f;
         mix_rev[p] = mix_dly[p] = 0.0f;
     }
