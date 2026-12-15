@@ -41,3 +41,4 @@ jobs:
             "build/host/fm6_${test}_test"
           done
           python3 tests/host/fm6_tables_test.py
+          python3 tests/host/fm6_patches_test.py
