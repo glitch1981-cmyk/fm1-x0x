@@ -80,7 +80,7 @@ static void test_patch_publication(void)
 
 int main(void)
 {
-    test_factory_and_polyphony();
+    printf("FM6 host state: part=%lu bytes, voice=%lu bytes, slot=%lu bytes\n",\n           (unsigned long)sizeof(fm6_t), (unsigned long)sizeof(fm6_voice_t),\n           (unsigned long)sizeof(fm6_voice_slot_t));\n    test_factory_and_polyphony();
     test_partition_invariance_and_note_events();
     test_patch_publication();
     puts("FM6 six-voice part, factory patch, note events and partitioning: ok");
