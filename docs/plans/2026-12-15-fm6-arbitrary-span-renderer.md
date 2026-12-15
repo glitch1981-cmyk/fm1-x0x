@@ -290,3 +290,26 @@ GitHub Actions run `49656757637` (push commit `355f1442209cc1e3fdc973bdf02f64169
 The first workflow run exposed an over-broad test assertion that expected the amplitude envelope to remain monotonic across both attack and decay. The assertion was corrected to check monotonicity only during attack; the next run passed.
 
 This validates the isolated host DSP layers and table generator only. It does not validate a separately compiled upstream full-core golden render, full X0X host suite, target firmware build, FM-1 CPU/RAM, audio-engine integration, or device behavior.
+
+
+## Standalone FM6 six-voice part renderer — 2026-12-15
+
+Added `firmware/src/dsp/fm6.h` and `firmware/src/dsp/fm6.c`:
+
+- Six-voice allocator with oldest-voice stealing, note-on/note-off and all-notes-off.
+- Generated INIT and eight factory patches in the original 155-byte voice format; patch sanitization follows Felucca's per-field maxima.
+- Main-loop patch publication through two immutable buffers; the audio side consumes the published snapshot at a render boundary.
+- Part-shared LFO clock, independent per-voice control frames, arbitrary-span operator rendering, mid-frame event cuts, feedback state and per-voice DC blocker.
+- The part renders mono float output for the X0X mixer. Current polyphonic normalization is a provisional 1/6 per-voice scale and requires comparison against Felucca's `VOICE_FS` wrapper and FM-1 gain staging before final level calibration.
+- Added `tests/host/fm6_engine_test.c`: factory patch load, six-voice allocation/stealing, patch publication, note-on/note-off and output equivalence between whole and irregularly partitioned renders.
+- Added generated patch headers to `tools/build.py generate()`, added `dsp/fm6.c` to optimized DSP units, and extended the FM6 CI workflow / full host runner to compile this part.
+
+### Validation
+
+GitHub Actions run `49657762112` passed on commit `91372caea0e8b905f396cbdfd99042ddd830bb43`:
+
+- All seven existing FM6 primitive/frame C tests passed.
+- Both generated-table and factory-patch Python tests passed.
+- The integrated `fm6.c` six-voice part compiled with strict host warnings and its runtime/partition tests passed.
+
+This remains a standalone DSP part. It is not yet connected to `engine.c`, X0X sequencer note sinks, project persistence, mixer sends/meters, UI, or the FM-1 target build. The provisional output normalization is not yet device-calibrated.
