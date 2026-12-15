@@ -87,7 +87,7 @@ static void test_fm6_chord_gate_and_stop(void)
     P[0].fm6.step[0].note[5] = 77;
     P[0].fm6.step[0].velocity = 103;
     P[0].fm6.step[0].gate = 128;
-    P[0].fm6.step[1].note[0] = 67;
+    P[0].fm6.step[1].note[0] = 80;
     P[0].fm6.step[1].velocity = 110;
     P[0].fm6.step[1].gate = 255;
     step_q8 = seq_step_q8(&S, RATE_16);
@@ -118,11 +118,11 @@ static void test_fm6_chord_gate_and_stop(void)
         CHECK(evs[off64].t == off_at, "FM6 chord note-off expected sample %u, got %u", off_at, evs[off64].t);
     if (next_at > now)
         run(next_at - now);
-    on67 = find(E_FM6_ON, 67, 0);
+    on67 = find(E_FM6_ON, 80, 0);
     CHECK(on67 >= 0 && evs[on67].t == next_at, "FM6 next chord expected sample %u, got %d", next_at, on67 >= 0 ? (int)evs[on67].t : -1);
     seq_stop(&S);
     run(1);
-    off67 = find(E_FM6_OFF, 67, 0);
+    off67 = find(E_FM6_OFF, 80, 0);
     CHECK(off67 >= 0, "transport Stop releases the FM6 chord");
 }
 
