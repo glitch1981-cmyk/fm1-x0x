@@ -2,6 +2,14 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — FM6 per-voice control preparation
+
+- Added `firmware/src/dsp/fm6_voice.h` assembling the envelope and pitch primitives into per-voice FM6 state.
+- Ported note initialization, fresh/retrigger state handling, six operator envelope/base-pitch setup, note key transitions, per-frame pitch/AM LFO modulation, operator frequency/level targets and carrier-aware voice retirement.
+- Kept the frame scheduler, arbitrary-span render cursor, part LFO scheduling, patch handoff and audio mixer integration outside this module.
+- Added `tests/host/fm6_voice_test.c` and registered `fm6-voice` in `tests/run_tests.sh`.
+- No production engine integration or target build is claimed; tests have not been run. The target compiler must establish actual voice-state RAM size.
+
 ## 2026-12-15 — FM6 part-shared LFO and fixed-point pitch primitives
 
 - Added `firmware/src/dsp/fm6_lfo.h` with six LFO waveform modes, patch-driven rate/delay reset, key sync and delay-ramp transitions. The caller owns one LFO per part and samples it once per 32-sample control frame.
