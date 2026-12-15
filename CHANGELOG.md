@@ -2,6 +2,13 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — FM6 UI, patch and CPU requirements
+
+- Recorded the three operator-editing pages, eight non-destructive FM6 macros, project-owned patch requirements and Felucca's SysEx patch formats.
+- Recorded Felucca's estimated FM6 CPU cost (~4.5% per voice, ~27% for six held voices by its own estimate); actual combined X0X target load remains unmeasured.
+- Set the first FM6 milestone to one DX7 part, factory voices, an editable project-owned patch, operator editing and persistence. Defer the 32-voice flash bank/editor command family until core integration and SysEx voice tests pass.
+- No firmware or DSP source code was changed.
+
 ## 2026-12-15 — X0X/FM6 timing and integration audit
 
 - Mapped the X0X sequencer sink, pattern structures, audio ISR, live-note command queue, variable-length render spans, mixer/sends/meters and optimized build units.
