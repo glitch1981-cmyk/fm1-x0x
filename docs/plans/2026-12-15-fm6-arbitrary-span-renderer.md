@@ -112,3 +112,12 @@ Added `firmware/src/dsp/fm6_span.h` with helpers for the original 32-sample gain
 The test compares segmented spans for every chunk size 1..32 and all offsets against the original full-frame repeated-addition sequence over rising, falling, zero, and large integer ramps. The standalone C test was compiled with `-std=c99 -O2 -Wall -Wextra -Werror` and passed in the local execution environment. This validates only the gain-ramp helper; it does not validate the FM6 core, audio output, firmware build, or target CPU/RAM.
 
 The helper is not yet wired into an operator kernel. The upstream core and its table generator still need to be ported/refactored, with a separate preserved 32-sample reference path before the DSP adapter can pass its acceptance gate.
+
+
+## Operator-kernel implementation slice
+
+Added an arbitrary-span non-feedback operator kernel to `firmware/src/dsp/fm6_span.h`. It accepts the original frame's starting phase and gain endpoints plus an absolute frame offset and a local span count. It preserves the original rounded 32-sample gain delta, advances gain before each sample, derives phase using 32-bit wraparound, supports an optional modulation input, and supports add/replace output semantics.
+
+Extended `tests/host/fm6_span_test.c` to compare a synthetic full-frame reference loop against every two-way split and every fixed chunk size from 1 through 32. The test uses a generated 1025-entry sine table and covers modulation input and additive output. The test runner links `-lm` for the generated sine table.
+
+This is not yet a port of `fm6_core.c`: the feedback operator kernel, algorithm buses, note/envelope/LFO control, patch handling, and independent Felucca reference-render comparison remain outstanding. The new kernel is not wired into the production engine. No complete test suite or target firmware build has been run in this step.
