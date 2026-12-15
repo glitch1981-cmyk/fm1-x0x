@@ -31,7 +31,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p build/host
+          mkdir -p build/host build/gen
+          python3 tools/gen_fm6_tables.py build/gen/fm6_tables.h
+          python3 tools/gen_fm6_patches.py build/gen/fm6_patches.h
           cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp \
             -o build/host/fm6_span_test tests/host/fm6_span_test.c -lm
           build/host/fm6_span_test
@@ -42,3 +44,6 @@ jobs:
           done
           python3 tests/host/fm6_tables_test.py
           python3 tests/host/fm6_patches_test.py
+          cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -Ibuild/gen \\
+            -o build/host/fm6_engine_test tests/host/fm6_engine_test.c firmware/src/dsp/fm6.c -lm
+          build/host/fm6_engine_test
