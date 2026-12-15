@@ -2359,7 +2359,7 @@ static void key_event(int k, int down)
             mute_part(bl);
         return;
     }
-    if (bl >= 0 && ui.view == V_MIX && cur_page() == 0) {   /* MIX's PARTS: black keys 1-5 pick the part */
+    if (bl >= 0 && ui.view == V_MIX && cur_page() == 0) {   /* MIX's PARTS: black keys 1-6 pick the part */
         if (down && bl < MIX_PARTS) {
             ui.mixsel = (uint8_t)bl;
             build_pages();
