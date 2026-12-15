@@ -76,3 +76,12 @@ This entry records project policy and scope; no instrument engines or firmware c
 - Specified offset/count operator kernels that preserve the original 32-sample integer gain-ramp rounding, phase advancement, feedback state, and algorithm-bus semantics.
 - Superseded the initial shared-frame sketch with `docs/plans/2026-12-15-fm6-arbitrary-span-renderer.md`.
 - No firmware/DSP source code was changed. A local checkout/build could not be run in this execution environment; the GitHub repository was inspected through its API.
+
+
+## 2026-12-15 — FM6 X0X audio-engine boundary audit
+
+- Verified the exact X0X `render_sub()` integration point: variable spans up to 256 samples, shared dry/send buses, per-part mix glides, meters, and a separate profiler stage.
+- Specified a dedicated preallocated mono FM6 scratch buffer and six-voice state in the audio engine; identified the existing overload guard as insufficient for FM6 unless its CPU budget is incorporated.
+- Located the existing host DSP test harness (`tests/run_tests.sh`, `tests/host/`) and recorded that FM6 tests and runner registration do not yet exist.
+- Kept this milestone isolated: no sequencer, pattern, project format, UI, part-ID, or instrument-removal changes before the standalone FM6 DSP tests pass.
+- Updated the FM6 arbitrary-span plan. No firmware/DSP source code was changed and no build/tests were run.
