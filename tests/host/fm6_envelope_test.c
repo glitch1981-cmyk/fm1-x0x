@@ -18,12 +18,12 @@ static void test_amplitude_envelope(void)
     assert(e.target > 0);
 
     previous = e.level;
-    for (i = 0; i < 128 && e.ix < 3; ++i) {
+    for (i = 0; i < 128 && e.ix == 0; ++i) {
         int32_t value = fm6_env_get(&e, rates, levels);
         assert(value >= previous);
         previous = value;
     }
-    assert(e.ix >= 1);
+    assert(e.ix == 1);
 
     fm6_env_key(&e, rates, levels, 0);
     assert(e.down == 0);
