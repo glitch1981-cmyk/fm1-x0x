@@ -2,6 +2,14 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — FM6 shared mixer, sends and peak meter
+
+- Added a sixth mixer-only source at `T_MIX` voice index 5 while preserving the existing five sequencer part IDs.
+- Expanded mixer glide and peak-meter arrays to six sources; FM6 now uses the common level/pan/reverb-send/delay-send path and meter.
+- Extended the MIX UI with a sixth FM6 strip and black-key selection for its four mixer controls.
+- GitHub Actions run `49660033095` passed the isolated FM6 DSP/part tests and the structural engine/mixer/UI/build wiring check.
+- FM6 is not yet a sequencer part and is not included in the sequencer mute mask. Full platform-dependent engine compilation and target firmware build remain outstanding.
+
 ## 2026-12-15 — FM6 X0X engine wiring check and RAM footprint
 
 - Added a structural host check for the `engine.c` FM6 render/MIDI/patch/profiler hooks, public APIs, PERF label and optimized target build registration.
