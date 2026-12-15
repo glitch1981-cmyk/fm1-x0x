@@ -4,6 +4,10 @@ All project changes are recorded here. Development takes place only on the `work
 
 ## 2026-12-15 — Architecture audit and migration plan
 
+- Completed a first-pass reference map across the audio engine, sequencer, pattern model, project persistence, UI, startup loop, sample editor, build graph, and regression tests.
+- Confirmed that UI and persistence depend heavily on positional part IDs; the new part model and project migration must be designed before deleting engines.
+- Identified the current overload guard as 303/808-specific; it must be reworked for DX7 rather than carried over unchanged.
+
 - Added `docs/plans/2026-12-15-dx7-303-909-migration.md`.
 - Mapped the current coupling across the build, DSP/audio engine, sequencer/pattern model, project persistence, UI, tests/assets, and platform/update foundation.
 - Recorded the required migration order and the need for explicit project-format migration before changing persisted structures.
