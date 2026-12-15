@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "fm6_part_clock.h"
+#include "fm6_pitch.h"
 
 static int16_t sine[1025];
 
