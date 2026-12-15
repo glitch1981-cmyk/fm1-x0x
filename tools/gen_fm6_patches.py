@@ -6,8 +6,8 @@
   tools/gen_fm6_patches.py OUT.h
 
 Felucca's own patches, made for it (no factory ROM data of any instrument): written here as readable
-operator settings, packed in the generic 128-byte 6-operator voice layout (the 32-voice bank's record).
-Operators are listed as OP1..OP6; the packed record starts with OP6, as the format does.
+operator settings and emitted as the 155-byte single-voice patch layout. Operators are listed as OP1..OP6;
+the voice layout stores OP6 first, matching the source core.
 """
 import sys
 from pathlib import Path
