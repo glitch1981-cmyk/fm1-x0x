@@ -907,11 +907,13 @@ static void build_pages(void)
         }
         break;
     case V_GEN:
-        pg_grp = GR_PAT;
-        add_page("GENERATE", PR(R_GEN, b, 0, G_DENS), PR(R_GEN, b, 0, G_ACC), PR(R_GEN, b, 0, G_SLIDE),
-                 PR(R_GEN, b, 0, G_OCTS));
-        add_page("SCALE", PR(R_GEN, b, 0, G_ROOT), PR(R_GEN, b, 0, G_SCALE), PR(R_GEN, b, 0, G_BASE),
-                 PR(R_GEN, b, 0, G_MUT));
+        if (is_303()) {
+            pg_grp = GR_PAT;
+            add_page("GENERATE", PR(R_GEN, b, 0, G_DENS), PR(R_GEN, b, 0, G_ACC), PR(R_GEN, b, 0, G_SLIDE),
+                     PR(R_GEN, b, 0, G_OCTS));
+            add_page("SCALE", PR(R_GEN, b, 0, G_ROOT), PR(R_GEN, b, 0, G_SCALE), PR(R_GEN, b, 0, G_BASE),
+                     PR(R_GEN, b, 0, G_MUT));
+        }
         break;
     case V_FX:                                         /* (each part's sends: MIX's PARTS) */
         add_page("REVERB", PR(R_ENG, T_FX, 0, FX_RV_DECAY), PR(R_ENG, T_FX, 0, FX_RV_TONE), NONE, NONE);
@@ -953,7 +955,8 @@ static void build_pages(void)
         add_page("BAR", PR(R_SBAR, 0, 0, 0), PR(R_SPAT, PART_909, 0, 0), PR(R_SPAT, PART_808, 0, 0),
                  PR(R_SPAT, PART_303A, 0, 0));
         add_page("BAR", PR(R_SBAR, 0, 0, 0), PR(R_SPAT, PART_303B, 0, 0), PR(R_SPAT, PART_BRK, 0, 0),
-                 PR(R_SREP, 0, 0, 0));
+                 PR(R_SPAT, PART_FM6, 0, 0));
+        add_page("BAR", PR(R_SBAR, 0, 0, 0), PR(R_SREP, 0, 0, 0), NONE, NONE);
         break;
     default: break;
     }
@@ -1791,6 +1794,7 @@ static void set_view(int v)
         ui.prev_view = ui.view;
     ui.view = (uint8_t)v;
     ui.held_step = -1;
+    ui.fm6_preview_note = 0xffu;
     ui.brk_held = -1;
     ui.hold_step = -1;
     ui.overlay = O_NONE;
