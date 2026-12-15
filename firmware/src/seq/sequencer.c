@@ -25,7 +25,7 @@ void seq_init(seq_t *s, pattern_t *patterns)
     s->accent_q7 = 88;                /* a 909 non-accented hit sits ~3 dB under an accent */
     s->send_clock = 1;
     {
-        static const uint8_t CH[NTRACKS] = {9, 10, 1, 2, 3};   /* 909 10, 808 11, 303s 2 / 3, break 4 */
+        static const uint8_t CH[NTRACKS] = {9, 10, 1, 2, 3, 5}; /* FM6 uses MIDI channel 6 by default */
         for (i = 0; i < NTRACKS; i++)
             s->ch[i] = CH[i];
     }
@@ -58,17 +58,22 @@ uint32_t seq_step_q8(const seq_t *s, int rate)
 static const dpart_t *dpart(const seq_t *s, int k) { return &s->pat[s->ppat[k]].drum[k]; }
 static int is_drum(int t) { return t < NKIT; }
 static int is_bass(int t) { return t >= TRK_BASS0 && t < TRK_BASS0 + NBASS; }
+static int is_fm6(int t) { return t == TRK_FM6; }
+static int part_dir(const seq_t *s, int t)
+{
+    return is_bass(t) ? bpart(s, t - TRK_BASS0)->dir : is_fm6(t) ? s->pat[s->ppat[TRK_FM6]].fm6.dir : DIR_FWD;
+}
 static bpart_t *bpart(const seq_t *s, int b) { return &s->pat[s->ppat[TRK_BASS0 + b]].bass[b]; }
 
 int seq_part_len(const seq_t *s, int t)
 {
-    int n = is_drum(t) ? dpart(s, t)->len : t == TRK_BRK ? 16 : bpart(s, t - TRK_BASS0)->len;
+    int n = is_drum(t) ? dpart(s, t)->len : t == TRK_BRK ? 16 : is_bass(t) ? bpart(s, t - TRK_BASS0)->len : s->pat[s->ppat[TRK_FM6]].fm6.len;
     return n < 1 ? 1 : n > NSTEPS ? NSTEPS : n;
 }
 
 static int part_rate(const seq_t *s, int t)
 {
-    return (is_drum(t) ? dpart(s, t)->rate : t == TRK_BRK ? RATE_16 : bpart(s, t - TRK_BASS0)->rate) & 3;
+    return (is_drum(t) ? dpart(s, t)->rate : t == TRK_BRK ? RATE_16 : is_bass(t) ? bpart(s, t - TRK_BASS0)->rate : s->pat[s->ppat[TRK_FM6]].fm6.rate) & 3;
 }
 
 /* swing offset of a step, Q8: odd 16ths / 32nds come late; triplets are never swung */
@@ -95,7 +100,7 @@ static uint32_t rng_next(uint32_t *r)
 static int next_pos(seq_t *s, int t, int p, int commit)
 {
     seq_track_t *tr = &s->t[t];
-    int len = seq_part_len(s, t), dir = is_bass(t) ? bpart(s, t - TRK_BASS0)->dir : DIR_FWD, n;
+    int len = seq_part_len(s, t), dir = part_dir(s, t), n;
     switch (dir & 3) {
     case DIR_REV:
         return (p - 1 + len) % len;
@@ -125,7 +130,7 @@ static int next_pos(seq_t *s, int t, int p, int commit)
 static uint32_t next_swing_delay(seq_t *s, int t, int p, int rate, uint32_t L)
 {
     int odd;
-    switch (is_bass(t) ? bpart(s, t - TRK_BASS0)->dir & 3 : DIR_FWD) {
+    switch (part_dir(s, t) & 3) {
     case DIR_REV:                                    /* by position, from where it starts: its last step */
         odd = (seq_part_len(s, t) - 1 - next_pos(s, t, p, 0)) & 1;
         break;
@@ -325,16 +330,16 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
     uint32_t changed = 0;
     uint32_t L = seq_step_q8(s, rate);
     uint32_t carry = tr->to_next < 256u ? tr->to_next : 0;   /* the step was due this far into the sample: keep it */
-    int bass = is_bass(t);
+    int bass = is_bass(t), melodic = bass || is_fm6(t), dir = part_dir(s, t);
     if (!tr->started) {
-        p = (bass && bpart(s, t - TRK_BASS0)->dir == DIR_REV) ? seq_part_len(s, t) - 1 : 0;
+        p = (melodic && dir == DIR_REV) ? seq_part_len(s, t) - 1 : 0;
         tr->started = 1;
         tr->odd = 0;
         wrapped = 0;
     } else {
         tr->odd ^= 1u;
         p = next_pos(s, t, tr->pos, 1);
-        wrapped = !bass ? p == 0 : p == 0 || (bpart(s, t - TRK_BASS0)->dir == DIR_REV && p == seq_part_len(s, t) - 1);
+        wrapped = !melodic ? p == 0 : p == 0 || (dir == DIR_REV && p == seq_part_len(s, t) - 1);
     }
     if (wrapped && t == TRK_DRUM && (changed = bar_end(s, 0)) != 0) {
         rate = part_rate(s, t);                       /* the 909's new pattern */
@@ -343,7 +348,7 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
     }
     if (wrapped && bass)
         auto_mutate(s, t - TRK_BASS0);
-    if (wrapped && (t == TRK_BRK || is_drum(t)))   /* (the 303s count theirs in auto_mutate) */
+    if (wrapped && (t == TRK_BRK || is_drum(t) || is_fm6(t))) /* 303 bars are counted in auto_mutate */
         tr->bars++;
     if (changed & 1u)                                /* the 909's new pattern: its passes from 1 again, as */
         tr->bars = 0;                                /* restart() does for the others (probability cycles) */
@@ -356,8 +361,10 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
         if (o->brk)
             o->brk(o->ctx, p, tr->bars, (float)L / 256.0f,
                    (s->pat[s->ppat[TRK_BRK]].brk.steps >> p & 1u) && !(s->mute & (1u << MUTE_BRK)));
-    } else
+    } else if (bass)
         fire_bass(s, t - TRK_BASS0, p, L, carry, o);
+    else
+        fire_fm6(s, p, L, carry, o);
     if (s->ext) {
         tr->to_next = NEVER;                         /* the clock arms the next one */
     } else {
@@ -386,6 +393,8 @@ static void restart(seq_t *s, uint32_t parts)  /* parts whose pattern switched: 
         s->t[t].ext_ticks = 0;                       /* played a tick after the 909 from then on: fm1-x0x#26) */
         s->t[t].bars = 0;
         s->t[t].pp_dir = 1;
+        if (t == TRK_FM6)
+            fm6_release(s, o);
     }
 }
 
@@ -419,7 +428,7 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
 static int prev_pos(seq_t *s, int t, int p)
 {
     seq_track_t *tr = &s->t[t];
-    int len = seq_part_len(s, t), dir = is_bass(t) ? bpart(s, t - TRK_BASS0)->dir : DIR_FWD, n;
+    int len = seq_part_len(s, t), dir = part_dir(s, t), n;
     if (p >= len)
         p = len - 1;
     switch (dir & 3) {
@@ -498,6 +507,7 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
     s->playing = 0;
     for (b = 0; b < NBASS; b++)
         bass_release(s, b, o);
+    fm6_release(s, o);
     if (o->brk_stop)
         o->brk_stop(o->ctx);
     for (t = 0; t < NTRACKS; t++)
@@ -634,7 +644,10 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
         for (t = 0; t < NTRACKS; t++) {
             seq_track_t *tr = &s->t[t];
             if (tr->to_off && tr->to_off < 256u) {    /* gate falls (before a new step at the same time) */
-                bass_release(s, t - TRK_BASS0, o);
+                if (t == TRK_FM6)
+                    fm6_release(s, o);
+                else
+                    bass_release(s, t - TRK_BASS0, o);
                 fired = 1;
             }
             if (tr->to_next < 256u) {
