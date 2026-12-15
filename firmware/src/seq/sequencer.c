@@ -188,7 +188,7 @@ static void fire_fm6(seq_t *s, int p, uint32_t step_q8, uint32_t carry,
     seq_track_t *tr = &s->t[TRK_FM6];
     const fm6part_t *part = &s->pat[s->ppat[TRK_FM6]].fm6;
     const fm6_step_t *step = &part->step[p];
-    uint32_t i, gate;
+    uint32_t i, j, gate;
     fm6_release(s, o);                  /* a new chord replaces the previous gate */
     if (s->mute & (1u << MUTE_FM6))
         return;
@@ -205,6 +205,11 @@ static void fire_fm6(seq_t *s, int p, uint32_t step_q8, uint32_t carry,
             note = 127;
         if (velocity > 127)
             velocity = 127;
+        for (j = 0; j < s->fm6_count; ++j)
+            if (s->fm6_notes[j] == (uint8_t)note)
+                break;
+        if (j < s->fm6_count)
+            continue;
         if (o->fm6_on)
             o->fm6_on(o->ctx, note, velocity);
         if (s->send_notes && s->ch[TRK_FM6] != SEQ_CH_OFF)
