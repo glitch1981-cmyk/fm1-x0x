@@ -88,8 +88,8 @@ static void test_fm6_chord_gate_and_stop(void)
     P[0].fm6.step[1].gate = 255;
     step_q8 = seq_step_q8(&S, RATE_16);
     gate_q8 = (uint32_t)(((uint64_t)step_q8 * 128u + 127u) / 255u);
-    off_at = (gate_q8 + 255u) >> 8;
-    next_at = (step_q8 + 255u) >> 8;
+    off_at = gate_q8 >> 8;
+    next_at = step_q8 >> 8;
 
     seq_start(&S);
     run(1);
