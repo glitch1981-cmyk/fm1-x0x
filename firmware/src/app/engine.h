@@ -77,6 +77,12 @@ void engine_drum(int kit, int voice, float vel);            /* play now (keys) *
 void engine_bass_on(int part, int note, int accent, int slide);
 void engine_bass_off(int part);
 void engine_brk_live(int key, int down);
+void engine_fm6_note_on(int note, int velocity); /* DX7/FM6 live note input */
+void engine_fm6_note_off(int note);
+void engine_fm6_all_notes_off(void);
+void engine_fm6_midi_channel(int channel); /* 0-15, 0xFF disables live MIDI input */
+int engine_fm6_factory(int index); /* main loop: publish one of the eight factory patches */
+void engine_fm6_patch_set(const uint8_t patch[155]);
 void engine_brk_loops(void);                                /* (re)read the A / B loops of the current pattern */
 int engine_brk_slice(void);                                 /* slice sounding now, -1 none (UI) */
 void engine_brk_state(int *slice, int *bank, int *div, int *running);
