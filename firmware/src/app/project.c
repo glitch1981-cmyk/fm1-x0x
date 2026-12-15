@@ -22,7 +22,7 @@
 
 project_t proj;
 
-#define PROJ_STREAM 2u                  /* the format word of the packed objects */
+#define PROJ_STREAM 3u                  /* the format word of the packed objects */
 static const uint8_t STREAM_OBJ[] = {OBJ_PAT0, OBJ_PAT1, OBJ_SONG, OBJ_MOTION};
 #define NSTREAM ((int)sizeof STREAM_OBJ)
 #define STREAM_HDR 16u                  /* in the first object: format, raw length, raw CRC, packed length */
@@ -574,7 +574,7 @@ void project_apply_io(void)
     int p;
     seq.send_clock = proj.set.clk_out;
     seq.send_notes = proj.set.notes_out;
-    for (p = 0; p < 5; p++) {
+    for (p = 0; p < NPARTS; p++) {
         int v = proj.set.midi_ch[p];
         seq.ch[p] = (uint8_t)(!v ? DEF[p] : v > 16 ? SEQ_CH_OFF : v - 1);
     }
