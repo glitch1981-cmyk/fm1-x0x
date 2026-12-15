@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: FM6 DSP host tests
+
+on:
+  push:
+    branches: [work]
+    paths:
+      - ".github/workflows/fm6-host.yml"
+      - "firmware/src/dsp/fm6_*.h"
+      - "tests/host/fm6_*"
+      - "tests/run_tests.sh"
+      - "tools/gen_fm6_tables.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fm6-host-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Compile and run isolated FM6 DSP tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/host
+          cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp \
+            -o build/host/fm6_span_test tests/host/fm6_span_test.c -lm
+          build/host/fm6_span_test
+          for test in envelope lfo pitch voice part_clock voice_frame; do
+            cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp \
+              -o "build/host/fm6_${test}_test" "tests/host/fm6_${test}_test.c"
+            "build/host/fm6_${test}_test"
+          done
+          python3 tests/host/fm6_tables_test.py
