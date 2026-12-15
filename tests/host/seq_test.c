@@ -12,7 +12,7 @@ static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("  FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 /* ---- event log */
-enum { E_DRUM, E_ON, E_OFF, E_BRK, E_BRKSTOP, E_MIDI };
+enum { E_DRUM, E_ON, E_OFF, E_BRK, E_BRKSTOP, E_MIDI, E_FM6_ON, E_FM6_OFF };
 typedef struct { uint32_t t; int kind, a, b, c, d; } ev_t;
 static ev_t evs[100000];
 static int nev;
@@ -25,10 +25,12 @@ static void log_ev(int k, int a, int b, int c, int d)
 static int s_drum(void *x, int k, int v, float vel) { (void)x; log_ev(E_DRUM, k * 100 + v, (int)(vel * 127.0f + 0.5f), 0, 0); return 1; }
 static void s_on(void *x, int p, int n, int acc, int sl) { (void)x; log_ev(E_ON, p, n, acc, sl); }
 static void s_off(void *x, int p) { (void)x; log_ev(E_OFF, p, 0, 0, 0); }
+static void s_fm6_on(void *x, int note, int velocity) { (void)x; log_ev(E_FM6_ON, note, velocity, 0, 0); }
+static void s_fm6_off(void *x, int note) { (void)x; log_ev(E_FM6_OFF, note, 0, 0, 0); }
 static void s_brk(void *x, int s16, int bar, float spb, int en) { (void)x; log_ev(E_BRK, s16, bar, (int)spb, en); }
 static void s_brkstop(void *x) { (void)x; log_ev(E_BRKSTOP, 0, 0, 0, 0); }
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2) { (void)x; log_ev(E_MIDI, st, d1, d2, 0); }
-static const seq_sink_t SINK = {s_drum, s_on, s_off, s_brk, s_brkstop, s_midi, 0, 0};
+static const seq_sink_t SINK = {s_drum, s_on, s_off, s_fm6_on, s_fm6_off, s_brk, s_brkstop, s_midi, 0, 0};
 
 static seq_t S;
 static pattern_t P[NPAT];
@@ -67,6 +69,53 @@ static int find(int kind, int a, int from)
         if (evs[i].kind == kind && (a < 0 || evs[i].a == a))
             return i;
     return -1;
+}
+
+
+static void test_fm6_chord_gate_and_stop(void)
+{
+    uint32_t step_q8, gate_q8, off_at, next_at;
+    int on60, on64, off60, off64, on67, off67;
+    reset();
+    S.bpm = 120.0f;
+    S.send_notes = 0;
+    P[0].fm6.step[0].note[0] = 60;
+    P[0].fm6.step[0].note[1] = 64;
+    P[0].fm6.step[0].velocity = 103;
+    P[0].fm6.step[0].gate = 128;
+    P[0].fm6.step[1].note[0] = 67;
+    P[0].fm6.step[1].velocity = 110;
+    P[0].fm6.step[1].gate = 255;
+    step_q8 = seq_step_q8(&S, RATE_16);
+    gate_q8 = (uint32_t)(((uint64_t)step_q8 * 128u + 127u) / 255u);
+    off_at = (gate_q8 + 255u) >> 8;
+    next_at = (step_q8 + 255u) >> 8;
+
+    seq_start(&S);
+    run(1);
+    on60 = find(E_FM6_ON, 60, 0);
+    on64 = find(E_FM6_ON, 64, 0);
+    CHECK(on60 >= 0 && on64 >= 0, "FM6 fires a two-note chord at step 1");
+    if (on60 >= 0)
+        CHECK(evs[on60].t == 0 && evs[on60].b == 103, "FM6 chord note 60 starts at sample zero with velocity");
+    if (on64 >= 0)
+        CHECK(evs[on64].t == 0, "FM6 chord note 64 starts at sample zero");
+    run(off_at - 1u);
+    off60 = find(E_FM6_OFF, 60, 0);
+    off64 = find(E_FM6_OFF, 64, 0);
+    CHECK(off60 >= 0 && off64 >= 0, "FM6 chord gate releases every note");
+    if (off60 >= 0)
+        CHECK(evs[off60].t == off_at, "FM6 note-off is sample-accurate at the fractional gate boundary");
+    if (off64 >= 0)
+        CHECK(evs[off64].t == off_at, "all notes in an FM6 chord share the gate");
+    if (next_at > now)
+        run(next_at - now);
+    on67 = find(E_FM6_ON, 67, 0);
+    CHECK(on67 >= 0 && evs[on67].t == next_at, "FM6 next chord follows the part's own step clock");
+    seq_stop(&S);
+    run(1);
+    off67 = find(E_FM6_OFF, 67, 0);
+    CHECK(off67 >= 0, "transport Stop releases the FM6 chord");
 }
 
 static void test_drum_timing(void)
@@ -875,6 +924,7 @@ static void test_transport_batch(void)
 
 int main(void)
 {
+    test_fm6_chord_gate_and_stop();
     test_drum_timing();
     test_swing_and_rates();
     test_swing_grid();
