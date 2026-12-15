@@ -71,4 +71,36 @@ static inline void fm6_span_op_run(int32_t *out, const int32_t *in,
     }
 }
 
+
+/* Feedback operator subrange. fb[0:2] is the live two-sample delay line and
+ * must be carried from one sequential call to the next. Unlike phase/gain,
+ * feedback cannot be reconstructed from frame_offset without rendering the
+ * preceding samples. Arithmetic and update order mirror fm6_op_fb(). */
+static inline void fm6_span_op_fb_run(int32_t *out, int32_t phase, int32_t freq,
+                                      int32_t gain_start, int32_t gain_target,
+                                      int32_t *fb, int32_t shift,
+                                      uint32_t frame_offset, uint32_t count,
+                                      int add, const int16_t *sine)
+{
+    int32_t delta, gain;
+    uint32_t i;
+    if (frame_offset > FM6_SPAN_FRAME)
+        frame_offset = FM6_SPAN_FRAME;
+    if (count > FM6_SPAN_FRAME - frame_offset)
+        count = FM6_SPAN_FRAME - frame_offset;
+    delta = fm6_span_gain_delta(gain_start, gain_target);
+    gain = fm6_span_gain_seek(gain_start, delta, frame_offset);
+    phase = (int32_t)((uint32_t)phase + (uint32_t)freq * frame_offset);
+    for (i = 0; i < count; ++i) {
+        int32_t s = (fb[0] + fb[1]) >> (shift + 1);
+        int32_t y;
+        gain += delta;
+        y = (int32_t)(((int64_t)fm6_span_sine(
+            sine, (uint32_t)((uint32_t)phase + (uint32_t)s)) * gain) >> 15);
+        out[i] = add ? out[i] + y : y;
+        fb[0] = fb[1];
+        fb[1] = y;
+        phase = (int32_t)((uint32_t)phase + (uint32_t)freq);
+    }
+}
 #endif
