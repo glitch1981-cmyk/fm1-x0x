@@ -87,3 +87,19 @@ The DSP adapter is not ready for sequencer/UI integration until:
 - note-on/note-off take effect at their exact event samples;
 - all host tests pass;
 - target CPU/RAM measurements are recorded.
+
+
+## X0X audio-engine integration boundary (verified)
+
+The current X0X audio engine renders each variable-length sequencer span in `render_sub()`. It has fixed 256-sample scratch buffers and currently renders the two TB-303 instances directly into `out_l` / `out_r`, then mixes them into the shared dry/reverb/delay buses before FX. The FM6 part must therefore:
+
+- have its own mono scratch buffer sized for the maximum X0X render span (256 samples), with no allocation in the ISR;
+- render only the current `render_sub()` span and add its output to the DX7 part's dry bus, then use the existing per-part level/pan/reverb/delay glide and meter path;
+- keep its six `fm6_note_t` voice states in statically allocated audio-engine state (estimated core state 6 x 244 bytes before adapter/frame additions; verify final size and pool/RAM placement);
+- keep patch editing and UI/main-loop writes out of live DSP state, publishing immutable patch snapshots to the audio side using the X0X handoff convention;
+- add a separate DX7 render-stage profiler entry or deliberately revise the profiler enum and UI labels together; do not silently charge its cost to the 303 stage;
+- re-evaluate the overload guard: the current guard only changes 303 oversampling and 808 decay, so it does not protect the FM6 CPU budget.
+
+The existing host test harness is `tests/run_tests.sh` with C DSP tests under `tests/host/`. Add FM6 renderer tests there and register them in the runner. The current host suite has no FM6-specific test or FM6 target yet. Host reference tests should compile the preserved Felucca 32-sample path separately from the X0X adapter so the comparison is not self-referential.
+
+This remains a DSP-only milestone: do not yet alter `seq_sink_t`, `pattern_t`, project serialization, part IDs, UI routing, or remove 808/303B/Break. Those changes follow only after the isolated FM6 module and its host tests pass.
