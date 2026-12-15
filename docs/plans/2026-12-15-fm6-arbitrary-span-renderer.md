@@ -167,8 +167,15 @@ The next implementation slice must therefore port or isolate the exact note-cont
 
 ### Remaining validation gates
 
-1. Add an independently compiled upstream reference path or checked-in golden vectors produced by the upstream 32-sample renderer; avoid using the adapter itself as its own oracle.
-2. Compare all 32 algorithms and feedback output/state against that reference at frame-aligned events.
+1. Keep the independent full-frame algorithm/operator reference test separate from the production span implementation; ideally also compile the preserved upstream core as a second oracle when its generated tables are available.
+2. Compare all 32 algorithms and feedback output/state against the independent reference at frame-aligned events.
 3. Compare envelope, pitch-envelope, LFO, fixed/ratio frequency, velocity and note lifecycle state against upstream.
 4. Exercise arbitrary partitions and note-on/note-off at every offset 0..31.
-5. Run the host suite and target firmware build, then measure FM-1 CPU/RAM. None of those validations is claimed by this source audit.
+5. Run the host suite and target firmware build, then measure FM-1 CPU/RAM. None of those validations is claimed by the source audit.
+
+
+## Independent full-frame algorithm reference test — 2026-12-15
+
+Extended `tests/host/fm6_span_test.c` with a separate full-frame reference implementation of the upstream algorithm renderer. It has its own literal copy of the 32 routing rows and independently executes the original 32-sample bus, threshold, add/replace, operator and feedback loops. The all-algorithm partition test now compares the segmented span renderer against this independent full-frame result, including output samples and final feedback history, rather than comparing the span renderer only against its own unsegmented call.
+
+This is a source-derived host reference, not a build of the complete upstream `fm6_core.c`: it does not validate note envelopes, pitch envelope, LFO, patch decoding, generated-table math or the complete engine wrapper. The test has been added but has not been executed in this environment.
