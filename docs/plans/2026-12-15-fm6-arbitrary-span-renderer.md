@@ -260,3 +260,15 @@ Important remaining integration rules:
 4. These adapters still do not implement Felucca's per-voice amp ramp/DC post-processing, patch snapshot handoff, six-voice allocator, X0X scratch/mixer integration or profiler accounting.
 
 The new tests are registered but have not been executed here. No production audio-engine integration or target build is claimed.
+
+
+## Standalone FM6 generated tables — 2026-12-15
+
+Added `tools/gen_fm6_tables.py` and integrated it into `tools/build.py generate()`:
+
+- Generates the exact 1025-point Q15 SINE table, 1025-point Q30 Exp2 mantissa table, 100 LFO deltas, 128 detune entries and 100 fine-pitch entries required by the Felucca FM6 integer core.
+- Emits the FM6 LFO/pitch-envelope units, frequency scale and amplitude-modulation constants at the audited 44.1 kHz / 32-sample control rate.
+- Uses the source formulas directly and does not import or add the Felucca-Engines submodule.
+- Added `tests/host/fm6_tables_test.py` to validate generated table sizes and required constants; registered it in `tests/run_tests.sh`.
+
+The generator has been source-reviewed but not executed in this environment. The current firmware does not yet include the generated header in a production FM6 translation unit.
