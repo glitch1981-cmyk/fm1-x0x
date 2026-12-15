@@ -355,6 +355,15 @@ static int pref_get(pref_t r)
     case R_BRATE: return pat_of(NKIT + r.a)->bass[r.a].rate;
     case R_BDIR: return pat_of(NKIT + r.a)->bass[r.a].dir;
     case R_BTRANS: return pat_of(NKIT + r.a)->bass[r.a].transpose;
+    case R_FM6_LEN: return p->fm6.len - 1;
+    case R_FM6_RATE: return p->fm6.rate;
+    case R_FM6_DIR: return p->fm6.dir;
+    case R_FM6_TRANS: return p->fm6.transpose;
+    case R_FM6_NOTE: return p->fm6.step[ui.fm6_step].note[ui.fm6_slot] == 0xffu ? 60 : p->fm6.step[ui.fm6_step].note[ui.fm6_slot];
+    case R_FM6_VEL: return p->fm6.step[ui.fm6_step].velocity;
+    case R_FM6_GATE: return p->fm6.step[ui.fm6_step].gate;
+    case R_FM6_PATCH: return proj.sound.fm6_patch[r.c];
+    case R_FM6_FACTORY: return 0;
     case R_GEN: {
         const tb3po_cfg_t *g = &p->bass[r.a].gen;
         switch (r.c) {
@@ -425,6 +434,15 @@ static void pref_set(pref_t r, int v)
     case R_BRATE: pat_of(NKIT + r.a)->bass[r.a].rate = (uint8_t)v; break;
     case R_BDIR: pat_of(NKIT + r.a)->bass[r.a].dir = (uint8_t)v; break;
     case R_BTRANS: pat_of(NKIT + r.a)->bass[r.a].transpose = (uint8_t)v; break;
+    case R_FM6_LEN: p->fm6.len = (uint8_t)(v + 1); break;
+    case R_FM6_RATE: p->fm6.rate = (uint8_t)v; break;
+    case R_FM6_DIR: p->fm6.dir = (uint8_t)v; break;
+    case R_FM6_TRANS: p->fm6.transpose = (uint8_t)v; break;
+    case R_FM6_NOTE: p->fm6.step[ui.fm6_step].note[ui.fm6_slot] = (uint8_t)v; ui.step_edited = 1; break;
+    case R_FM6_VEL: p->fm6.step[ui.fm6_step].velocity = (uint8_t)v; ui.step_edited = 1; break;
+    case R_FM6_GATE: p->fm6.step[ui.fm6_step].gate = (uint8_t)v; ui.step_edited = 1; break;
+    case R_FM6_FACTORY: project_fm6_factory(v); break;
+    case R_FM6_PATCH: proj.sound.fm6_patch[r.c] = (uint8_t)v; project_fm6_patch_set(proj.sound.fm6_patch); break;
     case R_GEN: {
         tb3po_cfg_t *g = &p->bass[r.a].gen;
         switch (r.c) {
