@@ -2,6 +2,13 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — FM6 X0X engine wiring check and RAM footprint
+
+- Added a structural host check for the `engine.c` FM6 render/MIDI/patch/profiler hooks, public APIs, PERF label and optimized target build registration.
+- Expanded FM6 CI run `49658673529` passed on `3051d9894dbc1485204915900548d272fcea98ca`, including all DSP, generator, six-voice part and engine-wiring checks.
+- Host compiler footprint: `fm6_voice_t` 296 bytes, `fm6_voice_slot_t` 408 bytes, `fm6_t` 2960 bytes. This supersedes the earlier approximate 244-byte voice estimate; target ABI and memory placement remain unmeasured.
+- The structural wiring check is not a full `engine.c` compile. No target firmware build or hardware validation is claimed.
+
 ## 2026-12-15 — FM6 live MIDI integration in X0X engine
 
 - Added the FM6 part state and mono scratch buffer to `engine.c`; initialized it with the audio engine and render it inside each audio subspan.
