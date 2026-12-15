@@ -60,6 +60,23 @@ typedef struct {
 /* BREAK: the generator's settings (dsp/breaks.h) and the steps it may play on */
 enum { BRK_COMPLEX, BRK_ANCHOR, BRK_ROLL, BRK_FILL, BRK_R2, BRK_R3, BRK_R4, BRK_R8,
        BRK_PHRASE, BRK_BCHANCE, BRK_ALEN, BRK_BLEN, BRK_NSET };
+/* FM6: up to six simultaneous notes per step, one shared velocity and gate.
+ * 0xFF is an empty chord slot; gate 1..255 is a fraction of the step. */
+#define FM6_CHORD_NOTES 6
+typedef struct {
+    uint8_t note[FM6_CHORD_NOTES];
+    uint8_t velocity;
+    uint8_t gate;
+} fm6_step_t;
+
+typedef struct {
+    fm6_step_t step[NSTEPS];
+    uint8_t len;                      /* 1..64 */
+    uint8_t rate;                     /* RATE_* */
+    uint8_t dir;                      /* DIR_* */
+    uint8_t transpose;                /* semitones + 24 (24 = none) */
+} fm6part_t;
+
 typedef struct {
     uint32_t steps;                   /* bit s = the break may sound on 16th s of the bar */
     uint8_t set[BRK_NSET];            /* breaks.h param values, in BRK_* order */
@@ -72,6 +89,7 @@ typedef struct {
     dpart_t drum[NKIT];
     bpart_t bass[NBASS];
     brkpart_t brk;
+    fm6part_t fm6;
     uint8_t swing;                    /* 0..100: 0 = straight (50 %), 100 = 75 % shuffle */
     uint8_t rsv[3];
 } pattern_t;
