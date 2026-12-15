@@ -2,6 +2,14 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — Architecture audit and migration plan
+
+- Added `docs/plans/2026-12-15-dx7-303-909-migration.md`.
+- Mapped the current coupling across the build, DSP/audio engine, sequencer/pattern model, project persistence, UI, tests/assets, and platform/update foundation.
+- Recorded the required migration order and the need for explicit project-format migration before changing persisted structures.
+- No firmware, DSP, UI, sequencer, storage, or platform code was changed.
+- Full baseline build/test has not yet been run; target toolchain and SDK prerequisites must be confirmed.
+
 ## 2026-12-15 — Project baseline and repository rules
 
 - Established `glitch1981-cmyk/fm1-x0x` as the sole firmware project foundation.
