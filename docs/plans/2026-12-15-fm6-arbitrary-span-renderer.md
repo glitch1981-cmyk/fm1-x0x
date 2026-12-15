@@ -179,3 +179,15 @@ The next implementation slice must therefore port or isolate the exact note-cont
 Extended `tests/host/fm6_span_test.c` with a separate full-frame reference implementation of the upstream algorithm renderer. It has its own literal copy of the 32 routing rows and independently executes the original 32-sample bus, threshold, add/replace, operator and feedback loops. The all-algorithm partition test now compares the segmented span renderer against this independent full-frame result, including output samples and final feedback history, rather than comparing the span renderer only against its own unsegmented call.
 
 This is a source-derived host reference, not a build of the complete upstream `fm6_core.c`: it does not validate note envelopes, pitch envelope, LFO, patch decoding, generated-table math or the complete engine wrapper. The test has been added but has not been executed in this environment.
+
+
+## FM6 envelope primitives — 2026-12-15
+
+Added `firmware/src/dsp/fm6_envelope.h` as an isolated integer-control layer, adapted from the pinned Felucca `fm6_core.c` source:
+
+- Ported the amplitude-envelope state and transitions: four rates/levels, rate scaling, output-level conversion, static-stage sample counters, attack/decay/release increments, key transitions and 32-sample control cadence.
+- Ported the pitch-envelope state and transitions, including the original 100-entry rate and level curves and caller-supplied `FM6_PENV_UNIT`.
+- Kept patch decoding, operator frequency/level math, LFO, voice lifecycle, audio rendering and engine integration out of this layer.
+- Added `tests/host/fm6_envelope_test.c` for attack/release and pitch-envelope transitions and registered it in `tests/run_tests.sh`.
+
+The tests are registered but have not been executed here. This milestone is a standalone control primitive, not a complete FM6 voice and not a claim of end-to-end upstream parity.
