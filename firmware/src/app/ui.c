@@ -248,7 +248,7 @@ static const char *const BATT_N[] = {"EMPTY", "1/3", "2/3", "FULL", "USB POWER",
 static const x0x_param_t BATT_P = {"BATTERY", 5, 0, BATT_N};   /* read only (plat_battery) */
 static const x0x_param_t SONG_P[] = {
     {"909", NPAT - 1, 0, 0}, {"808", NPAT - 1, 0, 0}, {"303A", NPAT - 1, 0, 0}, {"303B", NPAT - 1, 0, 0},
-    {"BREAK", NPAT - 1, 0, 0},
+    {"BREAK", NPAT - 1, 0, 0}, {"FM6", NPAT - 1, 0, 0},
     {"LENGTH", NSONG, 0, 0},
 };
 
@@ -333,7 +333,7 @@ static const x0x_param_t *pref_desc(pref_t r)
     case R_FREEPLAY: return &FREEPLAY_P;
     case R_SREP: return &SREP_P;
     case R_BATT: return &BATT_P;
-    case R_SLEN: return &SONG_P[5];
+    case R_SLEN: return &SONG_P[6];
     case R_STALLS: return &STALLS_P;
     case R_TAPE: {
         static const x0x_param_t d = {"TAPE", 127, 72, 0};
