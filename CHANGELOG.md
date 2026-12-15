@@ -2,6 +2,14 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — FM6 isolated host tests passed
+
+- GitHub Actions run `49656757637` passed on commit `355f1442209cc1e3fdc973bdf02f64169348c1cd`.
+- Seven FM6 C host tests compiled with C99, `-O2 -Wall -Wextra -Werror` and passed: span/algorithms, amplitude+pitchenvelope, LFO, pitch, voice control, part clock and voice-frame/event-cut.
+- The standalone FM6 table generator executed and its Python array-size/scalar checks passed.
+- The first run caught an invalid test expectation across an attack-to-decay transition; the test was narrowed to assert monotonicity within the attack stage, then the complete isolated workflow passed.
+- This does not claim full upstream-core parity, full project suite, target build, FM-1 resource measurements or hardware validation.
+
 ## 2026-12-15 — FM6 host-test workflow
 
 - Added `.github/workflows/fm6-host.yml` to compile/run the isolated FM6 C tests and validate the standalone FM6 table generator on `work` pushes or manual dispatch.
