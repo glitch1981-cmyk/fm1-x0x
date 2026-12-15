@@ -2256,7 +2256,7 @@ static int all_on(int w)                               /* every part plays patte
 }
 
 static const uint32_t MUTE_MASK[NPARTS] = {(1u << NDRUM) - 1u, ((1u << NDRUM) - 1u) << NDRUM, 1u << MUTE_BASS0,
-                                           1u << (MUTE_BASS0 + 1), 1u << MUTE_BRK};
+                                           1u << (MUTE_BASS0 + 1), 1u << MUTE_BRK, 1u << MUTE_FM6};
 static int part_muted(int p) { return p >= 0 && p < NPARTS ? (seq.mute & MUTE_MASK[p]) == MUTE_MASK[p] : 0; }
 
 static int perf_testing(void) { return perf.test >= 0 && perf.phase != 4; }
