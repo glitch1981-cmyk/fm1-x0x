@@ -300,7 +300,7 @@ Added `firmware/src/dsp/fm6.h` and `firmware/src/dsp/fm6.c`:
 - Generated INIT and eight factory patches in the original 155-byte voice format; patch sanitization follows Felucca's per-field maxima.
 - Main-loop patch publication through two immutable buffers; the audio side consumes the published snapshot at a render boundary.
 - Part-shared LFO clock, independent per-voice control frames, arbitrary-span operator rendering, mid-frame event cuts, feedback state and per-voice DC blocker.
-- The part renders mono float output for the X0X mixer. Current polyphonic normalization is a provisional 1/6 per-voice scale and requires comparison against Felucca's `VOICE_FS` wrapper and FM-1 gain staging before final level calibration.
+- The part renders mono float output for the X0X mixer. Output scaling now follows Felucca-Engines' `VOICE_FS=24000` and the original Q24-to-output shift, assuming a full Q15 voice amplitude. X0X master/mixer calibration and comparison on FM-1 hardware are still outstanding.
 - Added `tests/host/fm6_engine_test.c`: factory patch load, six-voice allocation/stealing, patch publication, note-on/note-off and output equivalence between whole and irregularly partitioned renders.
 - Added generated patch headers to `tools/build.py generate()`, added `dsp/fm6.c` to optimized DSP units, and extended the FM6 CI workflow / full host runner to compile this part.
 
@@ -313,3 +313,22 @@ GitHub Actions run `49657762112` passed on commit `91372caea0e8b905f396cbdfd9904
 - The integrated `fm6.c` six-voice part compiled with strict host warnings and its runtime/partition tests passed.
 
 This remains a standalone DSP part. It is not yet connected to `engine.c`, X0X sequencer note sinks, project persistence, mixer sends/meters, UI, or the FM-1 target build. The provisional output normalization is not yet device-calibrated.
+
+
+## X0X engine live-MIDI integration — 2026-12-15
+
+Connected the standalone FM6 part to the X0X audio engine without changing sequencer part IDs or project layout:
+
+- `engine.c` owns a statically allocated `fm6_t` and a 256-sample mono scratch buffer; `fm6_init()` runs during `engine_init()`.
+- FM6 renders in every audio subspan, is mixed centered into the dry L/R buses before shared FX, and has a dedicated `PR_FM6` profiler stage displayed on the PERF page.
+- Added main-loop queued live note-on, note-off and all-notes-off APIs, plus factory-patch and custom-patch publication APIs.
+- Added live USB/DIN MIDI note routing on a separate default channel 6 (zero-based channel 5); the channel can be changed or disabled with `engine_fm6_midi_channel()`. Channel 5 does not collide with the current defaults for 909/808/303A/303B/Break.
+- FM6 output scale now follows the Felucca-Engines `VOICE_FS=24000` and original Q24-to-output scaling, with a full Q15 voice amplitude. Hardware gain calibration remains open.
+- Added `dsp/fm6.c` to the target's optimized DSP units and extended the PERF stage labels/layout.
+
+### Integration limitations
+
+- This is live MIDI / engine rendering only. FM6 is not yet a sequencer part: no pattern note/velocity/gate model, sample-accurate sequencer sink, song/mute integration or MIDI sequence echo.
+- It is currently centered and dry-only, with no independent mixer level/pan/reverb/delay controls or peak meter.
+- No project-owned patch serialization, factory slot UI/editor, macros, operator pages or persistent FM6 channel setting yet.
+- The target firmware build has not been run; the host CI compiles and exercises `fm6.c`, not the full platform-dependent `engine.c` or target SDK build.
