@@ -35,6 +35,7 @@ run fm6-voice-frame sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src
 run fm6-tables python3 tests/host/fm6_tables_test.py
 run fm6-patches python3 tests/host/fm6_patches_test.py
 run fm6-engine sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -Ibuild/gen -o $OUT/fm6_engine_test tests/host/fm6_engine_test.c firmware/src/dsp/fm6.c -lm && $OUT/fm6_engine_test"
+run fm6-engine-wiring python3 tests/host/fm6_engine_wiring_test.py
 TB3PO_REF="${TB3PO_REF:-../schwung-tb3po/src/dsp/tb3po.c}"
 seq_test() {
     if [ -f "$TB3PO_REF" ]; then
