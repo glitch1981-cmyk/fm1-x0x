@@ -570,7 +570,7 @@ int project_load(void)
 
 void project_apply_io(void)
 {
-    static const uint8_t DEF[5] = {9, 10, 1, 2, 3};   /* 909 10, 808 11, 303s 2 / 3, break 4 */
+    static const uint8_t DEF[NPARTS] = {9, 10, 1, 2, 3, 5}; /* FM6 defaults to MIDI channel 6 */
     int p;
     seq.send_clock = proj.set.clk_out;
     seq.send_notes = proj.set.notes_out;
@@ -578,6 +578,7 @@ void project_apply_io(void)
         int v = proj.set.midi_ch[p];
         seq.ch[p] = (uint8_t)(!v ? DEF[p] : v > 16 ? SEQ_CH_OFF : v - 1);
     }
+    engine_fm6_midi_channel(seq.ch[PART_FM6]);
     engine_out_loud(proj.set.out_loud);
     engine_usb_full(proj.set.usb_full);
     project_apply_cc();
@@ -609,7 +610,7 @@ void project_fm6_patch_set(const uint8_t patch[155])
 int project_save(void)
 {
     int p;
-    for (p = 0; p < 5; p++)
+    for (p = 0; p < NPARTS; p++)
         proj.set.midi_ch[p] = (uint8_t)(seq.ch[p] == SEQ_CH_OFF ? 17 : seq.ch[p] + 1);
     proj.set.bpm_x10 = (uint16_t)(seq.bpm * 10.0f + 0.5f);
     proj.set.accent_q7 = seq.accent_q7;
