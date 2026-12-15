@@ -55,6 +55,8 @@ assert "sound_obj_fits" in project, "project sound object must fit the persisten
 assert "project_fm6_factory" in project and "project_fm6_patch_set" in project
 assert '"FM6"' in ui, "PERF page must label the FM6 render stage"
 assert "PART_N[MIX_PARTS]" in ui and "bl < MIX_PARTS" in ui, "MIX page must expose the FM6 strip"
+for token in ("draw_fm6", "R_FM6_NOTE", "R_FM6_FACTORY", "fm6_step_key", "fm6_kbd"):
+    assert token in ui, f"FM6 user interface missing: {token}"
 assert '"dsp/fm6.c"' in build, "target build must compile FM6 as an optimized DSP unit"
 assert '"gen_fm6_tables.py"' in build and '"gen_fm6_patches.py"' in build
 print("FM6 X0X engine wiring and target build registration: ok")
