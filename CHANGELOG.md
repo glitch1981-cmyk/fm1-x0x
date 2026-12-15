@@ -2,6 +2,15 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — FM6 standalone six-voice part renderer
+
+- Added `firmware/src/dsp/fm6.h` / `fm6.c`: six-voice allocation/stealing, note events, INIT/eight factory patches, patch sanitization and two-buffer patch publication.
+- Connected the per-voice arbitrary-span frames and part-shared LFO clock into a mono renderer with feedback continuity and per-voice DC blocking.
+- Added a host test for factory patch loading, polyphony, note events, patch publication and irregular-span partition invariance.
+- Added factory patch generation to `tools/build.py` and `dsp/fm6.c` to the optimized DSP units.
+- GitHub Actions run `49657762112` passed: all FM6 primitive tests, both table/patch generators, and the integrated six-voice renderer test compiled and passed with strict host warnings.
+- The part is still not wired to X0X `engine.c`, sequencer, mixer, UI or project persistence. The current 1/6 polyphonic output normalization is provisional and needs comparison with Felucca's output wrapper and FM-1 gain staging; no target build or device calibration is claimed.
+
 ## 2026-12-15 — FM6 isolated host tests passed
 
 - GitHub Actions run `49656757637` passed on commit `355f1442209cc1e3fdc973bdf02f64169348c1cd`.
