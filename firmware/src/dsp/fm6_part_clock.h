@@ -26,7 +26,7 @@ static inline void fm6_part_clock_tick(fm6_part_clock_t *clock,
 
 static inline void fm6_part_clock_init(fm6_part_clock_t *clock,
                                        const uint8_t *patch,
-                                       uint32_t lfo_delta[100],
+                                       const uint32_t lfo_delta[100],
                                        uint32_t lfo_unit,
                                        const int16_t *sine)
 {
