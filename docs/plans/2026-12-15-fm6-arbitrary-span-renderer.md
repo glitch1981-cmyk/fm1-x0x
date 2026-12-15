@@ -103,3 +103,12 @@ The current X0X audio engine renders each variable-length sequencer span in `ren
 The existing host test harness is `tests/run_tests.sh` with C DSP tests under `tests/host/`. Add FM6 renderer tests there and register them in the runner. The current host suite has no FM6-specific test or FM6 target yet. Host reference tests should compile the preserved Felucca 32-sample path separately from the X0X adapter so the comparison is not self-referential.
 
 This remains a DSP-only milestone: do not yet alter `seq_sink_t`, `pattern_t`, project serialization, part IDs, UI routing, or remove 808/303B/Break. Those changes follow only after the isolated FM6 module and its host tests pass.
+
+
+## First isolated implementation slice
+
+Added `firmware/src/dsp/fm6_span.h` with helpers for the original 32-sample gain-ramp delta, exact repeated-addition seek to an absolute frame offset, and one-sample advance. Added `tests/host/fm6_span_test.c` and registered it in `tests/run_tests.sh`.
+
+The test compares segmented spans for every chunk size 1..32 and all offsets against the original full-frame repeated-addition sequence over rising, falling, zero, and large integer ramps. The standalone C test was compiled with `-std=c99 -O2 -Wall -Wextra -Werror` and passed in the local execution environment. This validates only the gain-ramp helper; it does not validate the FM6 core, audio output, firmware build, or target CPU/RAM.
+
+The helper is not yet wired into an operator kernel. The upstream core and its table generator still need to be ported/refactored, with a separate preserved 32-sample reference path before the DSP adapter can pass its acceptance gate.
