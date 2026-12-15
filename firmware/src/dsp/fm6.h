@@ -37,6 +37,8 @@ void fm6_init(fm6_t *fm);
 void fm6_patch_set(fm6_t *fm, const uint8_t patch[FM6_FP_SIZE]);
 int fm6_patch_factory(fm6_t *fm, uint32_t index);
 void fm6_patch_copy(const fm6_t *fm, uint8_t patch[FM6_FP_SIZE]);
+void fm6_default_patch_copy(uint8_t patch[FM6_FP_SIZE]);
+int fm6_factory_patch_copy(uint32_t index, uint8_t patch[FM6_FP_SIZE]);
 void fm6_note_on(fm6_t *fm, uint8_t note, uint8_t velocity);
 void fm6_note_off(fm6_t *fm, uint8_t note);
 void fm6_all_notes_off(fm6_t *fm);
