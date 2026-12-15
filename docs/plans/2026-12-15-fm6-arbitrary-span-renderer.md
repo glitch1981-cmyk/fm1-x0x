@@ -357,3 +357,18 @@ Extended the existing mixer without changing the five sequencer track IDs:
 - FM6 remains non-mutable by the five-part sequencer mute mask; its level control can silence it. A dedicated FM6 mute is deferred to the sequencer-part migration.
 
 Validation: GitHub Actions run `49660033095` passed on commit `640e30bcbe9b55c948788f6fce6dd54f851f0abf`. It compiled and ran the integrated FM6 part tests and passed the structural check for engine, profiler, mixer, meter, UI and target-build registration. The full platform-dependent `engine.c` and target firmware still have not been compiled in CI.
+
+
+## Project-owned FM6 patch persistence — 2026-12-15
+
+Added the 155-byte FM6 voice patch to `sound_t`, so it is saved atomically with the existing `OBJ_SOUND` object rather than consuming a new flash object ID:
+
+- `engine_sound_defaults()` seeds the sound object with the generated FM6 INIT voice.
+- `engine_apply_sound()` publishes the project's patch into the audio-side FM6 patch handoff.
+- Added `project_fm6_factory()` and `project_fm6_patch_set()` to copy factory voices into the project, sanitize edits through the FM6 patch setter, and retain the sanitized result in `proj.sound.fm6_patch`.
+- Bumped `PROJ_SND_REV` from 7 to 8. An older sound object with the previous size fails the exact object-size check and falls back to project defaults; legacy project import is not part of this migration.
+- Added a compile-time assertion that the expanded sound object plus its object header fits `PLAT_STORE_MAX`.
+
+GitHub Actions run `49660708729` passed on commit `1f4c7b561901e73ac7dfdb2de0ea5d1f6aa6f841`, including the FM6 DSP suite, generated table/patch tests and source-level persistence wiring check.
+
+The patch is now part of saved project sound data, but the FM6 factory browser, patch editor, operator pages, macro editing and UI dirty/save integration have not yet been built. Full project/target compilation is still outstanding.
