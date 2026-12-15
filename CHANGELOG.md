@@ -59,3 +59,11 @@ All project changes are recorded here. Development takes place only on the `work
 - Target instrument set: existing X0X TB-303 A and TR-909 plus the existing Felucca DX7/FM6 engine and sequencer, integrated with shared transport, mixer, effects, MIDI, and project storage.
 
 This entry records project policy and scope; no instrument engines or firmware components have been changed.
+
+## 2026-12-15 — FM6 arbitrary-span renderer design
+
+- Inspected the Felucca FM6 operator kernels and confirmed that their 32-sample assumption affects phase advancement, gain interpolation, envelope progression, and control updates—not just the public render wrapper.
+- Specified a persistent 32-sample control-frame adapter that renders arbitrary subranges without resetting control cadence or moving sequencer events.
+- Defined sample-accurate mid-frame note-on/note-off behavior, phase/feedback continuity, partition-invariance tests, event-offset tests, and FM-1 CPU/RAM acceptance gates.
+- Added `docs/plans/2026-12-15-fm6-arbitrary-span-renderer.md`.
+- No firmware/DSP source code was changed; no build or firmware tests were run.
