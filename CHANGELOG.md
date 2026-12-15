@@ -67,3 +67,12 @@ This entry records project policy and scope; no instrument engines or firmware c
 - Defined sample-accurate mid-frame note-on/note-off behavior, phase/feedback continuity, partition-invariance tests, event-offset tests, and FM-1 CPU/RAM acceptance gates.
 - Added `docs/plans/2026-12-15-fm6-arbitrary-span-renderer.md`.
 - No firmware/DSP source code was changed; no build or firmware tests were run.
+
+## 2026-12-15 — FM6 control-frame design correction
+
+- Rechecked the Felucca call order: `fm6_block()` advances the part-shared LFO once per block, while `fm6_note_compute()` advances each voice's envelopes and operator targets once per block.
+- Refined the arbitrary-span design to use persistent per-voice 32-sample frames and a separate per-part LFO clock. This avoids resetting unaffected voices when a note event occurs mid-frame.
+- Defined note-on and note-off to restart only the affected voice's control-frame origin at the exact sequencer event sample; boundary-aligned events remain comparable to the original Felucca renderer.
+- Specified offset/count operator kernels that preserve the original 32-sample integer gain-ramp rounding, phase advancement, feedback state, and algorithm-bus semantics.
+- Superseded the initial shared-frame sketch with `docs/plans/2026-12-15-fm6-arbitrary-span-renderer.md`.
+- No firmware/DSP source code was changed. A local checkout/build could not be run in this execution environment; the GitHub repository was inspected through its API.
