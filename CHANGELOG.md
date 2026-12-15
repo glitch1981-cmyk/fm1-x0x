@@ -107,3 +107,11 @@ This entry records project policy and scope; no instrument engines or firmware c
 - Added a feedback-operator subrange kernel that preserves the upstream two-sample feedback delay state across sequential arbitrary-span calls and matches the upstream per-sample update order.
 - Added a separate full-frame reference loop and partition tests for chunk sizes 1–32, checking every output sample and final feedback state.
 - The helper remains isolated: no FM6 algorithm-bus/core adapter or production audio-engine integration yet. No test execution or target firmware build is claimed in this commit.
+
+
+## 2026-12-15 — FM6 six-operator algorithm span renderer
+
+- Added all 32 upstream algorithm routing rows and a six-operator span renderer with two local modulation buses.
+- Preserved per-algorithm bus presence/add semantics and feedback routing; operator frame origins remain stable across subrange calls.
+- Added all-algorithm partition-invariance tests for chunk sizes 1–32, including feedback delay state.
+- This remains a DSP helper layer, not a complete FM6 core adapter. No upstream golden-render comparison, test execution, or target build is claimed.
