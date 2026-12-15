@@ -216,3 +216,15 @@ Added `firmware/src/dsp/fm6_pitch.h` with source-derived integer helpers:
 - Added `tests/host/fm6_pitch_test.c` for fixed-point math and ratio/fixed mode behavior; registered it in `tests/run_tests.sh`.
 
 These are standalone primitives only. Factory table generation, patch decode/sanitization, integration with envelope/LFO/voice state and arbitrary-span rendering remain outstanding. The tests have not been executed in this environment.
+
+
+## FM6 fixed-point pitch and scaling primitives — 2026-12-15
+
+Added `firmware/src/dsp/fm6_pitch.h` with source-derived integer helpers:
+
+- The 155-byte voice patch field offsets, including the exact six-operator and global parameter layout.
+- Exp2 mantissa interpolation, log-frequency-to-phase-increment conversion, note log-frequency, ratio/fixed oscillator base calculations, detune/fine offsets, velocity scaling, keyboard rate scaling and breakpoint/curve level scaling.
+- Generated-table inputs (`FM6_EXP2`, `FM6_FREQ_R`, `FM6_DETUNE`, `FM6_FINE`) remain explicit function arguments to avoid an implicit Felucca-Engines dependency.
+- Added `tests/host/fm6_pitch_test.c` and registered it in `tests/run_tests.sh`.
+
+These are standalone primitives only. Factory table generation, patch decode/sanitization, integration with envelope/LFO/voice state and arbitrary-span rendering remain outstanding. The tests have not been executed in this environment.
