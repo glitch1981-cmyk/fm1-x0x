@@ -9,6 +9,7 @@
 #include "../dsp/fxbus.h"
 #include "../dsp/master.h"
 #include "../dsp/fastmath.h"
+#include "../dsp/fm6.h"
 
 #define POOL X0X_POOL
 
@@ -32,6 +33,9 @@ static bass303_t b303[NBASS] POOL;
 static breaks_t brk POOL;
 static fxbus_t fx POOL;
 static master_t mst;
+static fm6_t fm6 POOL;
+static float fm6_buf[256] POOL;
+static volatile uint8_t fm6_midi_ch = 5u;
 #define DLY_LEN 88200
 static int16_t dly_buf[DLY_LEN] POOL;
 static volatile uint8_t brk_hold;      /* main loop is rewriting the break loops: ISR leaves it alone */
@@ -102,7 +106,7 @@ static float mix_pl[NPARTS] = {1, 1, 1, 1, 1}, mix_pr[NPARTS] = {1, 1, 1, 1, 1};
 /* ------------------------------------------------------- command queue --- */
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR):
  * type:4 | a:8 | b:8 | c:12 */
-enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_BRK, C_NOP };
+enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_BRK, C_FON, C_FOFF, C_NOP };
 #define CQ 1024u
 static uint32_t cq[CQ];
 static volatile uint32_t cq_w, cq_r;
@@ -335,6 +339,25 @@ void engine_bass_on(int part, int note, int accent, int slide)
 }
 void engine_bass_off(int part) { cq_put(C_BOFF, (uint32_t)part, 0, 0); }
 void engine_brk_live(int key, int down) { cq_put(C_BRK, (uint32_t)key, (uint32_t)(down != 0), 0); }
+void engine_fm6_note_on(int note, int velocity)
+{
+    if (note >= 0 && note <= 127 && velocity > 0 && velocity <= 127)
+        cq_put(C_FON, (uint32_t)note, (uint32_t)velocity, 0);
+    else if (note >= 0 && note <= 127)
+        cq_put(C_FOFF, (uint32_t)note, 0, 0);
+}
+void engine_fm6_note_off(int note)
+{
+    if (note >= 0 && note <= 127)
+        cq_put(C_FOFF, (uint32_t)note, 0, 0);
+}
+void engine_fm6_all_notes_off(void) { cq_put(C_FOFF, 0xFFu, 0, 0); }
+void engine_fm6_midi_channel(int channel)
+{
+    fm6_midi_ch = (uint8_t)(channel < 0 || channel > 15 ? 0xFF : channel);
+}
+int engine_fm6_factory(int index) { return index >= 0 ? fm6_patch_factory(&fm6, (uint32_t)index) : 0; }
+void engine_fm6_patch_set(const uint8_t patch[155]) { fm6_patch_set(&fm6, patch); }
 
 /* ------------------------------------------------------- sequencer sink --- */
 /* probability: each part's (and drum track's) chance on the step playing now, set by its T_PROB lane
@@ -708,6 +731,8 @@ static void midi_in(uint32_t pkt)
                     bass303_note_off(&b303[k]);
                     bass_held[k] = 0;
                 }
+            if (fm6_midi_ch == ch)
+                fm6_all_notes_off(&fm6);
             if (seq.ch[TRK_BRK] == ch) {
                 for (k = 0; k < 8; k++)
                     if (brk_held >> k & 1u)
@@ -728,6 +753,12 @@ static void midi_in(uint32_t pkt)
                 if ((k ? GM8 : GM)[v] == d1)
                     s_drum(0, k, v, (float)d2 / 127.0f);
         }
+    if (fm6_midi_ch == ch && (ty == 0x90 || ty == 0x80)) {
+        if (ty == 0x90)
+            fm6_note_on(&fm6, d1, d2);
+        else
+            fm6_note_off(&fm6, d1);
+    }
     for (k = 0; k < NBASS; k++)                         /* the 303s: overlapping notes slide */
         if (seq.ch[TRK_BASS0 + k] == ch) {
             if (ty == 0x90) {
@@ -762,6 +793,14 @@ static void drain(void)
             bass303_note_off(&b303[a]);
         else if (type == C_BRK && !brk_hold)
             breaks_live(&brk, (int)a, (int)b);
+        else if (type == C_FON)
+            fm6_note_on(&fm6, (uint8_t)a, (uint8_t)b);
+        else if (type == C_FOFF) {
+            if (a == 0xFFu)
+                fm6_all_notes_off(&fm6);
+            else
+                fm6_note_off(&fm6, (uint8_t)a);
+        }
     }
     cq_r = r;
     while (guard-- && plat_midi_in(&pkt))
@@ -920,6 +959,9 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         }
         PROF_ADD(PR_909, p9);
     }
+    PROF_T(pfm);
+    fm6_render(&fm6, fm6_buf, n);
+    PROF_ADD(PR_FM6, pfm);
     for (b = 0; b < NBASS; b++) {
         PROF_T(pb);
         idle[b] = b303[b].idle;                           /* idle: the render writes zeros */
@@ -963,6 +1005,10 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         add_glide(rev, bb[b], &mix_glide[p][GL_REV], n);
         add_glide(dly, bb[b], &mix_glide[p][GL_DLY], n);
         meter(p, bb[b], mix_level[p], n);
+    }
+    for (i = 0; i < n; ++i) {
+        dry_l[i] += fm6_buf[i];
+        dry_r[i] += fm6_buf[i];
     }
     if (!brk_hold && !brk_silent_now) {
         float g = mix_level[PART_BRK];
@@ -1212,6 +1258,7 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     breaks_init(&brk);
     fxbus_init(&fx, dly_buf, DLY_LEN);
     master_init(&mst);
+    fm6_init(&fm6);
     seq_init(&seq, patterns);
     seq.song = song;
     motion_init(&mot, lanes);
