@@ -512,7 +512,7 @@ static const uint8_t DRUM_POT[NKIT][NDRUM][3] = {
 static const uint8_t DRUM_CC0[3] = {102, 20, 70};       /* voice 1's Level, Tune, Decay; voice k: + k */
 static const uint8_t KIT_ACCENT[NKIT] = {0, 1};         /* the kit's Accent pot */
 static const uint8_t MIX_CC[MX_NPARAMS] = {7, 91, 93, 10};   /* a part's level, sends, pan */
-#define MIX_LEVEL_CC 102                                /* MIX MIDI CH: the parts' levels, 102-106 */
+#define MIX_LEVEL_CC 102                                /* MIX MIDI CH: the six parts' levels, 102-107 */
 static const struct { uint8_t cc, t, v, i; } MIXCH_MAP[] = {   /* MIX MIDI CH; the aliases last */
     {16, T_FX, 0, FX_DRIVE},       {17, T_MST, 0, MST_COMP1},    {18, T_MST, 0, MST_PUMP},
     {19, T_MST, 0, MST_DJF},       {71, T_MST, 0, MST_RESO},     {20, T_FX, 0, FX_RV_DECAY},
