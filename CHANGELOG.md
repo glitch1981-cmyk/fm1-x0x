@@ -100,3 +100,10 @@ This entry records project policy and scope; no instrument engines or firmware c
 - Added a non-feedback FM6 operator kernel that renders an arbitrary subrange of the original 32-sample frame while preserving the original gain-ramp rounding, per-sample update order, phase wrap, modulation input, and add/replace behavior.
 - Extended the FM6 host test to compare segmented calls with a synthetic full-frame reference for every two-way split and chunk sizes 1–32; linked the test with `libm` for its generated sine table.
 - This is a kernel-level test only. It does not yet cover feedback, algorithm buses, envelopes, LFO, the complete Felucca core, or target firmware. The production engine is unchanged.
+
+
+## 2026-12-15 — FM6 feedback operator span kernel
+
+- Added a feedback-operator subrange kernel that preserves the upstream two-sample feedback delay state across sequential arbitrary-span calls and matches the upstream per-sample update order.
+- Added a separate full-frame reference loop and partition tests for chunk sizes 1–32, checking every output sample and final feedback state.
+- The helper remains isolated: no FM6 algorithm-bus/core adapter or production audio-engine integration yet. No test execution or target firmware build is claimed in this commit.
