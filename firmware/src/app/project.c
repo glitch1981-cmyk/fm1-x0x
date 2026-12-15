@@ -600,7 +600,7 @@ int project_fm6_factory(int index)
 
 void project_fm6_patch_set(const uint8_t patch[155])
 {
-    memcpy(proj.sound.fm6_patch, patch, sizeof proj.sound.fm6_patch);
+    memmove(proj.sound.fm6_patch, patch, sizeof proj.sound.fm6_patch);
     engine_fm6_patch_set(proj.sound.fm6_patch);
     engine_fm6_patch_copy(proj.sound.fm6_patch);  /* retain the sanitized audio snapshot */
 }
