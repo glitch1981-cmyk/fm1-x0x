@@ -10,8 +10,8 @@
  *     }
  * so a step lands on its exact sample, and engine code never sees time.
  *
- * Five parts, each with its own step counter (lengths and rates may differ):
- * 909, 808, 303 A, 303 B, BREAK (always 16ths, 16 to the bar). Each part plays its own
+ * Six parts, each with its own step counter (lengths and rates may differ):
+ * 909, 808, 303 A, 303 B, BREAK, FM6 (always 16ths, 16 to the bar). Each part plays its own
  * pattern (ppat[part]); track t is part t. The 909 part's length defines the bar: cued
  * patterns (or the next one of a chain, or the song's next bar) start when it wraps, and a
  * part whose pattern changed restarts on step 1 while the others keep running.
@@ -53,10 +53,12 @@
 #define TRK_DRUM 0                    /* + kit: 0 = 909, 1 = 808 */
 #define TRK_BASS0 NKIT
 #define TRK_BRK (NKIT + NBASS)
-#define NTRACKS (NKIT + NBASS + 1)
-/* mute bits: kit k voice v = k * NDRUM + v; then 303 A, 303 B, BREAK */
+#define TRK_FM6 (NKIT + NBASS + 1)
+#define NTRACKS (NKIT + NBASS + 2)
+/* mute bits: kit k voice v = k * NDRUM + v; then 303 A, 303 B, BREAK, FM6 */
 #define MUTE_BASS0 (NKIT * NDRUM)
 #define MUTE_BRK (MUTE_BASS0 + NBASS)
+#define MUTE_FM6 (MUTE_BRK + 1)
 
 /* the mute bits of part p (a drum machine: all its voices) */
 static inline uint32_t seq_part_mask(int p)
@@ -80,10 +82,11 @@ static inline void prob_cond(int k, int *a, int *b)
     *a = k + 1;
     *b = n;
 }
-#define SONG_REP(b) (((b)->mute >> 5) + 1)    /* a bar plays 1-8 times: mute's bits 5-7 (the parts use 0-4) */
+#define SONG_REP(b) ((b)->repeat + 1u)      /* a bar plays 1-8 times; separate from six part mute bits */
 typedef struct {
     uint8_t pat[NTRACKS];             /* each part's pattern */
-    uint8_t mute;                     /* bit p = part p muted */
+    uint8_t mute;                     /* bit p = part p muted (0..5) */
+    uint8_t repeat;                   /* 0..7: the bar plays 1..8 times */
 } song_bar_t;
 typedef struct {
     uint16_t len;                     /* bars; 0 = empty */
@@ -95,6 +98,8 @@ typedef struct {
     int (*drum)(void *ctx, int kit, int voice, float vel);      /* 0: the hit did not play (its chance) */
     void (*bass_on)(void *ctx, int part, int note, int accent, int slide);
     void (*bass_off)(void *ctx, int part);
+    void (*fm6_on)(void *ctx, int note, int velocity);
+    void (*fm6_off)(void *ctx, int note);
     void (*brk)(void *ctx, int step16, int bar, float samples_per_16th, int enabled);
     void (*brk_stop)(void *ctx);
     void (*midi)(void *ctx, uint8_t status, uint8_t d1, uint8_t d2);   /* clock / transport / notes out */
@@ -114,7 +119,7 @@ typedef struct {                      /* one part's runtime */
     uint32_t to_next;                 /* samples to the next step (Q8 fraction) */
     uint32_t swing_delay;             /* how long after its grid slot the next step plays, Q8 (see Swing) */
     uint32_t step_len;                /* the step playing: its length, Q8 (to_next when it fired) */
-    uint32_t to_off;                  /* 303: samples to the gate falling, Q8; 0 = none */
+    uint32_t to_off;                  /* 303 / FM6: samples to gate falling, Q8; 0 = none */
     uint32_t rng;                     /* DIR_RANDOM and auto-mutate */
     uint16_t bars;                    /* wraps since the pattern started (auto-mutate) */
     uint8_t ext_ticks;                /* external clock: ticks into this step */
@@ -145,7 +150,7 @@ typedef struct {
     float ext_bpm_steady;             /* the same over whole beats, moved only past 0.4 %: the effects' (0 = none yet) */
     uint32_t ext_beat;                /* samples in the beat being measured, and its clocks so far */
     uint8_t ext_nbeat;
-    seq_track_t t[NTRACKS];           /* TRK_DRUM, TRK_BASS0.., TRK_BRK */
+    seq_track_t t[NTRACKS];           /* TRK_DRUM, TRK_BASS0.., TRK_BRK, TRK_FM6 */
     uint32_t clk_to_next;             /* internal: samples to the next MIDI clock, Q8 */
     uint32_t ext_since;               /* samples since the last external clock (tempo estimate) */
     uint32_t ext_period;              /* smoothed samples per external clock, Q8 */
@@ -154,6 +159,8 @@ typedef struct {
     volatile uint8_t req_sync;        /* a tap: back to the quarter's start (seq_sync) */
     uint32_t mut_rng[NBASS];          /* auto-mutate random streams */
     uint8_t bass_notes_out[NBASS];    /* note echoed on MIDI, for the note off */
+    uint8_t fm6_notes[FM6_CHORD_NOTES]; /* notes in the currently sounding FM6 chord */
+    uint8_t fm6_count;                /* number of held FM6 chord notes */
 } seq_t;
 
 void seq_init(seq_t *s, pattern_t *patterns);
