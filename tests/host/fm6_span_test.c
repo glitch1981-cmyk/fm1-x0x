@@ -144,6 +144,99 @@ static void test_feedback_partition(void)
 }
 
 
+/* Independent full-frame reference based on Felucca fm6_core.c's
+ * fm6_core_render(), fm6_op_run() and fm6_op_fb(). */
+static const uint8_t reference_alg[32][6] = {
+    {0xc1,0x11,0x11,0x14,0x01,0x14}, {0x01,0x11,0x11,0x14,0xc1,0x14},
+    {0xc1,0x11,0x14,0x01,0x11,0x14}, {0xc1,0x11,0x94,0x01,0x11,0x14},
+    {0xc1,0x14,0x01,0x14,0x01,0x14}, {0xc1,0x94,0x01,0x14,0x01,0x14},
+    {0xc1,0x11,0x05,0x14,0x01,0x14}, {0x01,0x11,0xc5,0x14,0x01,0x14},
+    {0x01,0x11,0x05,0x14,0xc1,0x14}, {0x01,0x05,0x14,0xc1,0x11,0x14},
+    {0xc1,0x05,0x14,0x01,0x11,0x14}, {0x01,0x05,0x05,0x14,0xc1,0x14},
+    {0xc1,0x05,0x05,0x14,0x01,0x14}, {0xc1,0x05,0x11,0x14,0x01,0x14},
+    {0x01,0x05,0x11,0x14,0xc1,0x14}, {0xc1,0x11,0x02,0x25,0x05,0x14},
+    {0x01,0x11,0x02,0x25,0xc5,0x14}, {0x01,0x11,0x11,0xc5,0x05,0x14},
+    {0xc1,0x14,0x14,0x01,0x11,0x14}, {0x01,0x05,0x14,0xc1,0x14,0x14},
+    {0x01,0x14,0x14,0xc1,0x14,0x14}, {0xc1,0x14,0x14,0x14,0x01,0x14},
+    {0xc1,0x14,0x14,0x01,0x14,0x04}, {0xc1,0x14,0x14,0x14,0x04,0x04},
+    {0xc1,0x14,0x14,0x04,0x04,0x04}, {0xc1,0x05,0x14,0x01,0x14,0x04},
+    {0x01,0x05,0x14,0xc1,0x14,0x04}, {0x04,0xc1,0x11,0x14,0x01,0x14},
+    {0xc1,0x14,0x01,0x14,0x04,0x04}, {0x04,0xc1,0x11,0x14,0x04,0x04},
+    {0xc1,0x14,0x04,0x04,0x04,0x04}, {0xc4,0x04,0x04,0x04,0x04,0x04}
+};
+
+static int32_t reference_sine(uint32_t phase)
+{
+    const int16_t *p = &sine_table[(phase >> 14) & 1023u];
+    return p[0] + (((p[1] - p[0]) * (int32_t)(phase & 0x3fffu)) >> 14);
+}
+
+static int reference_core_run(int32_t out[32],
+                              const fm6_span_operator_t op[6],
+                              uint32_t alg, int32_t fb[2], int32_t fb_shift)
+{
+    int32_t bus1[32], bus2[32];
+    uint8_t has[3] = {0, 0, 0};
+    uint32_t k, i;
+    const uint8_t *route = reference_alg[alg & 31u];
+
+    for (k = 0; k < 6; ++k) {
+        uint32_t flags = route[k];
+        uint32_t inbus = (flags >> 4) & 3u;
+        uint32_t outbus = flags & 3u;
+        int add = (flags & 4u) != 0;
+        int32_t *dst = outbus == 0 ? out : outbus == 1 ? bus1 : bus2;
+        int32_t gain = op[k].gain_start;
+        int32_t delta = (op[k].gain_target - op[k].gain_start + 16) >> 5;
+        if (op[k].gain_start >= 1120 || op[k].gain_target >= 1120) {
+            if (!has[outbus])
+                add = 0;
+            if (inbus == 0 || !has[inbus]) {
+                if ((flags & 0xc0u) == 0xc0u && fb_shift < 16) {
+                    int32_t y0 = fb[0], y = fb[1];
+                    uint32_t phase = (uint32_t)op[k].phase;
+                    for (i = 0; i < 32; ++i) {
+                        int32_t mod = (y0 + y) >> (fb_shift + 1);
+                        gain += delta;
+                        y0 = y;
+                        y = (int32_t)(((int64_t)reference_sine(
+                            phase + (uint32_t)mod) * gain) >> 15);
+                        dst[i] = add ? dst[i] + y : y;
+                        phase += (uint32_t)op[k].freq;
+                    }
+                    fb[0] = y0;
+                    fb[1] = y;
+                } else {
+                    uint32_t phase = (uint32_t)op[k].phase;
+                    for (i = 0; i < 32; ++i) {
+                        gain += delta;
+                        {
+                            int32_t y = (int32_t)(((int64_t)reference_sine(phase) * gain) >> 15);
+                            dst[i] = add ? dst[i] + y : y;
+                        }
+                        phase += (uint32_t)op[k].freq;
+                    }
+                }
+            } else {
+                const int32_t *mod = inbus == 1 ? bus1 : bus2;
+                uint32_t phase = (uint32_t)op[k].phase;
+                for (i = 0; i < 32; ++i) {
+                    int32_t y;
+                    gain += delta;
+                    y = (int32_t)(((int64_t)reference_sine(
+                        phase + (uint32_t)mod[i]) * gain) >> 15);
+                    dst[i] = add ? dst[i] + y : y;
+                    phase += (uint32_t)op[k].freq;
+                }
+            }
+            has[outbus] = 1;
+        } else if (!add) {
+            has[outbus] = 0;
+        }
+    }
+    return has[0] != 0;
+}
+
 static void test_algorithm_partition(void)
 {
     fm6_span_operator_t ops[6];
@@ -162,7 +255,7 @@ static void test_algorithm_partition(void)
         fb_full[1] = fb_part[1] = 123456;
         for (i = 0; i < 32; ++i)
             full[i] = part[i] = 0;
-        fm6_span_core_run(full, ops, alg, fb_full, 3, 0, 32, sine_table);
+        reference_core_run(full, ops, alg, fb_full, 3);
         for (chunk = 1; chunk <= 32; ++chunk) {
             uint32_t offset = 0;
             fb_part[0] = -98765;
