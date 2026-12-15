@@ -369,7 +369,7 @@ int engine_fm6_factory_patch(int index, uint8_t patch[155])
 /* ------------------------------------------------------- sequencer sink --- */
 /* probability: each part's (and drum track's) chance on the step playing now, set by its T_PROB lane
  * before the step fires (motion_step runs first); 100 = always */
-static uint8_t prob[NPARTS][NDRUM];
+static uint8_t prob[NKIT][NDRUM];
 static uint32_t prob_rng = 0x2545F491u;
 static int prob_skip(int part, int v)                 /* ISR: 1 = this hit does not play */
 {
@@ -462,7 +462,7 @@ static void mot_apply(void *x, int t, int v, int i, int val)
 {
     (void)x;
     if (t == T_PROB) {
-        if ((v >> 4) < NPARTS && (v & 15) < NDRUM)
+        if ((v >> 4) < NKIT && (v & 15) < NDRUM)
             prob[v >> 4][v & 15] = (uint8_t)val;
     } else if (t < NTARGETS) {
         apply_param(t, v, i, val);
@@ -478,7 +478,7 @@ int engine_motion_part(int t, int v)
     case T_303: return PART_303A + (v & 1);
     case T_BRK: return PART_BRK;
     case T_MIX: return v < NPARTS ? v : PART_909;
-    case T_PROB: return (v >> 4) < NPARTS ? v >> 4 : PART_909;
+    case T_PROB: return (v >> 4) < NKIT ? v >> 4 : PART_909;
     default: return PART_909;                     /* FX, master: the bar */
     }
 }
@@ -1259,7 +1259,7 @@ void engine_brk_loops(void)
 void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t *base)
 {
     int p;
-    for (p = 0; p < NPARTS * NDRUM; p++)
+    for (p = 0; p < NKIT * NDRUM; p++)
         prob[p / NDRUM][p % NDRUM] = 100;             /* every step plays, until a lane says */
     drum909_init(&d909);
     drum808_init(&d808);
