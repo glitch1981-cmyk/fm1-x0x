@@ -90,6 +90,59 @@ static void test_operator_partition(void)
     }
 }
 
+
+static void test_feedback_partition(void)
+{
+    int32_t reference[32], segmented[32];
+    int32_t ref_fb[2] = { -123456, 789012 };
+    int32_t seg_fb[2];
+    uint32_t i, chunk;
+    const int32_t phase = (int32_t)0x76543210u;
+    const int32_t freq = 0x000f1234;
+    const int32_t gain_start = 230000, gain_target = 910000;
+    const int32_t shift = 3;
+    int32_t gain = gain_start;
+    int32_t delta = fm6_span_gain_delta(gain_start, gain_target);
+    int32_t p = phase;
+
+    for (i = 0; i <= 1024; ++i)
+        sine_table[i] = (int16_t)lrint(sin((double)i * 6.283185307179586 / 1024.0) * 32767.0);
+
+    /* Independent full-frame reference: upstream fm6_op_fb update order. */
+    for (i = 0; i < 32; ++i) {
+        int32_t mod = (ref_fb[0] + ref_fb[1]) >> (shift + 1);
+        int32_t y;
+        gain += delta;
+        y = (int32_t)(((int64_t)fm6_span_sine(
+            sine_table, (uint32_t)((uint32_t)p + (uint32_t)mod)) * gain) >> 15);
+        reference[i] = (int32_t)(i * 4321u) + y;
+        ref_fb[0] = ref_fb[1];
+        ref_fb[1] = y;
+        p = (int32_t)((uint32_t)p + (uint32_t)freq);
+    }
+
+    for (chunk = 1; chunk <= 32; ++chunk) {
+        uint32_t offset = 0;
+        seg_fb[0] = -123456;
+        seg_fb[1] = 789012;
+        for (i = 0; i < 32; ++i)
+            segmented[i] = (int32_t)(i * 4321u);
+        while (offset < 32) {
+            uint32_t count = chunk;
+            if (count > 32 - offset)
+                count = 32 - offset;
+            fm6_span_op_fb_run(segmented + offset, phase, freq,
+                               gain_start, gain_target, seg_fb, shift,
+                               offset, count, 1, sine_table);
+            offset += count;
+        }
+        for (i = 0; i < 32; ++i)
+            assert(segmented[i] == reference[i]);
+        assert(seg_fb[0] == ref_fb[0]);
+        assert(seg_fb[1] == ref_fb[1]);
+    }
+}
+
 int main(void)
 {
     static const int32_t cases[][2] = {
@@ -100,7 +153,7 @@ int main(void)
     uint32_t i;
     for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i)
         check_ramp(cases[i][0], cases[i][1]);
-    test_operator_partition();
-    puts("FM6 span gain ramp and operator partition: ok");
+    test_operator_partition();\n    test_feedback_partition();
+    puts("FM6 span gain ramp, operator and feedback partition: ok");
     return 0;
 }
