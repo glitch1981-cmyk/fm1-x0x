@@ -7,6 +7,10 @@ on:
     paths:
       - ".github/workflows/fm6-host.yml"
       - "firmware/src/dsp/fm6_*"
+      - "firmware/src/app/engine.c"
+      - "firmware/src/app/engine.h"
+      - "firmware/src/app/ui.c"
+      - "tools/build.py"
       - "tests/host/fm6_*"
       - "tests/run_tests.sh"
       - "tools/gen_fm6_tables.py"
@@ -47,3 +51,4 @@ jobs:
           python3 tests/host/fm6_patches_test.py
           cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -Ibuild/gen -o build/host/fm6_engine_test tests/host/fm6_engine_test.c firmware/src/dsp/fm6.c -lm
           build/host/fm6_engine_test
+          python3 tests/host/fm6_engine_wiring_test.py
