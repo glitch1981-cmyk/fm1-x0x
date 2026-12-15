@@ -10,7 +10,9 @@ cd "$(dirname "$0")/.."
 CC="${CC:-cc}"
 FAIL=0
 OUT=build/host
-mkdir -p "$OUT" build/scenarios
+mkdir -p "$OUT" build/scenarios build/gen
+python3 tools/gen_fm6_tables.py build/gen/fm6_tables.h >/dev/null
+python3 tools/gen_fm6_patches.py build/gen/fm6_patches.h >/dev/null
 run() {
     name="$1"; shift
     if "$@" > "$OUT/$name.log" 2>&1; then
@@ -32,6 +34,7 @@ run fm6-part-clock sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/
 run fm6-voice-frame sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_voice_frame_test tests/host/fm6_voice_frame_test.c && $OUT/fm6_voice_frame_test"
 run fm6-tables python3 tests/host/fm6_tables_test.py
 run fm6-patches python3 tests/host/fm6_patches_test.py
+run fm6-engine sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -Ibuild/gen -o $OUT/fm6_engine_test tests/host/fm6_engine_test.c firmware/src/dsp/fm6.c -lm && $OUT/fm6_engine_test"
 TB3PO_REF="${TB3PO_REF:-../schwung-tb3po/src/dsp/tb3po.c}"
 seq_test() {
     if [ -f "$TB3PO_REF" ]; then
