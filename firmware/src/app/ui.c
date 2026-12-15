@@ -2529,6 +2529,17 @@ static void key_event(int k, int down)
             bass_kbd(k, down);
         else if (w >= 0)
             bass_step_key(w, down);
+    } else if (is_fm6()) {
+        if (ui.rec)
+            fm6_kbd(k, down);
+        else if (bl >= 0) {
+            if (down && bl < FM6_CHORD_NOTES) {
+                ui.fm6_slot = (uint8_t)bl;
+                build_pages();
+                refresh_list();
+            }
+        } else if (w >= 0)
+            fm6_step_key(w, down);
     } else {
         brkpart_t *bp = &cur_pat()->brk;
         if (bl >= 0 && bl < 8 && down && ui.brk_held >= 0) {     /* a step held + black 1-8: its own slice */
@@ -2660,6 +2671,8 @@ static void button_tap(int b)
         ui.rec = !ui.rec;
         if (ui.rec && is_303())
             ui.wpos[bidx()] = 0;
+        if (ui.rec && is_fm6())
+            ui.fm6_slot = 0;
         say(ui.rec ? "RECORD ON: KEYS + KNOBS" : "RECORD OFF", 0);
         break;
     case B_HOME:                                      /* the pattern; again: the song (a list: back) */
