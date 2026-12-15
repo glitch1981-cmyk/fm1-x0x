@@ -2,6 +2,15 @@
 
 All project changes are recorded here. Development takes place only on the `work` branch.
 
+## 2026-12-15 — Project-owned FM6 voice persistence
+
+- Added the 155-byte FM6 patch to `sound_t`, persisted inside the existing `OBJ_SOUND` object; no new flash object ID was consumed.
+- `engine_sound_defaults()` supplies the generated INIT patch and `engine_apply_sound()` publishes the saved project patch to FM6.
+- Added project APIs to select factory patches and sanitize/publish edits while retaining the sanitized bytes in the project.
+- Bumped `PROJ_SND_REV` to 8 and added a compile-time object-size fit assertion. Previous sound-object layouts fall back to defaults; legacy project import is intentionally not preserved.
+- GitHub Actions run `49660708729` passed all FM6 DSP/part/generator tests and the source-level project-persistence wiring check.
+- The factory browser, patch editor, operator pages/macros and UI dirty/save flow remain outstanding; no full project or target build is claimed.
+
 ## 2026-12-15 — FM6 shared mixer, sends and peak meter
 
 - Added a sixth mixer-only source at `T_MIX` voice index 5 while preserving the existing five sequencer part IDs.
