@@ -15,6 +15,8 @@ for token in (
     "fm6_init(&fm6);",
     "fm6_render(&fm6, fm6_buf, n);",
     "PROF_ADD(PR_FM6, pfm);",
+    "mix_targets(MIX_FM6, mix_level[MIX_FM6]);",
+    "meter(MIX_FM6, fm6_buf, mix_level[MIX_FM6], n);",
     "fm6_note_on(&fm6, d1, d2);",
     "fm6_note_off(&fm6, d1);",
     "fm6_all_notes_off(&fm6);",
@@ -33,6 +35,7 @@ for token in (
     assert token in header, f"engine API/profiler declaration missing: {token}"
 
 assert '"FM6"' in ui, "PERF page must label the FM6 render stage"
+assert "PART_N[MIX_PARTS]" in ui and "bl < MIX_PARTS" in ui, "MIX page must expose the FM6 strip"
 assert '"dsp/fm6.c"' in build, "target build must compile FM6 as an optimized DSP unit"
 assert '"gen_fm6_tables.py"' in build and '"gen_fm6_patches.py"' in build
 print("FM6 X0X engine wiring and target build registration: ok")
