@@ -143,6 +143,48 @@ static void test_feedback_partition(void)
     }
 }
 
+
+static void test_algorithm_partition(void)
+{
+    fm6_span_operator_t ops[6];
+    int32_t full[32], part[32], fb_full[2], fb_part[2];
+    uint32_t alg, i, chunk;
+    for (i = 0; i <= 1024; ++i)
+        sine_table[i] = (int16_t)lrint(sin((double)i * 6.283185307179586 / 1024.0) * 32767.0);
+    for (i = 0; i < 6; ++i) {
+        ops[i].phase = (int32_t)(0x10203040u + i * 0x1234567u);
+        ops[i].freq = (int32_t)(0x00032111u + i * 0x00017321u);
+        ops[i].gain_start = 400000 + (int32_t)i * 50000;
+        ops[i].gain_target = 850000 - (int32_t)i * 40000;
+    }
+    for (alg = 0; alg < 32; ++alg) {
+        fb_full[0] = fb_part[0] = -98765;
+        fb_full[1] = fb_part[1] = 123456;
+        for (i = 0; i < 32; ++i)
+            full[i] = part[i] = 0;
+        fm6_span_core_run(full, ops, alg, fb_full, 3, 0, 32, sine_table);
+        for (chunk = 1; chunk <= 32; ++chunk) {
+            uint32_t offset = 0;
+            fb_part[0] = -98765;
+            fb_part[1] = 123456;
+            for (i = 0; i < 32; ++i)
+                part[i] = 0;
+            while (offset < 32) {
+                uint32_t count = chunk;
+                if (count > 32 - offset)
+                    count = 32 - offset;
+                fm6_span_core_run(part + offset, ops, alg, fb_part, 3,
+                                  offset, count, sine_table);
+                offset += count;
+            }
+            for (i = 0; i < 32; ++i)
+                assert(part[i] == full[i]);
+            assert(fb_part[0] == fb_full[0]);
+            assert(fb_part[1] == fb_full[1]);
+        }
+    }
+}
+
 int main(void)
 {
     static const int32_t cases[][2] = {
@@ -155,6 +197,7 @@ int main(void)
         check_ramp(cases[i][0], cases[i][1]);
     test_operator_partition();
     test_feedback_partition();
-    puts("FM6 span gain ramp, operator and feedback partition: ok");
+    test_algorithm_partition();
+    puts("FM6 span gain ramp, operator, feedback and algorithm partitions: ok");
     return 0;
 }
