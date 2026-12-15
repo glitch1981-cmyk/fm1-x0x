@@ -191,3 +191,16 @@ Added `firmware/src/dsp/fm6_envelope.h` as an isolated integer-control layer, ad
 - Added `tests/host/fm6_envelope_test.c` for attack/release and pitch-envelope transitions and registered it in `tests/run_tests.sh`.
 
 The tests are registered but have not been executed here. This milestone is a standalone control primitive, not a complete FM6 voice and not a claim of end-to-end upstream parity.
+
+
+## FM6 part-shared LFO primitives — 2026-12-15
+
+Added `firmware/src/dsp/fm6_lfo.h`, adapted from the pinned Felucca FM6 core:
+
+- Ported patch-driven LFO reset using the original rate, delay, waveform and key-sync patch fields.
+- Ported all six waveform modes, including sample-and-hold PRNG update order, plus the original delay ramp and key-reset semantics.
+- The API takes the generated LFO delta table, LFO unit and sine table as explicit inputs; no Felucca-Engines submodule or generated-table dependency is introduced here.
+- Documented and preserved the part-level ownership rule: one LFO state per FM6 part, sampled once per 32-sample control frame and shared by its voices.
+- Added `tests/host/fm6_lfo_test.c` and registered it in `tests/run_tests.sh`.
+
+This remains a standalone LFO primitive. It has not yet been connected to FM6 voice control or audio rendering, and tests have not been run in this environment.
