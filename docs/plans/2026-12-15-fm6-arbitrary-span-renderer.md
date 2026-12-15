@@ -241,3 +241,22 @@ Added `firmware/src/dsp/fm6_voice.h` to assemble the previously isolated envelop
 - Added `tests/host/fm6_voice_test.c` and registered it in `tests/run_tests.sh`.
 
 This layer prepares operator targets but does not yet own the frame cursor, gain/phase commit, arbitrary-span rendering, part-shared LFO scheduling, patch publication or audio mixing. It is not connected to `engine.c`; the new host test has not been executed. Actual state size must be measured with the target compiler rather than inferred from upstream comments.
+
+
+## FM6 part clock and per-voice arbitrary-span frame adapter — 2026-12-15
+
+Added:
+
+- `firmware/src/dsp/fm6_part_clock.h`: a persistent part-shared LFO clock with independent 32-sample boundaries, a query for samples remaining until the next LFO tick, and an immediate part-wide LFO key reset/value refresh.
+- `firmware/src/dsp/fm6_voice_frame.h`: a per-voice control-frame adapter that prepares envelopes/operator targets once, renders consecutive arbitrary subranges through `fm6_span_core_run()`, and commits phase/gain state only when the 32-sample voice frame completes.
+- A mid-frame cut operation that commits the already-rendered phase and gain at the exact event offset before restarting that voice's control frame. It must be called before a fresh `fm6_voice_init()` on note-on, because fresh initialization resets phase/gain/feedback/DC state. `frame_begin()` also cuts a still-active frame for ordinary key-off/retrigger paths where voice state has not already been reset.
+- Tests for part-LFO tick boundaries/key reset and voice-frame partition/event-cut state; both are registered in `tests/run_tests.sh`.
+
+Important remaining integration rules:
+
+1. The audio adapter must split each X0X render span at both the next part-LFO tick and each active voice's remaining frame samples, as well as at sequencer events.
+2. Before note-on, call `fm6_voice_frame_cut()`, then `fm6_voice_init()`, reset the part LFO via `fm6_part_clock_key()`, and begin the affected voice frame. Note-off must apply `fm6_voice_key(..., 0)` at the event sample and immediately begin that voice's release frame.
+3. Other voices retain their own frame positions when the shared LFO resets; they consume the new part LFO value only when their own next control frame is prepared.
+4. These adapters still do not implement Felucca's per-voice amp ramp/DC post-processing, patch snapshot handoff, six-voice allocator, X0X scratch/mixer integration or profiler accounting.
+
+The new tests are registered but have not been executed here. No production audio-engine integration or target build is claimed.
