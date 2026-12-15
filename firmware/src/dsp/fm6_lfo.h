@@ -18,8 +18,8 @@ typedef struct {
 static inline void fm6_lfo_reset(fm6_lfo_t *l, const uint8_t *patch,
                                  uint32_t lfo_delta[100], uint32_t lfo_unit)
 {
-    int32_t a = 99 - (patch[0] % 100u); /* caller passes the 155-byte voice; FP_LFD=5 */
-    l->delta = lfo_delta[patch[4] % 100u]; /* FP_LFS=4 */
+    int32_t a = 99 - (patch[138] % 100u); /* FP_LFD */
+    l->delta = lfo_delta[patch[137] % 100u]; /* FP_LFS */
     if (a == 99) {
         l->dinc = l->dinc2 = ~0u;
     } else {
@@ -29,8 +29,8 @@ static inline void fm6_lfo_reset(fm6_lfo_t *l, const uint8_t *patch,
         a = a < 0x80 ? 0x80 : a;
         l->dinc2 = (uint32_t)(lfo_unit * (uint32_t)a);
     }
-    l->wave = patch[10]; /* FP_LFW=10 */
-    l->sync = patch[9] != 0; /* FP_LKS=9 */
+    l->wave = patch[142]; /* FP_LFW */
+    l->sync = patch[141] != 0; /* FP_LKS */
 }
 
 static inline int32_t fm6_lfo_sample(fm6_lfo_t *l, const int16_t *sine)
