@@ -85,3 +85,11 @@ This entry records project policy and scope; no instrument engines or firmware c
 - Located the existing host DSP test harness (`tests/run_tests.sh`, `tests/host/`) and recorded that FM6 tests and runner registration do not yet exist.
 - Kept this milestone isolated: no sequencer, pattern, project format, UI, part-ID, or instrument-removal changes before the standalone FM6 DSP tests pass.
 - Updated the FM6 arbitrary-span plan. No firmware/DSP source code was changed and no build/tests were run.
+
+
+## 2026-12-15 — FM6 span gain helper and host test
+
+- Added an isolated helper for the original 32-sample FM6 operator gain ramp, preserving the rounded delta and repeated-addition sequence when seeking to an arbitrary frame offset.
+- Added a host test covering all chunk sizes from 1 to 32 and all frame offsets across rising, falling, zero, and large integer ramps; registered it in `tests/run_tests.sh`.
+- Compiled and ran the standalone C test locally with strict warnings; it passed. This is a helper-level test only, not an FM6 audio/core or firmware test.
+- The helper is not yet connected to FM6 operators. No sequencer, UI, project format, storage, or instrument-removal changes were made.
