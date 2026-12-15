@@ -363,7 +363,7 @@ static int pref_get(pref_t r)
     case R_CCOUT: return proj.set.cc_out <= CC_OUT_ALL ? proj.set.cc_out : CC_OUT_OFF;
     case R_MIXCH: return !proj.set.mix_ch ? 1 : proj.set.mix_ch > 16 ? 0 : proj.set.mix_ch;
     case R_FREEPLAY: return ui.freeplay[r.a];
-    case R_SREP: return ui.song_sel < song()->len ? song()->bar[ui.song_sel].mute >> 5 : 0;
+    case R_SREP: return ui.song_sel < song()->len ? song()->bar[ui.song_sel].repeat : 0;
     case R_BATT: return plat_battery() < 0 ? 5 : plat_battery();
     case R_SLEN: return song()->len;
     case R_STALLS: return perf.stalls_on;
@@ -456,7 +456,7 @@ static void pref_set(pref_t r, int v)
             song_bar_t *b;
             song_fill(ui.song_sel);
             b = &song()->bar[ui.song_sel];
-            b->mute = (uint8_t)((b->mute & 0x1Fu) | v << 5);
+            b->repeat = (uint8_t)(v < 0 ? 0 : v > 7 ? 7 : v);
         }
         break;
     case R_TAPE: {                                    /* 0..15 the clean digital delay; above, tape, wearing */
