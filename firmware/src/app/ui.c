@@ -14,6 +14,7 @@
 #include "../dsp/fastmath.h"
 #include "../dsp/master.h"
 #include "../dsp/bass303.h"                    /* BASS303_* (the 303's pages) */
+#include "../dsp/fm6.h"                        /* FM6 patch field offsets */
 #include "undo.c"
 
 /* ================================================================ model === */
@@ -38,6 +39,7 @@ typedef struct {
     uint8_t sel[NKIT];
     uint8_t page[NVIEWS][NPARTS];
     uint8_t spage;                     /* the 16 steps the white keys show: 0 = 1-16 .. 3 = 49-64 */
+    uint8_t fm6_step, fm6_slot;         /* selected FM6 chord step and one of its six note slots */
     uint8_t pbank;                     /* the 16 patterns HOME's white keys choose: 0 = 1-16, 1 = 17-32 */
     uint8_t mixsel;                    /* MIX's PARTS: the part the knobs set (black keys 1-6) */
     int8_t oct;
@@ -121,6 +123,7 @@ static int part_view(void) { return ui.view == V_PART || ui.view == V_SEQ || ui.
 static int steps_view(void) { return ui.view == V_PART || ui.view == V_SEQ; }   /* the keys are the part's steps */
 static song_t *song(void) { return &proj.arr.song; }
 static int is_303(void) { return ui.part == PART_303A || ui.part == PART_303B; }
+static int is_fm6(void) { return ui.part == PART_FM6; }
 static int is_drum(void) { return ui.part == PART_909 || ui.part == PART_808; }
 static int bidx(void) { return ui.part == PART_303B ? 1 : 0; }
 static int kbd_on(void) { return is_303() && (ui.rec || ui.freeplay[bidx()]); }   /* the keys a keyboard */
