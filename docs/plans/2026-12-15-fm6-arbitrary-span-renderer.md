@@ -277,3 +277,16 @@ The generator has been source-reviewed but not executed in this environment. The
 ## FM6 host-test workflow — 2026-12-15
 
 Added `.github/workflows/fm6-host.yml` to compile and execute the isolated FM6 C tests (span, envelope, LFO, pitch, voice control, part clock and voice-frame adapter) and run the standalone table-generator test on pushes to `work` and manual dispatch. This workflow intentionally does not claim to build target firmware or run the full project suite.
+
+
+## FM6 isolated host validation — 2026-12-15
+
+GitHub Actions run `49656757637` (push commit `355f1442209cc1e3fdc973bdf02f64169348c1cd`) completed successfully:
+
+- C99 compilation with `-O2 -Wall -Wextra -Werror` passed for the span, envelope, LFO, pitch, voice-control, part-clock and voice-frame tests.
+- All seven C test executables passed, including all 32 algorithm partitions and mid-frame event-cut state checks.
+- The standalone FM6 table generator ran and its Python shape/constant checks passed.
+
+The first workflow run exposed an over-broad test assertion that expected the amplitude envelope to remain monotonic across both attack and decay. The assertion was corrected to check monotonicity only during attack; the next run passed.
+
+This validates the isolated host DSP layers and table generator only. It does not validate a separately compiled upstream full-core golden render, full X0X host suite, target firmware build, FM-1 CPU/RAM, audio-engine integration, or device behavior.
