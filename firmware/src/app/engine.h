@@ -11,7 +11,7 @@
  *   T_BRK           voice 0: breaks.h params (the per-pattern ones live in the pattern)
  *   T_FX            fxbus.h params (reverb, delay, master drive / comp), 16 a voice: param k is voice
  *                   k / 16, index k % 16 (voice 0: the first 16; voice 1: TAPE, and those added since)
- *   T_MIX           voice = part 0..4: Level, Rev send, Dly send (drums: on top of the per-voice sends)
+ *   T_MIX           voice = part 0..5: Level, Rev send, Dly send (5 = FM6 mix-only) (drums: on top of the per-voice sends)
  *   T_MST           voice 0: master filter + limiter
  */
 #pragma once
@@ -24,6 +24,8 @@ enum { T_909, T_808, T_303, T_BRK, T_FX, T_MIX, T_MST, NTARGETS };
 #define T_PROB NTARGETS                /* a lane's pseudo-target: a step's chance, 5..100 % (not in sound_t);
                                         * voice = part << 4 | drum track (0 on the 303s and the break) */
 enum { PART_909, PART_808, PART_303A, PART_303B, PART_BRK, NPARTS };
+#define MIX_PARTS (NPARTS + 1)          /* the five sequenced parts plus the live FM6 part */
+#define MIX_FM6 NPARTS
 /* T_MIX, per part: level, reverb send, delay send, pan (64 = centre) */
 enum { MX_LEVEL, MX_REV, MX_DLY, MX_PAN, MX_NPARAMS };
 #define NVOICES_MAX 12                 /* a drum machine: 11 tracks + the kit */
@@ -50,7 +52,7 @@ float engine_fx_dl_wb(void);                                /* ping-pong: an ech
 int engine_fx_dl_ping(void);                                /* ping-pong on (PING WIDTH above 0) */
 extern volatile uint32_t eng_guard_count;                   /* times it engaged (PERF screen) */
 extern volatile uint8_t eng_step[NTRACKS];   /* playheads for the UI */
-extern volatile uint16_t eng_peak[NPARTS];   /* part meters, Q15, decaying (UI) */
+extern volatile uint16_t eng_peak[MIX_PARTS];   /* part meters, Q15, decaying (UI) */
 extern volatile uint8_t eng_hit[NKIT][NDRUM]; /* each drum track's last hit, 255 = full velocity (the UI lets it fall) */
 #define SCOPE_N 256u
 extern int16_t eng_scope[SCOPE_N];     /* the last output samples, for the screen */
