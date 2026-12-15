@@ -39,7 +39,7 @@ typedef struct {
     uint8_t sel[NKIT];
     uint8_t page[NVIEWS][NPARTS];
     uint8_t spage;                     /* the 16 steps the white keys show: 0 = 1-16 .. 3 = 49-64 */
-    uint8_t fm6_step, fm6_slot, fm6_factory, fm6_preview_note; /* selected FM6 chord step, note slot and last factory choice */
+    uint8_t fm6_step, fm6_slot, fm6_op, fm6_factory, fm6_preview_note; /* selected FM6 chord step, note slot and last factory choice */
     uint8_t pbank;                     /* the 16 patterns HOME's white keys choose: 0 = 1-16, 1 = 17-32 */
     uint8_t mixsel;                    /* MIX's PARTS: the part the knobs set (black keys 1-6) */
     int8_t oct;
@@ -293,14 +293,37 @@ static const x0x_param_t *pref_desc(pref_t r)
     case R_FM6_FACTORY: return &FM6_FACTORY_P;
     case R_FM6_PATCH: {
         static x0x_param_t d = {"PATCH", 127, 0, 0};
+        static const char *const env_r[4] = {"R1", "R2", "R3", "R4"};
+        static const char *const env_l[4] = {"L1", "L2", "L3", "L4"};
+        static const char *const pitch_r[4] = {"PITCH R1", "PITCH R2", "PITCH R3", "PITCH R4"};
+        static const char *const pitch_l[4] = {"PITCH L1", "PITCH L2", "PITCH L3", "PITCH L4"};
+        static const char *const op_name[13] = {"BREAK PT", "LEFT DEPTH", "RIGHT DEPTH", "LEFT CURVE",
+            "RIGHT CURVE", "RATE SCALE", "AMP SENS", "VEL SENS", "OUTPUT", "MODE", "COARSE", "FINE", "DETUNE"};
+        int rel = r.c % FM6_FP_OP;
         d.name = "PATCH";
         d.max = 127;
-        if (r.c == FM6_FP_ALG) { d.name = "ALGORITHM"; d.max = 31; }
+        if (r.c < 6 * FM6_FP_OP) {
+            if (rel < 4) { d.name = env_r[rel]; d.max = 99; }
+            else if (rel < 8) { d.name = env_l[rel - 4]; d.max = 99; }
+            else {
+                d.name = op_name[rel - 8];
+                d.max = rel == 17 ? 1 : rel == 18 ? 31 : rel == 19 ? 99 :
+                        rel == 20 ? 14 : rel == 11 || rel == 12 ? 3 :
+                        rel == 14 ? 3 : rel == 15 || rel == 13 ? 7 : 99;
+            }
+        } else if (r.c >= FM6_FP_PR1 && r.c < FM6_FP_PR1 + 4) {
+            d.name = pitch_r[r.c - FM6_FP_PR1]; d.max = 99;
+        } else if (r.c >= FM6_FP_PL1 && r.c < FM6_FP_PL1 + 4) {
+            d.name = pitch_l[r.c - FM6_FP_PL1]; d.max = 99;
+        } else if (r.c == FM6_FP_ALG) { d.name = "ALGORITHM"; d.max = 31; }
         else if (r.c == FM6_FP_FB) { d.name = "FEEDBACK"; d.max = 7; }
-        else if (r.c == FM6_FP_TRNSP) { d.name = "TRANSPOSE"; d.max = 48; }
+        else if (r.c == FM6_FP_OKS) { d.name = "KEY SYNC"; d.max = 1; }
+        else if (r.c == FM6_FP_LFS || r.c == FM6_FP_LFD) { d.name = r.c == FM6_FP_LFS ? "LFO SPEED" : "LFO DELAY"; d.max = 99; }
         else if (r.c == FM6_FP_LPMD || r.c == FM6_FP_LAMD) { d.name = r.c == FM6_FP_LPMD ? "PITCH MOD" : "AMP MOD"; d.max = 99; }
+        else if (r.c == FM6_FP_LKS) { d.name = "LFO KEY SYNC"; d.max = 1; }
         else if (r.c == FM6_FP_LFW) { d.name = "LFO WAVE"; d.max = 5; }
         else if (r.c == FM6_FP_LPMS) { d.name = "PITCH SENS"; d.max = 7; }
+        else if (r.c == FM6_FP_TRNSP) { d.name = "TRANSPOSE"; d.max = 48; }
         return &d;
     }
     case R_BRKSLOT: {
