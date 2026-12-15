@@ -332,3 +332,15 @@ Connected the standalone FM6 part to the X0X audio engine without changing seque
 - It is currently centered and dry-only, with no independent mixer level/pan/reverb/delay controls or peak meter.
 - No project-owned patch serialization, factory slot UI/editor, macros, operator pages or persistent FM6 channel setting yet.
 - The target firmware build has not been run; the host CI compiles and exercises `fm6.c`, not the full platform-dependent `engine.c` or target SDK build.
+
+
+## FM6 X0X engine host wiring validation — 2026-12-15
+
+The expanded FM6 CI run `49658673529` passed on commit `3051d9894dbc1485204915900548d272fcea98ca`:
+
+- All isolated DSP and integrated `fm6.c` tests passed.
+- Table and factory-patch generators passed.
+- A source-wiring check verified that `engine.c` initializes and renders FM6, routes MIDI note events, exposes patch/note APIs, records `PR_FM6`, and that the PERF UI and target build list include FM6.
+- Host ABI footprint measured by the compiler: `sizeof(fm6_voice_t)=296` bytes, `sizeof(fm6_voice_slot_t)=408` bytes, `sizeof(fm6_t)=2960` bytes. This supersedes the earlier rough 244-byte-per-voice estimate. Target ABI / static RAM placement still needs a target build.
+
+The wiring test is structural only; it does not compile the full platform-dependent `engine.c`. No target firmware build or hardware test is claimed.
