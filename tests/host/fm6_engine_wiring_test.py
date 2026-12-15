@@ -31,9 +31,12 @@ for token in (
     "engine_fm6_factory",
     "engine_fm6_patch_set",
     "PR_FM6",
+    "MIX_PARTS (NPARTS + 1)",
 ):
     assert token in header, f"engine API/profiler declaration missing: {token}"
 
+assert "case T_MIX: return MIX_PARTS;" in engine, "engine mixer must expose the FM6 strip"
+assert "static float mix_level[MIX_PARTS]" in engine, "FM6 mixer glides must be allocated"
 assert '"FM6"' in ui, "PERF page must label the FM6 render stage"
 assert "PART_N[MIX_PARTS]" in ui and "bl < MIX_PARTS" in ui, "MIX page must expose the FM6 strip"
 assert '"dsp/fm6.c"' in build, "target build must compile FM6 as an optimized DSP unit"
