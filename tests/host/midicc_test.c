@@ -86,7 +86,7 @@ int main(void)
                     break;
             }
         }
-    CHECK(mapped == 67, "%d CCs mapped (909 37, 303 12, FM6 mixer 4, mix channel 14)", mapped);
+    CHECK(mapped == 68, "%d CCs mapped (909 37, 303 16 incl. mixer, FM6 mixer 4, MIX MIDI CH 11)", mapped);
     /* a part's level also goes out on MIX MIDI CH's 102-104 */
     nsent = 0;
     engine_cc_send(T_MIX, PART_303, MX_LEVEL, 100);
