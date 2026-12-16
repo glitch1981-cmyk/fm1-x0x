@@ -37,15 +37,16 @@ static void test_factory_and_polyphony(void)
     fm6_note_on(&fm, 67, 100);
     fm6_note_on(&fm, 72, 100);
     fm6_render(&fm, out, 5);
-    old_gain = fm.voice[0].amp_gain;
-    old_left = fm.voice[0].amp_left;
-    old_phase = (int32_t)((uint32_t)fm.voice[0].frame.op[0].phase +
-        (uint32_t)fm.voice[0].frame.op[0].freq * fm.voice[0].frame.pos);
-    fm6_note_on(&fm, 76, 100); /* steals the oldest of six without a fresh attack */
-    assert(fm.voice[0].note == 76);
-    assert(fm.voice[0].amp_gain == old_gain);
-    assert(fm.voice[0].amp_left == old_left);
-    assert(fm.voice[0].voice.op[0].phase == old_phase);
+    old_gain = fm.voice[1].amp_gain;
+    old_left = fm.voice[1].amp_left;
+    old_phase = (int32_t)((uint32_t)fm.voice[1].frame.op[0].phase +
+        (uint32_t)fm.voice[1].frame.op[0].freq * fm.voice[1].frame.pos);
+    fm6_note_on(&fm, 76, 100); /* steals oldest non-bass held voice */
+    assert(fm.voice[0].note == 48); /* lowest held note is protected */
+    assert(fm.voice[1].note == 76);
+    assert(fm.voice[1].amp_gain == old_gain);
+    assert(fm.voice[1].amp_left == old_left);
+    assert(fm.voice[1].voice.op[0].phase == old_phase);
     for (i = 0; i < FM6_POLYPHONY; ++i)
         live += fm.voice[i].live != 0;
     assert(live == FM6_POLYPHONY);
