@@ -146,16 +146,21 @@ def tc(tool, *args):
                         continue
                     sized = []
                     for line in symbols.splitlines():
-                        fields = line.split()
-                        if (len(fields) >= 6
-                                and re.fullmatch(r"[0-9a-fA-F]+", fields[0])
-                                and fields[3].startswith((".bss", ".pool"))
-                                and re.fullmatch(r"[0-9a-fA-F]+", fields[4])):
-                            sized.append((int(fields[4], 16), fields[3], " ".join(fields[5:])))
+                        # GNU objdump variants differ in spacing and may include
+                        # section flags; parse the section/size/name tail instead
+                        # of assuming fixed token positions.
+                        m = re.match(
+                            r"^\\s*([0-9a-fA-F]+)\\s+.*?\\s(\\.bss(?:\\.[^\\s]+)?|\\.pool(?:\\.[^\\s]+)?)\\s+([0-9a-fA-F]+)\\s+(.+?)\\s*$",
+                            line)
+                        if m:
+                            sized.append((int(m.group(3), 16), m.group(2), m.group(4)))
                     if sized:
                         sys.stderr.write(f"largest zero-initialized symbols in {owner}:\\n")
                         for size, section, name in sorted(sized, reverse=True)[:12]:
-                            sys.stderr.write(f"  {section:8s} {size:7d} B  {name}\\n")
+                            sys.stderr.write(f"  {section:16s} {size:7d} B  {name}\\n")
+                    else:
+                        preview = " | ".join(symbols.splitlines()[:5])
+                        sys.stderr.write(f"objdump symbol format for {owner}: {preview}\\n")
         raise SystemExit(f"build: {tool} failed")
     if r.stderr.strip():
         sys.stderr.write(r.stderr)
