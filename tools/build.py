@@ -139,18 +139,23 @@ def tc(tool, *args):
                         break
                 for owner in owners:
                     try:
-                        symbols = tc("common/bin/nm", "-S", "--size-sort", "--radix=d", SRC / owner)
+                        # The JieLi toolchain ships objdump in common/bin, but not nm.
+                        # Its symbol table includes object sizes and section ownership.
+                        symbols = tc("common/bin/objdump", "-t", SRC / owner)
                     except SystemExit:
                         continue
                     sized = []
                     for line in symbols.splitlines():
-                        sm = re.match(r"^\s*[0-9a-fA-F]+\s+(\d+)\s+([BbDd])\s+(.+)$", line)
-                        if sm:
-                            sized.append((int(sm.group(1)), sm.group(2), sm.group(3)))
+                        fields = line.split()
+                        if (len(fields) >= 6
+                                and re.fullmatch(r"[0-9a-fA-F]+", fields[0])
+                                and fields[3].startswith((".bss", ".pool"))
+                                and re.fullmatch(r"[0-9a-fA-F]+", fields[4])):
+                            sized.append((int(fields[4], 16), fields[3], " ".join(fields[5:])))
                     if sized:
-                        sys.stderr.write(f"largest zero-initialized symbols in {owner}:\n")
-                        for size, kind, name in sorted(sized, reverse=True)[:12]:
-                            sys.stderr.write(f"  {kind} {size:7d} B  {name}\n")
+                        sys.stderr.write(f"largest zero-initialized symbols in {owner}:\\n")
+                        for size, section, name in sorted(sized, reverse=True)[:12]:
+                            sys.stderr.write(f"  {section:8s} {size:7d} B  {name}\\n")
         raise SystemExit(f"build: {tool} failed")
     if r.stderr.strip():
         sys.stderr.write(r.stderr)
