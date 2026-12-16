@@ -172,7 +172,7 @@ void fm6_note_on(fm6_t *fm, uint8_t note, uint8_t velocity)
                 fm6_voice_slot_t *candidate = &fm->voice[i];
                 if (!candidate->live || !candidate->held || (int)i == lowest)
                     continue;
-                if (!slot || (int32_t)(candidate->age - slot->age) < 0)
+                if (!slot || (int16_t)(candidate->age - slot->age) < 0)
                     slot = candidate;
             }
         }
