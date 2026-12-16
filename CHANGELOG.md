@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-16 — FM6 host-test trigger coverage
+
+- Added the top-level `firmware/src/dsp/fm6.c` adapter to the FM6 host workflow path filters. Changes to the adapter now run the engine-level FM6 host test as well as the isolated DSP tests.
+
 ## 2026-12-16 — FM6 adapter target libc compatibility
 
 - Removed the target `<string.h>` dependency from `dsp/fm6.c`; the adapter now uses bounded byte-copy and byte-zero helpers for its fixed-size patch and state buffers.
