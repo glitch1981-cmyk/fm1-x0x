@@ -120,3 +120,14 @@ Consequences:
 4. Therefore test_upstream_voice_attack_ramp() is a local regression test for that simplified model, not a golden reference test. Keep it clearly labeled as such until replaced by tests that feed the same amp0/amp1 trajectories and voice mode into both implementations.
 
 Immediate next task: inspect X0X note/voice event handling and derive the actual envelope trajectory supplied to FM6. Then implement a small host reference function using the exact upstream integer equations and compare sample-by-sample for fresh attack, held sustain, note-off/release, retrigger, voice steal, and UNISON if that mode is supported. Do not change the scalar or publish a firmware package on the strength of the simplified ramp test.
+
+
+## Follow-up source trace: fresh attack versus retrigger — 2026-12-17
+
+The preceding correction is refined by tracing upstream voice.c around voice_start() and the ownenv branch in track_render(). FM6 is an own-envelope engine: while its voice is active, upstream sets the outer engine envelope to 32767, so amp1 is 32767 (before optional LFO amplitude modulation / engine crossfade). On a genuinely fresh voice, voice_start() sets env_out to zero. Therefore the X0X 0 -> 23999 attack ramp is a valid model of the ordinary fresh FM6 attack when no outer amplitude modulation or engine crossfade is active.
+
+The actual mismatch was the X0X note-on lifecycle: it always called fm6_voice_init(..., fresh=1) and reset amp_gain/amp_left, even when reusing a sounding slot. Upstream voice_start() distinguishes a sounding voice: it preserves env_out, and the FM6 note initializer preserves operator phases/gains/feedback/DC for a retrigger or steal. A fresh inactive slot resets these states. Upstream also reuses an active voice for the same note before choosing a free slot or stealing.
+
+X0X has no Felucca track ADSR / vmod_t layer around FM6: engine.c sends note and velocity directly to fm6_note_on(), and fm6_render() feeds the part mixer. Thus the upstream outer-envelope details for LFO amp modulation and engine crossfade are not currently represented in X0X. They must be considered separately from the basic fresh-attack ramp.
+
+Implementation committed after this trace: fm6_note_on() now prefers an active same-note slot, then a free slot, then the oldest active slot; it records whether the slot was live, preserves voice state and the current amp ramp on retrigger/steal, and only performs a fresh init / zero-to-full ramp for an inactive slot. Host coverage asserts same-note reuse and preservation of amp gain, ramp progress and committed operator phase. This still requires CI confirmation and further tests for six-voice stealing, note-off/release, and full upstream waveform equivalence.
