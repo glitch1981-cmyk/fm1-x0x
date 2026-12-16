@@ -322,3 +322,9 @@ This entry records project policy and scope; no instrument engines or firmware c
 - Removed the orphaned host WAV-slot/IMA-ADPCM loader, which no longer has slot storage or a command path in the single-instrument project.
 - Linked the FM6 DSP implementation into the MIDI CC host test, matching the engine's retained FM6 implementation.
 - Firmware build passed on the preceding CI run; the full host suite is being rerun after these test-harness corrections.
+
+## 2026-12-16 — Correct FM6 host and MIDI CC routing
+
+- Linked the retained FM6 DSP implementation into the host simulator, resolving its missing FM6 symbols.
+- Made FM6's MIDI CC role accept only its four mixer controls; MIX MIDI CH aliases 102–104 are no longer misread as FM6 controls.
+- Kept the regression expectation at 67 mapped CCs for the retained 909, 303, FM6 mixer and master/mix map.
