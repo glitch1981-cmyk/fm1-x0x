@@ -383,7 +383,7 @@ static void backup_service(uint32_t req)
 static void fm1_main(void)
 {
     int32_t knob = 512 * 16;
-    uint32_t last_frame = 0, k;
+    uint32_t last_frame = 0;
     {
         uint32_t f = irq_save();
         fm1_vdc14_raise(7);                         /* M-VAVE's own supplies before anything loads them: */
