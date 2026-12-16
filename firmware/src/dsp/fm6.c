@@ -150,10 +150,38 @@ void fm6_note_on(fm6_t *fm, uint8_t note, uint8_t velocity)
         }
     }
     if (!slot) {
-        slot = &fm->voice[0];
-        for (i = 1; i < FM6_POLYPHONY; ++i)
-            if ((int32_t)(fm->voice[i].age - slot->age) < 0)
-                slot = &fm->voice[i];
+        /* Match Felucca's victim order: oldest released voice first; if all
+         * are held, protect the lowest held note (the bass) and steal the
+         * oldest of the remaining held voices. */
+        for (i = 0; i < FM6_POLYPHONY; ++i) {
+            fm6_voice_slot_t *candidate = &fm->voice[i];
+            if (!candidate->live || candidate->held)
+                continue;
+            if (!slot || (int32_t)(candidate->age - slot->age) < 0)
+                slot = candidate;
+        }
+        if (!slot) {
+            int lowest = -1;
+            for (i = 0; i < FM6_POLYPHONY; ++i) {
+                fm6_voice_slot_t *candidate = &fm->voice[i];
+                if (candidate->live && candidate->held &&
+                    (lowest < 0 || candidate->note < fm->voice[lowest].note))
+                    lowest = (int)i;
+            }
+            for (i = 0; i < FM6_POLYPHONY; ++i) {
+                fm6_voice_slot_t *candidate = &fm->voice[i];
+                if (!candidate->live || !candidate->held || (int)i == lowest)
+                    continue;
+                if (!slot || (int32_t)(candidate->age - slot->age) < 0)
+                    slot = candidate;
+            }
+        }
+        if (!slot) {
+            slot = &fm->voice[0];
+            for (i = 1; i < FM6_POLYPHONY; ++i)
+                if ((int32_t)(fm->voice[i].age - slot->age) < 0)
+                    slot = &fm->voice[i];
+        }
     }
 
     was_live = slot->live != 0;
