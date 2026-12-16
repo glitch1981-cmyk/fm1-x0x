@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-16 — symbol-level linker memory diagnostics
+
+- On a RAM/POOL link failure, the build now follows the largest map contributors into their object files and prints the largest zero-initialized symbols. This identifies the specific buffers to optimize without guessing or changing instrument features.
+- No firmware behavior or memory layout changed; this is diagnostic-only.
+
 ## 2026-12-16 — linker memory diagnostics
 
 - The firmware linker now writes `build/x0x.map`. When RAM or POOL overflows, the build prints the largest contributing input sections so the next memory reduction can target the actual owners.
