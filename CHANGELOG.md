@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-16 — FM6 project patch copy and target libc compatibility
+
+- Removed the unavailable target `<string.h>` dependency from the unity-built project module; its only use was `memmove` when publishing an FM6 patch.
+- Replaced that call with a bounded 155-byte staging copy, preserving overlap-safe behavior when the source aliases the project patch.
+- LFO design remains one shared instance per FM6 part with the original waveform, rate, delay and key-sync behavior; no unnecessary rewrite was made.
+- Target build is being rerun to expose any subsequent integration issues.
+
 All project changes are recorded here. Development takes place only on the `work` branch.
 
 ## 2026-12-15 — Project-owned FM6 voice persistence
