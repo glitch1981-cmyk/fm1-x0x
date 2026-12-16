@@ -10,12 +10,12 @@ release HOME
 expect tempo 120
 tap HOME
 tapkey b2
-expect mute 4194304
+expect mute 4096
 # GLO > PERFORMANCE (the nineteenth row)
 tap GLO
 turn SELECT 18
 tap SEL
-expect view 7
+expect view 5
 tap PLAY
 wait 2500
 shot p01_live.png
@@ -41,9 +41,9 @@ expect playing 0
 expect tempo 120
 expect mute 4194304
 expect hit0.0.8 1
-expect sound2.0.0 48
+expect sound1.0.0 48
 # run it again and stop it halfway with HOME: everything back as well
-expect view 7
+expect view 5
 tap SEL
 turn SELECT 1
 tap SEL

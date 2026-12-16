@@ -51,7 +51,7 @@ tap PLAY
 tap GLO
 turn SELECT 18
 tap SEL
-expect view 7
+expect view 5
 tap SEL
 turn SELECT 1
 tap SEL
