@@ -42,11 +42,11 @@ for token in (
 ):
     assert token in header, f"engine API/profiler declaration missing: {token}"
 
-assert "case T_MIX: return MIX_PARTS;" in engine, "engine mixer must expose all six parts"
+assert "case T_MIX: return MIX_PARTS;" in engine, "engine mixer must expose all retained parts"
 assert "static float mix_level[MIX_PARTS]" in engine, "FM6 mixer glides must be allocated"
-assert "PROJ_SND_REV 8u" in project_header, "project sound format must version the FM6 patch"
-assert "PROJ_FORMAT 2u" in project_header and "#define PROJ_STREAM 3u" in project
-assert "uint8_t midi_ch[6]" in project_header, "project settings must persist six MIDI channels"
+assert "PROJ_SND_REV 9u" in project_header, "clean project sound format must version the FM6 patch"
+assert "PROJ_FORMAT 3u" in project_header and "#define PROJ_STREAM 4u" in project
+assert "uint8_t midi_ch[3]" in project_header, "project settings must persist the three retained MIDI channels"
 for token in ("TRK_FM6", "MUTE_FM6", "fm6_on", "fm6_off", "fm6_notes[FM6_CHORD_NOTES]"):
     assert token in seq_header, f"sequencer FM6 interface missing: {token}"
 for token in ("fire_fm6", "fm6_release", "gate falls"):
