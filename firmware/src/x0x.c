@@ -124,7 +124,6 @@ static void ota_commit(const uint8_t *parm)
     fm1_enter_update(parm);
 }
 
-#include "app/slots.c"
 #include "app/x0x.h"
 #define ANN_NAME "X0X " X0X_VERSION
 #include "ann_words.h"            /* the link to X0X's words file (tools/gen_words.py, from firmware/words.tsv) */
@@ -139,6 +138,5 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)   /* never waits: no room
 #include "app/plat_fm1.c"
 #include "app/project.c"
 #include "app/ui.c"
-#include "app/editor.c"
 #include "backup.c"               /* the project to a file and back, over USB (hooks: main_fm1.c) */
 #include "app/main_fm1.c"
