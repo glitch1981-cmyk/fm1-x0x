@@ -16,12 +16,11 @@
 #include "x0x.h"
 #include "../dsp/drum909.h"            /* DR_SD (the sound's revisions) */
 #include "../dsp/master.h"             /* MST_* (the sound's revisions) */
-#include "../dsp/bass303.h"            /* BASS303_*, the drive's revision */
 #include "lz.c"
 
 project_t proj;
 
-#define PROJ_STREAM 3u                  /* the format word of the packed objects */
+#define PROJ_STREAM 4u                  /* the format word of the packed objects */
 static const uint8_t STREAM_OBJ[] = {OBJ_PAT0, OBJ_PAT1, OBJ_SONG, OBJ_MOTION};
 #define NSTREAM ((int)sizeof STREAM_OBJ)
 #define STREAM_HDR 16u                  /* in the first object: format, raw length, raw CRC, packed length */
@@ -273,210 +272,7 @@ static int load_stream(int n, uint32_t prev)
     return 0;
 }
 
-/* ---- format 1: 16 patterns of 32 steps, 32-step lanes ---------------------------------------- */
-
-#define NSTEPS1 32
-#define NPAT1 16
-typedef struct {
-    uint32_t hit[NDRUM];
-    uint32_t accent;
-    uint8_t len, rate, rsv[2];
-} dpart1_t;
-typedef struct {
-    bstep_t step[NSTEPS1];
-    uint8_t len, rate, dir, transpose;
-    tb3po_cfg_t gen;
-} bpart1_t;
-typedef struct {
-    uint32_t steps;
-    uint8_t set[BRK_NSET];
-    uint8_t slot_a, slot_b, rsv[2];
-} brkpart1_t;
-typedef struct {
-    dpart1_t drum[NKIT];
-    bpart1_t bass[NBASS];
-    brkpart1_t brk;
-    uint8_t swing, rsv[3];
-} pattern1_t;
-typedef struct {
-    uint8_t used, gen, pat, part, t, v, i, rsv;
-    uint8_t val[NSTEPS1];
-} lane1_t;
-#define ARR1_LEN (sizeof(song_t) + NLANE * sizeof(lane1_t))
-#define ARR1_A (PLAT_STORE_MAX - 4u)                 /* format 1's arrangement bytes in OBJ_SONG; the rest in OBJ_MOTION */
-typedef char arr1_room[(ARR1_LEN <= sizeof(arrange_t)) ? 1 : -1];   /* it unpacks in proj.arr */
-
-static void pattern_from1(pattern_t *p, const pattern1_t *o)
-{
-    int k, s, v;
-    for (k = 0; k < NKIT; k++) {
-        for (v = 0; v < NDRUM; v++)
-            p->drum[k].hit[v][0] = o->drum[k].hit[v];
-        p->drum[k].accent[0] = o->drum[k].accent;
-        p->drum[k].len = o->drum[k].len;
-        p->drum[k].rate = o->drum[k].rate;
-    }
-    for (k = 0; k < NBASS; k++) {
-        for (s = 0; s < NSTEPS1; s++)
-            p->bass[k].step[s] = o->bass[k].step[s];
-        p->bass[k].len = o->bass[k].len;
-        p->bass[k].rate = o->bass[k].rate;
-        p->bass[k].dir = o->bass[k].dir;
-        p->bass[k].transpose = o->bass[k].transpose;
-        p->bass[k].gen = o->bass[k].gen;
-    }
-    p->brk.steps = o->brk.steps;
-    for (k = 0; k < BRK_NSET; k++)
-        p->brk.set[k] = o->brk.set[k];
-    p->brk.slot_a = o->brk.slot_a;
-    p->brk.slot_b = o->brk.slot_b;
-    p->swing = o->swing;
-}
-
-/* OBJ_PAT0 + OBJ_PAT1, format 1 (eight patterns each) onto patterns 1-16 (the defaults are in place) */
-static int load_patterns1(void)
-{
-    int h, i;
-    for (h = 0; h < 2; h++) {
-        int n = plat_store_load(h ? OBJ_PAT1 : OBJ_PAT0, io_buf, sizeof io_buf);
-        if (n != (int)(8u * sizeof(pattern1_t) + 4u) || get32(io_buf) != PROJ_FORMAT)
-            return -1;
-        for (i = 0; i < 8; i++) {
-            pattern1_t o;
-            uint32_t b;
-            for (b = 0; b < sizeof o; b++)
-                ((uint8_t *)&o)[b] = io_buf[4u + (uint32_t)i * sizeof o + b];
-            pattern_from1(&proj.pat[h * 8 + i], &o);
-        }
-    }
-    return 0;
-}
-
-/* OBJ_SONG + OBJ_MOTION, format 1: the song as it is, the lanes widened to 64 steps (in place, last
- * first: lane k's new place never reaches below its old one) */
-static int load_arrange1(void)
-{
-    uint8_t *a = (uint8_t *)&proj.arr;
-    int k, i;
-    if (load_obj(OBJ_SONG, a, ARR1_A) || load_obj(OBJ_MOTION, a + ARR1_A, ARR1_LEN - ARR1_A))
-        return -1;
-    for (k = NLANE - 1; k >= 0; k--) {
-        lane1_t o;
-        lane_t *l = &proj.arr.lane[k];
-        uint32_t b;
-        for (b = 0; b < sizeof o; b++)
-            ((uint8_t *)&o)[b] = a[sizeof(song_t) + (uint32_t)k * sizeof o + b];
-        l->used = o.used;
-        l->gen = o.gen;
-        l->pat = o.pat;
-        l->part = o.part;
-        l->t = o.t;
-        l->v = o.v;
-        l->i = o.i;
-        l->rsv = 0;
-        for (i = 0; i < NSTEPS; i++)
-            l->val[i] = i < NSTEPS1 ? o.val[i] : MOT_NONE;
-    }
-    stored_known[OBJ_SONG] = stored_known[OBJ_MOTION] = 0;   /* the next save writes the stream */
-    return 0;
-}
-
-/* ---- load, save ----------------------------------------------------------------------------- */
-
-/* the 909 SD gained DECAY at pot 3: what was 3.. (LEVEL, DRIVE, DIST, REV, DLY, PAN) moves up one,
- * the knobs' motion with it, and DECAY takes its default (9W9's 340 ms) */
-static void sound_rev1(void)
-{
-    uint8_t *sd = proj.sound.v[T_909][DR_SD];
-    int i, n = engine_nparams(T_909, DR_SD);
-    for (i = n - 1; i > 3; i--)
-        sd[i] = sd[i - 1];
-    sd[3] = engine_param(T_909, DR_SD, 3)->def;
-    for (i = 0; i < NLANE; i++) {
-        lane_t *l = &proj.arr.lane[i];
-        if (l->used && l->t == T_909 && l->v == DR_SD && l->i >= 3)
-            l->i++;
-    }
-}
-
-/* the master's one-knob COMP and FILTER and the delay's TAPE arrived: each set to its nearest to what
- * the details say (the details themselves stay, and are applied after: the sound is as it was) */
-static void sound_rev2(void)
-{
-    uint8_t *m = proj.sound.v[T_MST][0];
-    int th = m[MST_THRESH], cut = m[MST_CUTOFF];
-    float thr = (float)th * (48.0f / 127.0f) - 48.0f, x = (-thr - 4.0f) / 28.0f;
-    m[MST_COMP1] = (uint8_t)(!m[MST_RATIO] ? 0 : x <= 0.0f ? 1 : x >= 1.0f ? 127 : (int)(x * 127.0f + 0.5f));
-    m[MST_DJF] = (uint8_t)(m[MST_MODE] == 0 ? 64 : m[MST_MODE] == 3 ? 69 + cut * 58 / 120
-                           : (cut < 8 ? 0 : (cut - 8) * 59 / 119));
-    proj.sound.v[T_FX][1][0] = (uint8_t)(proj.sound.v[T_FX][0][FX_DL_TYPE] ? 16 + proj.sound.v[T_FX][0][FX_DL_WEAR] * 111 / 127 : 0);
-}
-
-/* rev 7: the 303's drive rescaled (Volume after it; bass303.c). Each 303's DRIVE and VOLUME move to
- * the values that sound as they did (bass303_pre_rescale), which depend on both and on the type. So
- * on each step where a lane sets any of the three, the step's own type, Volume and Drive (its lanes'
- * values, else the pots') are mapped together. Each new value goes in its pot's lane where that lane
- * had a value, or where it differs from the pot's own migrated value; a lane the pot lacks is made
- * then, if the pool has room (otherwise that step plays the pot's migrated value) */
-static void sound_rev7(void)
-{
-    lane_t *L = proj.arr.lane;
-    int b, k, s, nd, nv, bd, bv;
-    for (b = 0; b < NBASS; b++) {
-        uint8_t *p = proj.sound.v[T_303][b];
-        const int typ = p[BASS303_DRVTYPE], vol = p[BASS303_VOLUME], drv = p[BASS303_DRIVE];
-        bass303_pre_rescale(typ, vol, drv, &bd, &bv);  /* what a step without its own value plays */
-        for (k = 0; k < NLANE; k++) {                 /* each part pattern with lanes on these pots, */
-            const lane_t *l = &L[k];                  /* once: at the first of its lanes */
-            int kt, kv, kd;
-            if (!l->used || l->t != T_303 || l->v != b ||
-                (l->i != BASS303_DRVTYPE && l->i != BASS303_VOLUME && l->i != BASS303_DRIVE))
-                continue;
-            kt = motion_find(L, l->pat, l->part, T_303, b, BASS303_DRVTYPE);
-            kv = motion_find(L, l->pat, l->part, T_303, b, BASS303_VOLUME);
-            kd = motion_find(L, l->pat, l->part, T_303, b, BASS303_DRIVE);
-            if ((kt >= 0 && kt < k) || (kv >= 0 && kv < k) || (kd >= 0 && kd < k))
-                continue;                             /* migrated already, at its first lane */
-            for (s = 0; s < NSTEPS; s++) {
-                int ts = kt >= 0 ? L[kt].val[s] : MOT_NONE, vs = kv >= 0 ? L[kv].val[s] : MOT_NONE;
-                int ds = kd >= 0 ? L[kd].val[s] : MOT_NONE;
-                if (ts == MOT_NONE && vs == MOT_NONE && ds == MOT_NONE)
-                    continue;                         /* the step plays the pots: they move below */
-                bass303_pre_rescale(ts == MOT_NONE ? typ : ts, vs == MOT_NONE ? vol : vs, ds == MOT_NONE ? drv : ds,
-                                    &nd, &nv);
-                if (vs != MOT_NONE || nv != bv) {
-                    if (kv < 0)
-                        kv = motion_alloc(L, l->pat, l->part, T_303, b, BASS303_VOLUME);
-                    if (kv >= 0)
-                        L[kv].val[s] = (uint8_t)nv;
-                }
-                if (ds != MOT_NONE || nd != bd) {
-                    if (kd < 0)
-                        kd = motion_alloc(L, l->pat, l->part, T_303, b, BASS303_DRIVE);
-                    if (kd >= 0)
-                        L[kd].val[s] = (uint8_t)nd;
-                }
-            }
-        }
-        p[BASS303_DRIVE] = (uint8_t)bd;
-        p[BASS303_VOLUME] = (uint8_t)bv;
-    }
-}
-
-/* a BD gained REV and DLY before its PAN (909: 8 -> 10, 808: 7 -> 9): the pan and its motion move, the sends start
- * at none (as the kick had) */
-static void sound_bd_sends(int t, int pan)            /* (rev 3: the 909's at 8; rev 4: the 808's at 7) */
-{
-    uint8_t *bd = proj.sound.v[t][0];
-    int i;
-    bd[pan + 2] = bd[pan];
-    bd[pan] = bd[pan + 1] = 0;
-    for (i = 0; i < NLANE; i++) {
-        lane_t *l = &proj.arr.lane[i];
-        if (l->used && l->t == t && l->v == 0 && l->i == pan)
-            l->i = (uint8_t)(pan + 2);
-    }
-}
+/* ---- defaults for the clean 909 + 303 + FM6 pattern model ------------------------------- */
 
 static void patterns_defaults(void)
 {
@@ -529,12 +325,8 @@ int project_load(void)
             }
         }
     } else {
-        /* Stream 3 is the clean FM6 + 303 + 909 project model. Do not import
-         * legacy X0X pattern/song objects into this incompatible part layout. */
-        if (0) {
-            (void)load_patterns1();
-            (void)load_arrange1();
-        }
+        /* This format has a different part and pattern layout. Legacy projects
+         * are intentionally reset rather than reinterpreted as the new model. */
         patterns_defaults();
         arrange_defaults();
         stored_known[OBJ_PAT0] = stored_known[OBJ_PAT1] = 0;
@@ -542,36 +334,19 @@ int project_load(void)
     }
     if (proj.arr.song.len > NSONG)
         proj.arr.song.len = NSONG;
-    /* Migrate the sound only now, after the pattern stream is loaded: the BD-sends revisions also move
-     * motion lanes, and loading the stream (which holds the lanes) would undo that. */
-    if (sound_ok && proj.set.snd_rev < 3)             /* before the 909 BD's sends: its pan moves up two */
-        sound_bd_sends(T_909, 8);                     /* (first: the pans' own fixes below see the new place) */
-    if (sound_ok && proj.set.snd_rev < 4)             /* the 808 BD's, the same */
-        sound_bd_sends(T_808, 7);
     if (proj.set.stereo < 1)                          /* saved mono: no pans there (zeros = hard left) */
         for (i = 0; i < NPARTS; i++)
             proj.sound.v[T_MIX][i][MX_PAN] = 64;
     if (proj.set.stereo < 2)                          /* saved before the drum voices had pans */
         engine_sound_centre_drum_pans(&proj.sound);
     proj.set.stereo = PROJ_STEREO;
-    if (sound_ok && proj.set.snd_rev < 1)             /* saved before the 909 SD's DECAY: its pots move up one */
-        sound_rev1();
-    if (sound_ok && proj.set.snd_rev < 2)             /* before the one-knob COMP, FILTER, TAPE */
-        sound_rev2();
-    if (sound_ok && proj.set.snd_rev < 5)             /* before the break's FILTER: off (its pot held a 0) */
-        proj.sound.v[T_BRK][0][2] = engine_param(T_BRK, 0, 2)->def;
-    if (sound_ok && proj.set.snd_rev < 6)             /* before PING WIDTH: PING-PONG on is full width, off 0 */
-        proj.sound.v[T_FX][FX_VOICE(FX_DL_WIDTH)][FX_INDEX(FX_DL_WIDTH)] =
-            proj.sound.v[T_FX][0][FX_DL_PING] ? 127 : 0;
-    if (sound_ok && proj.set.snd_rev < 7)             /* before the 303's drive was rescaled */
-        sound_rev7();
     proj.set.snd_rev = PROJ_SND_REV;
     return bad ? -1 : 0;
 }
 
 void project_apply_io(void)
 {
-    static const uint8_t DEF[NPARTS] = {9, 10, 1, 2, 3, 5}; /* FM6 defaults to MIDI channel 6 */
+    static const uint8_t DEF[NPARTS] = {9, 1, 5}; /* FM6 defaults to MIDI channel 6 */
     int p;
     seq.send_clock = proj.set.clk_out;
     seq.send_notes = proj.set.notes_out;
