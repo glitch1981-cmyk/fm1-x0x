@@ -63,6 +63,23 @@ static void test_partition_invariance_and_note_events(void)
         assert(whole[i] == split[i]);
 }
 
+static void test_upstream_voice_attack_ramp(void)
+{
+    fm6_t fm;
+    float out[33];
+    fm6_init(&fm);
+    assert(fm6_patch_factory(&fm, 0));
+    fm6_note_on(&fm, 60, 110);
+    assert(fm.voice[0].amp_gain == 0);
+    assert(fm.voice[0].amp_left == 32);
+    fm6_render(&fm, out, 32);
+    assert(fm.voice[0].amp_gain == 23968);
+    assert(fm.voice[0].amp_left == 0);
+    fm6_render(&fm, out + 32, 1);
+    assert(fm.voice[0].amp_gain == 23999);
+    assert(fm.voice[0].amp_left == 0);
+}
+
 static void test_patch_publication(void)
 {
     fm6_t fm;
@@ -85,6 +102,7 @@ int main(void)
            (unsigned long)sizeof(fm6_voice_slot_t));
     test_factory_and_polyphony();
     test_partition_invariance_and_note_events();
+    test_upstream_voice_attack_ramp();
     test_patch_publication();
     puts("FM6 six-voice part, factory patch, note events and partitioning: ok");
     return 0;
