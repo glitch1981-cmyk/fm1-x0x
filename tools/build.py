@@ -146,21 +146,32 @@ def tc(tool, *args):
                         continue
                     sized = []
                     for line in symbols.splitlines():
-                        # GNU objdump variants differ in spacing and may include
-                        # section flags; parse the section/size/name tail instead
-                        # of assuming fixed token positions.
-                        m = re.match(
-                            r"^\\s*([0-9a-fA-F]+)\\s+.*?\\s(\\.bss(?:\\.[^\\s]+)?|\\.pool(?:\\.[^\\s]+)?)\\s+([0-9a-fA-F]+)\\s+(.+?)\\s*$",
-                            line)
-                        if m:
-                            sized.append((int(m.group(3), 16), m.group(2), m.group(4)))
+                        # JieLi's objdump uses GNU's variable-width symbol columns:
+                        # address, flags, section, size, then symbol name. Split on
+                        # whitespace and locate the section rather than relying on
+                        # a fragile fixed-column regular expression.
+                        parts = line.split()
+                        for i, part in enumerate(parts[:-2]):
+                            if (part == ".bss" or part.startswith(".bss.") or
+                                    part == ".pool" or part.startswith(".pool.")):
+                                try:
+                                    size = int(parts[i + 1], 16)
+                                except ValueError:
+                                    continue
+                                name = " ".join(parts[i + 2:])
+                                sized.append((size, part, name))
+                                break
                     if sized:
                         sys.stderr.write(f"largest zero-initialized symbols in {owner}:\\n")
-                        for size, section, name in sorted(sized, reverse=True)[:12]:
+                        for size, section, name in sorted(sized, reverse=True)[:20]:
                             sys.stderr.write(f"  {section:16s} {size:7d} B  {name}\\n")
                     else:
-                        preview = " | ".join(symbols.splitlines()[:5])
-                        sys.stderr.write(f"objdump symbol format for {owner}: {preview}\\n")
+                        # Preserve enough of the table to diagnose a toolchain
+                        # format difference; the header alone is not useful.
+                        table = [ln for ln in symbols.splitlines() if ln.strip()]
+                        preview = " | ".join(table[:30])
+                        sys.stderr.write(
+                            f"objdump symbol table for {owner} ({len(table)} lines): {preview}\\n")
         raise SystemExit(f"build: {tool} failed")
     if r.stderr.strip():
         sys.stderr.write(r.stderr)
