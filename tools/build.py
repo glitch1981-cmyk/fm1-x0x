@@ -162,16 +162,16 @@ def tc(tool, *args):
                                 sized.append((size, part, name))
                                 break
                     if sized:
-                        sys.stderr.write(f"largest zero-initialized symbols in {owner}:\\n")
+                        sys.stderr.write(f"largest zero-initialized symbols in {owner}:\n")
                         for size, section, name in sorted(sized, reverse=True)[:20]:
-                            sys.stderr.write(f"  {section:16s} {size:7d} B  {name}\\n")
+                            sys.stderr.write(f"  {section:16s} {size:7d} B  {name}\n")
                     else:
                         # Preserve enough of the table to diagnose a toolchain
                         # format difference; the header alone is not useful.
                         table = [ln for ln in symbols.splitlines() if ln.strip()]
                         preview = " | ".join(table[:30])
                         sys.stderr.write(
-                            f"objdump symbol table for {owner} ({len(table)} lines): {preview}\\n")
+                            f"objdump symbol table for {owner} ({len(table)} lines): {preview}\n")
         raise SystemExit(f"build: {tool} failed")
     if r.stderr.strip():
         sys.stderr.write(r.stderr)
