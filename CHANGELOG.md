@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-16 — linker memory diagnostics
+
+- The firmware linker now writes `build/x0x.map`. When RAM or POOL overflows, the build prints the largest contributing input sections so the next memory reduction can target the actual owners.
+
 ## 2026-12-16 — FM6 host-test trigger coverage
 
 - Added the top-level `firmware/src/dsp/fm6.c` adapter to the FM6 host workflow path filters. Changes to the adapter now run the engine-level FM6 host test as well as the isolated DSP tests.
