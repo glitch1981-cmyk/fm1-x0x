@@ -99,4 +99,4 @@ static inline int sm_any(const uint32_t *m)
 }
 
 /* default empty pattern: 16 steps, straight, 303 lines empty with TB-3PO defaults */
-void pattern_init(pattern_t *p, uint32_t seed_a, uint32_t seed_b);
+void pattern_init(pattern_t *p, uint32_t seed);
