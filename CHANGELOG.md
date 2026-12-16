@@ -1,3 +1,10 @@
+## 2026-12-16 — right-size the PERF benchmark and include FM6
+
+- Replaced three resident benchmark patterns with one reusable pattern. PERF now builds each scenario only after the previous playback has stopped, preserving all three measurements while releasing two complete pattern buffers from RAM.
+- Replaced the obsolete "ALL FIVE" scenario name with "ALL THREE" and made that scenario exercise FM6; the worst-case scenario now drives dense six-note FM6 chords as well as the 909.
+- Updated stale five-part and breakbeat descriptions. This is a RAM ownership change in the diagnostic benchmark, not a change to the 909 or 303 DSP.
+- Target build and the full scenario regression are required to confirm the new memory map and the benchmark state transitions.
+
 ## 2026-12-16 — remove stale mixer glide slots
 
 - The first clean three-part firmware link exposed a six-row `mix_glide` initializer still attached to the reduced three-part `MIX_PARTS` array. The compiler warned about excess initializers; the linker reported a 144-byte RAM overflow.
