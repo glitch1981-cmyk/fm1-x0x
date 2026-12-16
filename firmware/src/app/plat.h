@@ -60,7 +60,7 @@ enum { OBJ_SET, OBJ_SOUND, OBJ_PAT0, OBJ_PAT1, OBJ_PANEL, OBJ_SONG, OBJ_MOTION, 
 
 /* audio load in % of the render budget, and xruns since boot (device: from the ISR) */
 uint32_t plat_cpu_pct(void);
-/* the second core: the 909 and 808 render there while the first renders the rest (engine.c) */
+/* optional second-core control; retained for the platform even though the reduced engine is single-core */
 int plat_cpu2_set(int on);             /* main loop: 0 = done; -1 = it did not start (one core) */
 int plat_cpu2_on(void);
 int plat_cpu2_run(void (*fn)(uint32_t), uint32_t arg);   /* ISR: 1 = the second core has it */
