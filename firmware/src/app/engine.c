@@ -3,9 +3,7 @@
 #include "engine.h"
 #include "plat.h"
 #include "../dsp/drum909.h"
-#include "../dsp/drum808.h"
 #include "../dsp/bass303.h"
-#include "../dsp/breaks.h"
 #include "../dsp/fxbus.h"
 #include "../dsp/master.h"
 #include "../dsp/fastmath.h"
@@ -28,9 +26,7 @@ int16_t eng_scope[SCOPE_N];
 volatile uint32_t eng_scope_w;
 
 static drum909_t d909 POOL;
-static drum808_t d808 POOL;
 static bass303_t b303[NBASS] POOL;
-static breaks_t brk POOL;
 static fxbus_t fx POOL;
 static master_t mst;
 static fm6_t fm6 POOL;
@@ -38,7 +34,6 @@ static float fm6_buf[256] POOL;
 static volatile uint8_t fm6_midi_ch = 5u;
 #define DLY_LEN 88200
 static int16_t dly_buf[DLY_LEN] POOL;
-static volatile uint8_t brk_hold;      /* main loop is rewriting the break loops: ISR leaves it alone */
 static motion_t mot;
 static const sound_t *mot_base_snd;    /* the knobs' own values (the project's mirror) */
 static uint8_t mot_playing;
@@ -48,16 +43,12 @@ void engine_motion_enable(int on) { mot_on = (uint8_t)(on != 0); }   /* the ISR 
 static volatile uint8_t mot_release_req;
 void engine_motion_reset(void) { mot_release_req = 1; }   /* lanes changed under it (undo): knobs back */
 
-/* overload guard: past the CPU (a block over 92%, or 85% on average) the two 303s drop their
- * oversampling (~12% of the CPU: a little aliasing on bright notes) and the 808's voices end at
- * -50 dB instead of -90 (~2%); after 3 s back under 65% both return. The platform reports each
- * block's load after rendering it (engine_load, same context as engine_render); the change is
- * made at the start of the next block. Off during the PERF test, which measures the full cost. */
+/* Overload guard: the 303 drops oversampling under sustained CPU pressure; after
+ * 3 s below the recovery threshold it returns to full quality. */
 #define GUARD_ON_LAST 92u
 #define GUARD_ON_AVG 85u
 #define GUARD_OFF 65u
 #define GUARD_CALM_FRAMES (3u * 44100u)
-extern float drum808_quiet;
 static uint8_t guard_on, guard_applied, guard_enabled = 1;
 static uint32_t guard_avg_q8, guard_calm;
 volatile uint32_t eng_guard_count;
@@ -91,22 +82,21 @@ static void guard_apply(void)
     guard_applied = guard_on;
     for (k = 0; k < NBASS; k++)
         bass303_set_lite(&b303[k], guard_on);
-    drum808_quiet = guard_on ? 3.2e-3f : 3.2e-5f;
 }
 
 /* mixer: per part Level, Rev send, Dly send (a drum machine's add to its voices' own sends) */
 static const x0x_param_t MIX_P[MX_NPARAMS] = {{"LEVEL", 127, 100, 0}, {"REV", 127, 0, 0}, {"DLY", 127, 0, 0},
                                                {"PAN", 127, 64, 0}};
-static const char *const PART_NAMES[MIX_PARTS] = {"909", "808", "303 A", "303 B", "BREAK", "FM6"};
+static const char *const PART_NAMES[MIX_PARTS] = {"909", "303", "FM6"};
 static float mix_level[MIX_PARTS], mix_rev[MIX_PARTS], mix_dly[MIX_PARTS];
 /* pan: a balance law. Centre is full level on both sides (a centred mix is the mono one exactly);
  * turning toward a side fades the other out along a quarter cosine, the near side stays at 1 */
-static float mix_pl[MIX_PARTS] = {1, 1, 1, 1, 1, 1}, mix_pr[MIX_PARTS] = {1, 1, 1, 1, 1, 1};
+static float mix_pl[MIX_PARTS] = {1, 1, 1}, mix_pr[MIX_PARTS] = {1, 1, 1};
 
 /* ------------------------------------------------------- command queue --- */
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR):
  * type:4 | a:8 | b:8 | c:12 */
-enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_BRK, C_FON, C_FOFF, C_NOP };
+enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_FON, C_FOFF, C_NOP };
 #define CQ 1024u
 static uint32_t cq[CQ];
 static volatile uint32_t cq_w, cq_r;
@@ -133,7 +123,6 @@ int engine_nvoices(int t)
 {
     switch (t) {
     case T_909: return DR_NUM + 1;
-    case T_808: return D8_NUM + 1;
     case T_303: return NBASS;
     case T_FX: return (fxbus_nparams() + NPARAMS_MAX - 1) / NPARAMS_MAX;
     case T_MIX: return MIX_PARTS;
@@ -145,9 +134,7 @@ int engine_nparams(int t, int v)
 {
     switch (t) {
     case T_909: return drum909_nparams(v);
-    case T_808: return drum808_nparams(v);
     case T_303: return bass303_nparams();
-    case T_BRK: return 3;                                /* Level, Pitch, Filter (sends: the mixer's; the rest: the pattern's) */
     case T_FX: {
         const int n = fxbus_nparams() - v * NPARAMS_MAX;
         return v < 0 || n < 0 ? 0 : n > NPARAMS_MAX ? NPARAMS_MAX : n;
@@ -162,9 +149,7 @@ const x0x_param_t *engine_param(int t, int v, int i)
 {
     switch (t) {
     case T_909: return drum909_param(v, i);
-    case T_808: return drum808_param(v, i);
     case T_303: return bass303_param(i);
-    case T_BRK: return breaks_param(BRK_NSET + i);
     case T_FX: return fxbus_param(fx_param_at(v, i));
     case T_MIX: return (i >= 0 && i < MX_NPARAMS) ? &MIX_P[i] : 0;
     case T_MST: return master_param(i);
@@ -173,16 +158,13 @@ const x0x_param_t *engine_param(int t, int v, int i)
 }
 
 static const char *const N909[DR_NUM + 1] = {"BD", "SD", "LT", "MT", "HT", "RS", "CP", "CH", "OH", "CR", "RD", "KIT"};
-static const char *const N808[D8_NUM + 1] = {"BD", "SD", "LT", "MT", "HT", "RS", "CP", "CB", "CY", "OH", "CH", "KIT"};
 
 const char *engine_voice_name(int t, int v)
 {
     switch (t) {
     case T_909: return (v >= 0 && v <= DR_NUM) ? N909[v] : "";
-    case T_808: return (v >= 0 && v <= D8_NUM) ? N808[v] : "";
-    case T_303: return v ? "303 B" : "303 A";
+    case T_303: return "303";
     case T_MIX: return (v >= 0 && v < MIX_PARTS) ? PART_NAMES[v] : "";
-    case T_BRK: return "BREAK";
     case T_FX: return "FX";
     case T_MST: return "MASTER";
     default: return "";
@@ -193,9 +175,7 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
 {
     switch (t) {
     case T_909: drum909_set(&d909, v, i, val); break;
-    case T_808: drum808_set(&d808, v, i, val); break;
     case T_303: if (v >= 0 && v < NBASS) bass303_set(&b303[v], i, val); break;
-    case T_BRK: breaks_set(&brk, BRK_NSET + i, val); break;
     case T_FX: fxbus_set(&fx, fx_param_at(v, i), val); break;
     case T_MIX:
         if (v < 0 || v >= MIX_PARTS)
@@ -274,11 +254,6 @@ void engine_sound_defaults(sound_t *s)
     s->v[T_909][DR_BD][2] = 80;                      /* the kick: a little shorter, and driven. Its Attack */
     s->v[T_909][DR_BD][6] = 30;                      /* stays 9W9's 13: at 50 its tick was 12 dB louder, a click on every kick */
     s->v[T_909][DR_OH][1] = 60;
-    s->v[T_MIX][PART_808][MX_LEVEL] = 112;
-    s->v[T_808][D8_KIT][0] = 127;                    /* kit level */
-    s->v[T_BRK][0][0] = 127;                         /* the break: full level, part a little over unity */
-    s->v[T_MIX][PART_BRK][MX_LEVEL] = 120;
-    s->v[T_MIX][PART_BRK][MX_REV] = 25;
     for (v = 0; v < NBASS; v++) {                    /* acid: low cutoff, high resonance, a long sweep, RAT */
         s->v[T_303][v][BASS303_CUTOFF] = 48;
         s->v[T_303][v][BASS303_RESO] = 100;
@@ -287,9 +262,9 @@ void engine_sound_defaults(sound_t *s)
         s->v[T_303][v][BASS303_VOLUME] = 110;           /* (before the drive's rescaling: Volume 127, */
         s->v[T_303][v][BASS303_DRIVE] = 110;            /* Drive 45; bass303_pre_rescale) */
         s->v[T_303][v][BASS303_DRVTYPE] = 2;
-        s->v[T_MIX][PART_303A + v][MX_LEVEL] = 74;   /* the RAT makes it dense: -5 dB (square law) */
-        s->v[T_MIX][PART_303A + v][MX_DLY] = v ? 60 : 80;
-        s->v[T_MIX][PART_303A + v][MX_REV] = 12;
+        s->v[T_MIX][PART_303][MX_LEVEL] = 74;        /* the RAT makes it dense: -5 dB (square law) */
+        s->v[T_MIX][PART_303][MX_DLY] = 80;
+        s->v[T_MIX][PART_303][MX_REV] = 12;
     }
     s->v[T_909][DR_CP][5] = 50;                      /* the clap in the room (90 drowned it) */
     s->v[T_909][DR_LT][1] = 92;                      /* the toms: shorter than 9W9's (its low tom rang */
@@ -309,7 +284,7 @@ void engine_sound_defaults(sound_t *s)
 void engine_sound_centre_drum_pans(sound_t *s)
 {
     int t, v;
-    for (t = T_909; t <= T_808; t++)
+    for (t = T_909; t <= T_909; t++)
         for (v = 0; v < NDRUM && v < NVOICES_MAX; v++) {
             int i = engine_nparams(t, v) - 1;           /* PAN is every voice's last pot */
             const x0x_param_t *p = engine_param(t, v, i);
@@ -340,7 +315,6 @@ void engine_bass_on(int part, int note, int accent, int slide)
     cq_put(C_BON, (uint32_t)part, (uint32_t)note, (uint32_t)((accent ? 1 : 0) | (slide ? 2 : 0)));
 }
 void engine_bass_off(int part) { cq_put(C_BOFF, (uint32_t)part, 0, 0); }
-void engine_brk_live(int key, int down) { cq_put(C_BRK, (uint32_t)key, (uint32_t)(down != 0), 0); }
 void engine_fm6_note_on(int note, int velocity)
 {
     if (note >= 0 && note <= 127 && velocity > 0 && velocity <= 127)
@@ -401,10 +375,7 @@ static void s_drum(void *x, int kit, int v, float vel)
         master_key(&mst, kit, vel);
     if ((unsigned)kit < NKIT && (unsigned)v < NDRUM)   /* MIX's drum pages: the track's meter jumps */
         eng_hit[kit][v] = (uint8_t)(vel >= 1.0f ? 255 : (int)(vel * 255.0f));
-    if (kit == 0)
-        drum909_trigger(&d909, v, vel);
-    else                                 /* the 808's unaccented hit sits at D8_VEL_NORMAL, not at our 909 level */
-        drum808_trigger(&d808, v, vel >= 0.999f ? 1.0f : vel * (D8_VEL_NORMAL / (88.0f / 127.0f)));
+    drum909_trigger(&d909, v, vel);
 }
 static void s_bon(void *x, int p, int note, int acc, int sl)
 {
@@ -415,7 +386,6 @@ static void s_bon(void *x, int p, int note, int acc, int sl)
         bass303_note_on(&b303[p], note, acc, sl);
 }
 static void s_boff(void *x, int p) { (void)x; bass303_note_off(&b303[p]); }
-static uint8_t brk_applied[BRK_NSET];  /* the pattern settings the break was last given */
 static void s_fm6_on(void *x, int note, int velocity)
 {
     (void)x;
@@ -426,25 +396,6 @@ static void s_fm6_off(void *x, int note)
     (void)x;
     fm6_note_off(&fm6, (uint8_t)note);
 }
-static void s_brk(void *x, int s16, int bar, float spb, int en)
-{
-    const brkpart_t *bp = &seq.pat[seq.ppat[TRK_BRK]].brk;
-    int i;
-    if (en && prob_skip(PART_BRK, 0))
-        en = 0;
-    (void)x;
-    if (brk_hold)
-        return;
-    breaks_set_quiet(&brk, bp->steps == 0 || (seq.mute & (1u << MUTE_BRK)));   /* unheard: stop decoding */
-    for (i = 0; i < BRK_NSET; i++)       /* follow the playing pattern's settings (12 compares) */
-        if (bp->set[i] != brk_applied[i]) {
-            brk_applied[i] = bp->set[i];
-            breaks_set(&brk, i, bp->set[i]);
-        }
-    breaks_pin(&brk, (int)bp->slice[s16 & 15] - 1);   /* the step's own slice, if it has one */
-    breaks_step(&brk, s16, bar, spb, en);
-}
-static void s_brkstop(void *x) { (void)x; breaks_stop(&brk); }
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 {
     uint32_t cin = st >= 0xF0 ? 0x0Fu : (uint32_t)(st >> 4);
@@ -484,9 +435,7 @@ int engine_motion_part(int t, int v)
 {
     switch (t) {
     case T_909: return PART_909;
-    case T_808: return PART_808;
-    case T_303: return PART_303A + (v & 1);
-    case T_BRK: return PART_BRK;
+    case T_303: return PART_303;
     case T_MIX: return v < NPARTS ? v : PART_909;
     case T_PROB: return (v >> 4) < NKIT ? v >> 4 : PART_909;
     default: return PART_909;                     /* FX, master: the bar */
@@ -542,9 +491,8 @@ int engine_cc_param(int role, int cc, int *t, int *v, int *i)
             }
     switch (role) {
     case PART_909:
-    case PART_808:
-        kit = role == PART_808;
-        *t = kit ? T_808 : T_909;
+        kit = 0;
+        *t = T_909;
         if (cc == 12) {
             *v = NDRUM;
             *i = KIT_ACCENT[kit];
@@ -557,20 +505,15 @@ int engine_cc_param(int role, int cc, int *t, int *v, int *i)
                 return 1;
             }
         return 0;
-    case PART_303A:
-    case PART_303B:
+    case PART_303:
         *t = T_303;
-        *v = role - PART_303A;
+        *v = 0;
         p = cc == 74 ? BASS303_CUTOFF : cc == 71 ? BASS303_RESO : cc == 75 ? BASS303_DECAY : -1;   /* the aliases */
         for (k = 0; p < 0 && k < BASS303_NPARAMS; k++)
             if (BASS_CC[k] == cc)
                 p = (int)k;
         *i = p;
         return p >= 0;
-    case PART_BRK:
-        *t = T_BRK;
-        *i = cc == 16 || cc == 74 ? 2 : cc == 17 ? 0 : cc == 18 ? 1 : -1;   /* Filter, Level, Pitch */
-        return *i >= 0;
     default:
         if (cc >= MIX_LEVEL_CC && cc < MIX_LEVEL_CC + NPARTS) {
             *t = T_MIX;
@@ -597,11 +540,10 @@ int engine_cc_of(int t, int v, int i, int *role)
         *role = v;
         return v >= 0 && v < NPARTS && i >= 0 && i < MX_NPARAMS ? MIX_CC[i] : -1;
     case T_303:
-        *role = PART_303A + (v & 1);
+        *role = PART_303;
         return i >= 0 && i < BASS303_NPARAMS ? BASS_CC[i] : -1;
-    case T_909:
-    case T_808: {
-        int kit = t == T_808;
+    case T_909: {
+        int kit = 0;
         *role = kit;
         if (v == NDRUM)
             return i == KIT_ACCENT[kit] ? 12 : -1;
@@ -612,9 +554,6 @@ int engine_cc_of(int t, int v, int i, int *role)
                 return DRUM_CC0[k] + v;
         return -1;
     }
-    case T_BRK:
-        *role = PART_BRK;
-        return i == 0 ? 17 : i == 1 ? 18 : i == 2 ? 16 : -1;
     default:
         *role = NPARTS;
         for (k = 0; k < MIXCH_SENT; k++)
@@ -727,7 +666,6 @@ int engine_cc_take(uint32_t *pkt)
 
 /* ---------------------------------------------------------------- MIDI in --- */
 static uint8_t bass_held[NBASS];       /* note held from MIDI, for legato = slide */
-static uint8_t brk_held POOL;          /* the break's slices held from MIDI (bit: key) */
 
 static void midi_in(uint32_t pkt)
 {
@@ -750,12 +688,6 @@ static void midi_in(uint32_t pkt)
                 }
             if (fm6_midi_ch == ch)
                 fm6_all_notes_off(&fm6);
-            if (seq.ch[TRK_BRK] == ch) {
-                for (k = 0; k < 8; k++)
-                    if (brk_held >> k & 1u)
-                        breaks_live(&brk, k, 0);
-                brk_held = 0;
-            }
         } else
             cc_in_put(pkt);                             /* the main loop's (ui.c midicc.c) */
         return;
@@ -765,10 +697,9 @@ static void midi_in(uint32_t pkt)
     for (k = 0; k < NKIT; k++)                          /* each part on its own channel (GLO): the drum */
         if (seq.ch[k] == ch && ty == 0x90) {             /* machines on GM drum notes */
             static const uint8_t GM[NDRUM] = {36, 38, 41, 45, 50, 37, 39, 42, 46, 49, 51};
-            static const uint8_t GM8[NDRUM] = {36, 38, 41, 45, 50, 37, 39, 56, 49, 46, 42};
             for (v = 0; v < NDRUM; v++)
-                if ((k ? GM8 : GM)[v] == d1)
-                    s_drum(0, k, v, (float)d2 / 127.0f);
+                if (GM[v] == d1)
+                    s_drum(0, 0, v, (float)d2 / 127.0f);
         }
     if (fm6_midi_ch == ch && (ty == 0x90 || ty == 0x80)) {
         if (ty == 0x90)
@@ -786,10 +717,6 @@ static void midi_in(uint32_t pkt)
                 bass_held[k] = 0;
             }
         }
-    if (seq.ch[TRK_BRK] == ch && (ty == 0x90 || ty == 0x80) && d1 >= 36 && d1 <= 43) {   /* the break's slices */
-        breaks_live(&brk, d1 - 36, ty == 0x90);
-        brk_held = (uint8_t)(ty == 0x90 ? brk_held | 1u << (d1 - 36) : brk_held & ~(1u << (d1 - 36)));
-    }
 }
 
 /* ---------------------------------------------------------------- render --- */
@@ -808,8 +735,6 @@ static void drain(void)
             bass303_note_on(&b303[a], (int)b, (int)(v & 1u), (int)((v >> 1) & 1u));
         else if (type == C_BOFF && a < NBASS)
             bass303_note_off(&b303[a]);
-        else if (type == C_BRK && !brk_hold)
-            breaks_live(&brk, (int)a, (int)b);
         else if (type == C_FON)
             fm6_note_on(&fm6, (uint8_t)a, (uint8_t)b);
         else if (type == C_FOFF) {
@@ -1272,10 +1197,7 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     for (p = 0; p < NKIT * NDRUM; p++)
         prob[p / NDRUM][p % NDRUM] = 100;             /* every step plays, until a lane says */
     drum909_init(&d909);
-    drum808_init(&d808);
     bass303_init(&b303[0]);
-    bass303_init(&b303[1]);
-    breaks_init(&brk);
     fxbus_init(&fx, dly_buf, DLY_LEN);
     master_init(&mst);
     fm6_init(&fm6);
