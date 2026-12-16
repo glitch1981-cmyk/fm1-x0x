@@ -884,6 +884,7 @@ static void build_pages(void)
             more(PR(R_FM6_PATCH, 0, 0, FM6_FP_LFS));
             more(PR(R_FM6_PATCH, 0, 0, FM6_FP_LFD));
             more(PR(R_FM6_PATCH, 0, 0, FM6_FP_LKS));
+        }
         break;
     case V_GEN:
         if (is_303()) {
