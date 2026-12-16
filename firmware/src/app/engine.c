@@ -341,7 +341,7 @@ int engine_fm6_factory_patch(int index, uint8_t patch[155])
 }
 
 /* ------------------------------------------------------- sequencer sink --- */
-/* probability: each part's (and drum track's) chance on the step playing now, set by its T_PROB lane
+/* probability: each drum track's chance on the step playing now, set by its T_PROB lane
  * before the step fires (motion_step runs first); 100 = always */
 static uint8_t prob[NKIT][NDRUM];
 static uint32_t prob_rng = 0x2545F491u;

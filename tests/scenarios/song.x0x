@@ -16,7 +16,7 @@ expect part 1
 turn PRESET 1
 expect ppat1 2
 expect ppat0 1
-expect wait 1000
+wait 1000
 shot s01_303a_on_p2.png
 tap HOME
 shot s02_home_parts.png
