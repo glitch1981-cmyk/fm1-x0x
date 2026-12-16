@@ -811,7 +811,7 @@ volatile uint32_t eng_dbg_wait, eng_dbg_nsub;  /* 24 MHz ticks waiting for core 
 #endif
 
 /* the mix of one stretch between two events: dry left and right, the reverb and delay sends;
- * t0..tr the 808's scratch, kbuf the break's, mono the 909's kit send */
+ * mono is the 909's kit send. */
 static float dry_l[256], dry_r[256], rev[256], dly[256], mono[256];
 
 /* a glide applied in place to a buffer that started at zero: buf * c is 0 + buf * c exactly, so this
@@ -834,7 +834,7 @@ __attribute__((noinline)) static void scale_glide(float *buf, glide_t *g, uint32
     g->cur = c;
 }
 
-/* a drum machine's mix, from its render (L, R, voice sends; mono, its kit send) */
+/* the 909 mix, from its render (L, R, voice sends; mono, its kit send) */
 __attribute__((noinline)) static void kit_sends(int b, const float *m, uint32_t n)
 {
     add_glide(rev, m, &mix_glide[b][GL_REV], n);
