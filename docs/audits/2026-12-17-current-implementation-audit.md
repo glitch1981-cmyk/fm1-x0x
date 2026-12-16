@@ -131,3 +131,10 @@ The actual mismatch was the X0X note-on lifecycle: it always called fm6_voice_in
 X0X has no Felucca track ADSR / vmod_t layer around FM6: engine.c sends note and velocity directly to fm6_note_on(), and fm6_render() feeds the part mixer. Thus the upstream outer-envelope details for LFO amp modulation and engine crossfade are not currently represented in X0X. They must be considered separately from the basic fresh-attack ramp.
 
 Implementation committed after this trace: fm6_note_on() now prefers an active same-note slot, then a free slot, then the oldest active slot; it records whether the slot was live, preserves voice state and the current amp ramp on retrigger/steal, and only performs a fresh init / zero-to-full ramp for an inactive slot. Host coverage asserts same-note reuse and preservation of amp gain, ramp progress and committed operator phase. This still requires CI confirmation and further tests for six-voice stealing, note-off/release, and full upstream waveform equivalence.
+
+
+## Target build pool margin — 2026-12-17
+
+The target build reached post-link validation but failed the intentional pool safety margin: pool use was 335,880 B of 344,064 B, leaving 8,184 B against the required minimum 8,192 B. The linker itself completed; RAM .data+.bss was 96,952 B of 98,304 B. This is not a DSP compile error and the 8 KiB safety check must not be weakened.
+
+The FM6 voice slots stored a 32-bit monotonically increasing age even though only six live voices are compared. Replaced the per-slot and part counters with 16-bit counters and signed 16-bit modular age comparisons. With at most six live voices, the age distance being compared is bounded far below 32768, so wrap-safe ordering is preserved. Added a host test that forces the counter across 65535 -> 0 and verifies the bass-protection / oldest-voice selection remains correct. This is a data-layout optimization, not an audio-level or pool-threshold workaround. Target build must be rerun to confirm actual pool headroom.
