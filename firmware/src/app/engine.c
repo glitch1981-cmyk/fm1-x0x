@@ -511,6 +511,8 @@ int engine_cc_param(int role, int cc, int *t, int *v, int *i)
                 p = (int)k;
         *i = p;
         return p >= 0;
+    case PART_FM6:
+        return 0;                 /* FM6 exposes mixer controls only; never the MIX MIDI CH map. */
     default:
         if (cc >= MIX_LEVEL_CC && cc < MIX_LEVEL_CC + NPARTS) {
             *t = T_MIX;
