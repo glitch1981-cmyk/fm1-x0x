@@ -52,7 +52,7 @@ uint32_t seq_step_q8(const seq_t *s, int rate)
     return (uint32_t)(q * 256.0f * (float)TICKS_PER_STEP[rate & 3] / 24.0f);
 }
 
-static const dpart_t *dpart(const seq_t *s, int k) { (void)k; return &s->pat[s->ppat[k]].drum[0]; }
+static const dpart_t *dpart(const seq_t *s, int k) { return &s->pat[s->ppat[k]].drum[k]; }
 static int is_drum(int t) { return t < NKIT; }
 static int is_bass(int t) { return t >= TRK_BASS0 && t < TRK_BASS0 + NBASS; }
 static int is_fm6(int t) { return t == TRK_FM6; }
@@ -414,7 +414,7 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
         o->step(o->ctx, t, p);                       /* below must hear (a drum takes its tune as it fires) */
     if (is_drum(t))
         fire_drum(s, t, p, o);
-else if (bass)
+    else if (bass)
         fire_bass(s, t - TRK_BASS0, p, L, carry, o);
     else
         fire_fm6(s, p, L, carry, o);
