@@ -12,8 +12,8 @@
 #define NPAT 32
 #define NSTEPS 64
 #define NSW (NSTEPS / 32)            /* 32-bit words in a row of steps */
-#define NDRUM 11                     /* tracks per drum machine: the 11 black keys */
-#define NKIT 1                       /* 0 = 909 (drum909.h order) */
+#define NDRUM 11                     /* 909 voices: the 11 black keys */
+#define NKIT 1                       /* one kit: 0 = 909 (drum909.h order) */
 #define NBASS 1                      /* one 303 part */
 
 enum { RATE_16, RATE_16T, RATE_32, RATE_8T, NRATES };      /* step length */
