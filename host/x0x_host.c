@@ -227,60 +227,6 @@ int plat_store_load_prev(uint32_t obj, void *dst, uint32_t max)
     return n;
 }
 
-/* sample slots, two ways in:
- *  - slotimg: a slot image exactly as tools/upload_breaks.py writes it, read by the firmware's own
- *    slots.c (the device path: what the upload tool writes is what the firmware parses);
- *  - slot: WAVs encoded here, one zone each (quick, for scenarios that do not test the format). */
-static uint8_t slot_img[3][0x14000];
-static int slot_is_img[3];
-#define SMP_USER_XIP(k) ((const uint8_t *)slot_img[k])
-static uint32_t st_crc32(const void *p, uint32_t n)
-{
-    const uint8_t *b = p;
-    uint32_t c = 0xFFFFFFFFu, k;
-    while (n--) {
-        c ^= *b++;
-        for (k = 0; k < 8; k++)
-            c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-    }
-    return ~c;
-}
-#include "../firmware/src/app/slots.c"
-
-/* WAV slots */
-static uint8_t *slot_data[PLAT_NSLOTS][PLAT_SLOT_ZONES];
-static uint32_t slot_n[PLAT_NSLOTS][PLAT_SLOT_ZONES], slot_rate[PLAT_NSLOTS][PLAT_SLOT_ZONES];
-static int slot_nz[PLAT_NSLOTS];
-static char slot_name[PLAT_NSLOTS][9];
-int plat_slot_zones(int k)
-{
-    if (k < 0 || k >= PLAT_NSLOTS)
-        return 0;
-    return slot_is_img[k] ? usr_nz[k] : slot_nz[k];
-}
-const uint8_t *plat_slot(int k, int z, uint32_t *ns, uint32_t *rate, char name[9])
-{
-    if (k >= 0 && k < PLAT_NSLOTS && slot_is_img[k]) {    /* plat_fm1.c's plat_slot, verbatim */
-        const smp_user_hdr_t *h;
-        uint32_t i;
-        if (z < 0 || z >= usr_nz[k])
-            return 0;
-        h = (const smp_user_hdr_t *)smp_user_xip((uint32_t)k);
-        for (i = 0; i < 8u; i++)
-            name[i] = h->name[i] >= 32 && h->name[i] < 127 ? h->name[i] : 0;
-        name[8] = 0;
-        *ns = h->zone[z].n;
-        *rate = (h->zone[z].rate * 44100u + 32768u) >> 16;
-        return smp_user_xip((uint32_t)k) + SMP_USER_DATA + h->zone[z].off;
-    }
-    if (k < 0 || k >= PLAT_NSLOTS || z < 0 || z >= slot_nz[k])
-        return 0;
-    *ns = slot_n[k][z];
-    *rate = slot_rate[k][z];
-    memcpy(name, slot_name[k], 9);
-    return slot_data[k][z];
-}
-
 static uint32_t cpu_pct, cpu_peak;
 static int load_force = -1;                      /* script "load N": the guard sees N%, -1 measured */
 /* the second core, simulated: a job runs at once, in order (the split path, the same sums) */
@@ -533,12 +479,10 @@ static void boot(void)
     seq.bpm = (float)proj.set.bpm_x10 / 10.0f;
     seq.accent_q7 = proj.set.accent_q7;
     project_apply_io();                             /* clock and notes out, the MIDI channels, the output */
-    engine_brk_loops();
     lcd_fill(0, 0, 240, 240, C_BLACK);
     ui_init();
 }
 
-static uint8_t last_pat = 0xFF;
 static void run_ms(uint32_t ms)
 {
     static int32_t blk[512];
@@ -601,10 +545,6 @@ static void run_ms(uint32_t ms)
         else
             for (midi_rate_acc += midi_rate; midi_rate_acc >= 1000u; midi_rate_acc -= 1000u)
                 host_moq -= host_moq > 0;
-        if (seq.ppat[TRK_BRK] != last_pat) {
-            last_pat = seq.ppat[TRK_BRK];
-            engine_brk_loops();
-        }
         if (sim_listen && now_ms % 2000u == 0) {        /* the reader's HELLO, as web/reader sends it */
             static const uint8_t HELLO[] = {ANN_H0, ANN_H1, ANN_H2, ANN_HELLO, ANN_VER};
             ann_frame(HELLO, sizeof HELLO, now_ms);
@@ -909,10 +849,6 @@ static int expect(const char *what, const char *val)
     }
     else if (!strncmp(what, "playhead", 8))        /* playheadT: track T's step (1-based) */
         got = eng_step[atoi(what + 8)] + 1;
-    else if (!strncmp(what, "brkslice", 8))        /* brksliceS: step S's own slice (1-8), 0 = the generator's */
-        got = proj.pat[seq.ppat[PART_BRK]].brk.slice[atoi(what + 8)];
-    else if (!strcmp(what, "brknow"))               /* the slice sounding now, 1-8, 0 none */
-        got = engine_brk_slice() + 1;
     else if (!strcmp(what, "mempct"))
         got = project_mem_pct();
     else if (!strcmp(what, "part"))
@@ -924,7 +860,7 @@ static int expect(const char *what, const char *val)
     else if (!strcmp(what, "rec"))
         got = ui.rec;
     else if (!strcmp(what, "liststale")) {        /* the open list's rows for a drum track not the one picked */
-        int i, t = ui.part == PART_808 ? T_808 : T_909;
+        int i, t = T_909;
         got = 0;
         for (i = 0; ui.overlay == O_LIST && i < ui.list_n; i++)
             if (list_rows[i].kind == R_ENG && list_rows[i].a == t && list_rows[i].b < NDRUM &&
@@ -984,23 +920,19 @@ static int expect(const char *what, const char *val)
     } else if (!strncmp(what, "hit", 3)) {         /* hitK.V.S: kit K voice V step S set */
         int k, v, s;
         sscanf(what, "hit%d.%d.%d", &k, &v, &s);
-        got = sm_get(proj.pat[seq.ppat[k]].drum[k].hit[v], s);
-    } else if (!strncmp(what, "gate", 4)) {        /* gateB.S: 303 B step S gate */
+        got = sm_get(proj.pat[seq.ppat[k]].drum[0].hit[v], s);
+    } else if (!strncmp(what, "gate", 4)) {        /* gate0.S: 303 step S gate */
         int b, s;
         sscanf(what, "gate%d.%d", &b, &s);
-        got = bstep_gate(&proj.pat[seq.ppat[PART_303A + b]].bass[b].step[s]);
-    } else if (!strncmp(what, "slide", 5)) {       /* slideB.S: 303 B step S slides into the next */
+        got = bstep_gate(&proj.pat[seq.ppat[PART_303]].bass[0].step[s]);
+    } else if (!strncmp(what, "slide", 5)) {       /* slide0.S: 303 step S slides into the next */
         int b, s;
         sscanf(what, "slide%d.%d", &b, &s);
-        got = (proj.pat[seq.ppat[PART_303A + b]].bass[b].step[s].flags & BS_SLIDE) != 0;
+        got = (proj.pat[seq.ppat[PART_303]].bass[0].step[s].flags & BS_SLIDE) != 0;
     } else if (!strncmp(what, "note", 4)) {
         int b, s;
         sscanf(what, "note%d.%d", &b, &s);
-        got = proj.pat[seq.ppat[PART_303A + b]].bass[b].step[s].note;
-    } else if (!strncmp(what, "brk", 3)) {
-        int s;
-        sscanf(what, "brk%d", &s);
-        got = (int)((proj.pat[seq.ppat[PART_BRK]].brk.steps >> s) & 1u);
+        got = proj.pat[seq.ppat[PART_303]].bass[0].step[s].note;
     } else if (!strncmp(what, "sound", 5)) {       /* soundT.V.I */
         int t, v, i;
         sscanf(what, "sound%d.%d.%d", &t, &v, &i);
@@ -1009,10 +941,6 @@ static int expect(const char *what, const char *val)
         got = (int)seq.mute;
     else if (!strcmp(what, "vmute"))                /* drum tracks muted on their own (bit kit * 11 + track) */
         got = (int)seq.vmute;
-    else if (!strcmp(what, "loops"))
-        got = engine_brk_nslots();
-    else if (!strcmp(what, "loop_a"))
-        got = proj.pat[seq.ppat[PART_BRK]].brk.slot_a;
     else {
         printf("FAIL unknown expect %s\n", what);
         return 1;
@@ -1153,7 +1081,6 @@ int main(int argc, char **argv)
                     return 2;
                 }
             }
-            engine_brk_loops();
         } else if (!strcmp(cmd, "slotimg")) {          /* slotimg K FILE.hdr FILE.bin: as uploaded */
             int k = atoi(a);
             FILE *fh = fopen(b, "rb"), *fd = fopen(c, "rb");
@@ -1412,7 +1339,7 @@ int main(int argc, char **argv)
            render_budget_ns_total > 0 ? 100.0 * render_ns_total / render_budget_ns_total : 0.0,
            fails ? ", EXPECTATIONS FAILED" : "");
     if (getenv("X0X_PROFILE")) {
-        static const char *const N[ENG_PROF_N] = {"909", "808", "303A", "303B", "BREAK", "FX", "MASTER", "SEQ"};
+        static const char *const N[ENG_PROF_N] = {"909", "303", "FX", "MASTER", "SEQ", "FM6"};
         uint64_t tot = 0;
         int k;
         for (k = 0; k < ENG_PROF_N; k++)
