@@ -1,3 +1,10 @@
+## 2026-12-16 — full instrument-removal audit checkpoint
+
+- Re-read the active engine, sequencer, pattern, project, UI, boot, editor, host simulator, build and test sources before changing the instrument model.
+- Confirmed that 808, 303B and BREAK are coupled to positional pattern/track IDs, MIDI routing, project serialization, UI operations and host scenarios; cleanup must be coordinated rather than implemented by hiding UI pages or merely dropping DSP objects.
+- Recorded target symbol sizes from the corrected JieLi objdump diagnostics: 808 state 3,652 B, BREAK state 6,284 B, 909 state 7,532 B, FM6 state 2,960 B, FX state 17,956 B, and delay buffer 176,400 B. Baseline link still overflows RAM by 18,744 B and POOL by 12,144 B.
+- Documentation-only checkpoint. No source behavior, instrument code, project schema or memory placement changed.
+
 ## 2026-12-16 — correct JieLi objdump symbol parsing
 
 - Replaced the brittle regular-expression parser with token-based section detection for `.bss` and `.pool` symbol rows; JieLi/GNU symbol columns are variable-width.
