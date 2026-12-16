@@ -50,7 +50,7 @@ typedef struct {
     uint8_t step_preview;              /* the held step is sounding (only while stopped) */
     uint8_t step_created;              /* the press turned the held step on (its release keeps it) */
     int8_t hold_step;                  /* a drum machine: the step (white key) held, -1 none */
-    uint8_t hold_created, hold_used;   /* drums / BREAK: the press turned the step on; a knob or a slice used it */
+    uint8_t hold_created, hold_used;   /* a drum step: the press turned it on; a knob used it */
     uint8_t gen_stale[NBASS];          /* TB-3PO's knobs changed since the line was written */
     uint32_t btn, keys, btn_used;
     int8_t chain_first;
@@ -342,7 +342,7 @@ static const x0x_param_t *pref_desc(pref_t r)
     case R_FREEPLAY: return &FREEPLAY_P;
     case R_SREP: return &SREP_P;
     case R_BATT: return &BATT_P;
-    case R_SLEN: return &SONG_P[6];
+    case R_SLEN: return &SONG_P[3];
     case R_STALLS: return &STALLS_P;
     case R_TAPE: {
         static const x0x_param_t d = {"TAPE", 127, 72, 0};
@@ -786,8 +786,8 @@ static pref_t find_ref(int t, int v, const char *n)
     return NONE;
 }
 
-/* a drum track: its sound, four knobs a page (its DRIVE and DIST: SEL's list; its level, pan and sends:
- * MIX's 909 MIX / 808 MIX page) */
+/* a 909 drum track: its sound, four knobs a page (its DRIVE and DIST: SEL's list; level, pan and sends:
+ * MIX's 909 MIX page) */
 static void add_track_pages(int t, int v)
 {
     const char *nm = engine_voice_name(t, v);
@@ -1476,29 +1476,18 @@ static void perf_window(int force)
  * 2 everything dense */
 static void perf_build(void)
 {
-    /* the tracks in key order (pattern.h): 909 BD SD LT MT HT RS CP CH OH CR RD, 808 ... CB CY OH CH */
+    /* the 909 tracks in key order: BD SD LT MT HT RS CP CH OH CR RD */
     enum { DR_BD, DR_SD, DR_LT, DR_MT, DR_HT, DR_RS, DR_CP, DR_CH, DR_OH, DR_CR, DR_RD };
-    enum { D8_BD, D8_SD, D8_LT, D8_MT, D8_HT, D8_RS, D8_CP, D8_CB, D8_CY, D8_OH, D8_CH };
     int i;
     for (i = 0; i < 3; i++) {
         pattern_t *p = &perf_bench[i];
-        dpart_t *a = &p->drum[0], *b = &p->drum[1];
+        dpart_t *a = &p->drum[0];
         pattern_init(p, 0x3B0u + 977u * (uint32_t)i, 0x5A1u + 613u * (uint32_t)i);
         tb3po_generate(&p->bass[0]);
-        if (i)
-            tb3po_generate(&p->bass[1]);
-        p->brk.steps = 0xFFFFu;
         a->hit[DR_BD][0] = 0x1111u;
         a->hit[DR_CP][0] = 0x1010u;
         a->hit[DR_OH][0] = 0x4444u;
         a->accent[0] = 0x0101u;
-        if (i >= 1) {
-            b->hit[D8_BD][0] = 0x1111u;
-            b->hit[D8_CP][0] = 0x1010u;
-            b->hit[D8_CH][0] = 0x1111u;
-            b->hit[D8_OH][0] = 0x4444u;
-            b->hit[D8_CB][0] = 0x0808u;
-        }
         if (i == 2) {
             a->hit[DR_SD][0] = 0x1010u;
             a->hit[DR_CH][0] = 0xFFFFu;
@@ -1506,10 +1495,6 @@ static void perf_build(void)
             a->hit[DR_RD][0] = 0x1111u;
             a->hit[DR_LT][0] = 0x4000u;
             a->accent[0] = 0x1111u;
-            b->hit[D8_SD][0] = 0x1010u;
-            b->hit[D8_CH][0] = 0xFFFFu;
-            b->hit[D8_CY][0] = 0x0101u;
-            b->hit[D8_LT][0] = 0x8080u;
         }
     }
 }
@@ -1529,7 +1514,6 @@ static void perf_restore(void)
     engine_apply_sound(&proj.sound);
     engine_motion_enable(1);
     engine_guard_enable(1);
-    engine_brk_loops();
 }
 
 static void perf_test_start(void)
@@ -1705,7 +1689,6 @@ static void run_action(int act, int arg)
     case ACT_RESET:
         project_defaults();
         engine_apply_sound(&proj.sound);
-        engine_brk_loops();
         palette_set(proj.set.palette);
         mark_dirty();
         cc_snapshot();
@@ -1900,14 +1883,14 @@ static void lock_release(void)                        /* the held step let go: s
     }
 }
 /* probability: SEQ or EDIT, a step held, SELECT sets its chance (5..100 %, a T_PROB lane: motion.h's
- * MOT_NONE = always). Drums: the selected track's step; the 303s and the break: the step */
+ * MOT_NONE = always). Drums use the selected track; melodic parts use the selected step. */
 static int held_any_step(void)
 {
     if (!steps_view() || ui.overlay != O_NONE)
         return -1;
     if (is_303())
         return ui.rec ? -1 : ui.held_step;
-    return is_drum() ? ui.hold_step : ui.brk_held;
+    return is_drum() ? ui.hold_step : ui.held_step;
 }
 static void prob_turn(int e)
 {
@@ -3310,9 +3293,8 @@ static void draw_header(void)
             x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, ui.rec ? "KEYS" : "FREE PLAY", C_AMB) + 6;
     } else {
         x = cv_text(4, vc(&FONT_B, 1, 17), &FONT_B, VIEW_N[ui.view], C_HI) + 6;
-        if (drum_mix_page() >= 0)                     /* MIX: 909 / MIX: 808 (whose tracks these are) */
-            x = cv_text(x - 6, vc(&FONT_B, 1, 17), &FONT_B, drum_mix_page() ? ": 808" : ": 909",
-                        PART_COL[drum_mix_page()]) + 6;
+        if (drum_mix_page() >= 0)                     /* MIX: the 909's tracks */
+            x = cv_text(x - 6, vc(&FONT_B, 1, 17), &FONT_B, ": 909", PART_COL[0]) + 6;
     }
     {   /* the pattern of the part on screen (else the 909's), its cue; in SONG mode the bar */
         int part = part_view() ? ui.part : PART_909, cue = seq_cue_of(&seq, part);
@@ -3370,11 +3352,11 @@ static void draw_drum(int band)
     const dpart_t *d = &cur_pat()->drum[k];
     int ph = seq.playing ? eng_step[TRK_DRUM + k] : -1;
     uint16_t col = part_col(), on_dim = dim(col, 8);
-    uint32_t lmarks = lock_marks(k == PART_909 ? T_909 : T_808, ui.sel[k], ui.spage * 16) |
+    uint32_t lmarks = lock_marks(T_909, ui.sel[k], ui.spage * 16) |
                       lock_marks(T_PROB, k << 4 | ui.sel[k], ui.spage * 16);
     for (v = 0; v <= NDRUM; v++) {
         int y = v * DROW + 1 - band * BAND_H, sel = v < NDRUM && v == ui.sel[k];
-        const char *nm = v < NDRUM ? engine_voice_name(k == PART_909 ? T_909 : T_808, v) : "AC";
+        const char *nm = v < NDRUM ? engine_voice_name(T_909, v) : "AC";
         const uint32_t *bits = v < NDRUM ? d->hit[v] : d->accent;
         int muted = v < NDRUM && ((seq.mute | seq.vmute) & (1u << (k * NDRUM + v)));
         if (y < -DROW || y >= BAND_H)
@@ -3841,7 +3823,7 @@ static char *put_pct10(char *q, int v)                /* 123 -> "12.3%" */
 }
 static void draw_perf(int band)
 {
-    static const char *const SN[ENG_PROF_N] = {"909", "808", "303A", "303B", "BREAK", "FX", "MASTER", "SEQ", "FM6"};
+    static const char *const SN[ENG_PROF_N] = {"909", "303", "FX", "MASTER", "SEQ", "FM6"};
     char t[40], *q;
     int k;
     if (band == 0) {
@@ -4325,7 +4307,7 @@ static void knob_tag(char *t)
     int g = pg.group[cur_page()], dm = drum_mix_page();
     const char *ti = pg.title[cur_page()];
     if (lock_step() >= 0)
-        put_i(put_s(put_s(t, is_drum() ? engine_voice_name(ui.part == PART_909 ? T_909 : T_808, ui.sel[ui.part])
+        put_i(put_s(put_s(t, is_drum() ? engine_voice_name(T_909, ui.sel[ui.part])
                                         : PART_N[ui.part]), " P-LOCK STEP "), lock_step() + 1);
     else if (ui.view == V_SEQ && is_303() && ui.held_step >= 0)
         put_i(put_s(put_s(t, PART_N[ui.part]), " STEP "), ui.held_step + 1);
@@ -4538,17 +4520,6 @@ static void leds(void)
             for (i = 0; i < NKEYS; i++)
                 if (i % 12u == 7u)                    /* F3 = 0: C4 = 7, C5 = 19 */
                     d |= 1u << i;
-        } else if (ui.part == PART_BRK) {
-            int ph = eng_step[TRK_BRK];
-            for (i = 0; i < 16; i++) {
-                int on = (cur_pat()->brk.steps >> i) & 1u;
-                if (seq.playing && (int)i == ph)
-                    on = !on;
-                if (on)
-                    k |= 1u << WHITE_KEY[i];
-            }
-            for (i = 0; i < 8; i++)                   /* the slice pads */
-                d |= 1u << BLACK_KEY[i];
         }
     }
     k |= ui.keys;
@@ -4983,12 +4954,10 @@ void ui_init(void)
     ui.prev_view = V_PART;
     ui.part = PART_909;
     ui.held_step = -1;
-    ui.brk_held = -1;
     ui.hold_step = -1;
     ui.chain_first = -1;
     ui.touched = -1;
     ui.overlay = O_NONE;
-    ui.outline_ok = 0;
     palette_set(proj.set.palette);
     for (i = 0; i < 4; i++)
         blit_hash[i] = 0;
