@@ -3,10 +3,9 @@
 #include "pattern.h"
 #include "tb3po.h"
 
-void pattern_init(pattern_t *p, uint32_t seed_a, uint32_t seed_b)
+void pattern_init(pattern_t *p, uint32_t seed)
 {
     uint32_t i, b;
-    (void)seed_b;
     uint8_t *z = (uint8_t *)p;
     for (i = 0; i < sizeof *p; i++)
         z[i] = 0;
@@ -20,7 +19,7 @@ void pattern_init(pattern_t *p, uint32_t seed_a, uint32_t seed_b)
         bp->rate = RATE_16;
         bp->dir = DIR_FWD;
         bp->transpose = 24;
-        tb3po_defaults(&bp->gen, seed_a);
+        tb3po_defaults(&bp->gen, seed);
         for (i = 0; i < NSTEPS; i++) {
             bp->step[i].note = (uint8_t)(12 * (bp->gen.base_oct + 1) + bp->gen.root);
             bp->step[i].flags = G_REST;
