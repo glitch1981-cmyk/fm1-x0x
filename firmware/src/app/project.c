@@ -14,7 +14,6 @@
  * patterns of 32 steps in OBJ_PAT0/1, the song and 32-step lanes in OBJ_SONG/OBJ_MOTION) is
  * converted as it loads: its steps land on steps 1-32, its patterns on 1-16. */
 #include "x0x.h"
-#include <string.h>
 #include "../dsp/drum909.h"            /* DR_SD (the sound's revisions) */
 #include "../dsp/master.h"             /* MST_* (the sound's revisions) */
 #include "../dsp/bass303.h"            /* BASS303_*, the drive's revision */
@@ -603,7 +602,15 @@ int project_fm6_factory(int index)
 
 void project_fm6_patch_set(const uint8_t patch[155])
 {
-    memmove(proj.sound.fm6_patch, patch, sizeof proj.sound.fm6_patch);
+    uint8_t copy[sizeof proj.sound.fm6_patch];
+    uint32_t i;
+    /* Stage first: callers may pass proj.sound.fm6_patch itself or an
+     * overlapping editor buffer, so retain memmove's overlap-safe behavior
+     * without relying on a target libc string.h header. */
+    for (i = 0; i < sizeof copy; ++i)
+        copy[i] = patch[i];
+    for (i = 0; i < sizeof copy; ++i)
+        proj.sound.fm6_patch[i] = copy[i];
     engine_fm6_patch_set(proj.sound.fm6_patch);
     engine_fm6_patch_copy(proj.sound.fm6_patch);  /* retain the sanitized audio snapshot */
 }
