@@ -395,8 +395,6 @@ static void fm1_main(void)
         if (flash_ok) {
             rs_boot();                              /* a restore's commit cut short by a power loss: finished */
             fl_plain_window_init();                 /* user sample slots read as plaintext through XIP */
-            for (k = 0; k < SMP_USER_SLOTS; k++)
-                smp_user_scan(k);
             ota_boot_cleanup();
         }
     }
