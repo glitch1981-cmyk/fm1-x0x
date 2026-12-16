@@ -1248,7 +1248,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     }
     case B_ARP:
-        L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)");
+        L("TB-3PO: THE 303 LINE"); L("GENERATOR FOR THE 303");
         if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
         L("AGAIN: THE NEXT PAGE");
         break;
@@ -2511,8 +2511,8 @@ static void key_event(int k, int down)
             mute_part(bl);
         return;
     }
-    if (ui.view == V_MIX || ui.view == V_FX)          /* MASTER, FX: the keys choose nothing (they used to */
-        return;                                       /* play the part's steps or the break's slices) */
+    if (ui.view == V_MIX || ui.view == V_FX)          /* MASTER, FX: the keys choose nothing. */
+        return;
     if (is_drum() && bl >= 0 && (ui.btn & (1u << B_HOME))) {   /* HOME + black key: mute that track */
         ui.btn_used |= 1u << B_HOME;
         if (down)
@@ -2663,7 +2663,7 @@ static void button_tap(int b)
         break;
     case B_ARP:
         if (!is_303()) {
-            warn("TB-3PO: PICK 303A OR 303B", 0);
+            warn("TB-3PO: SELECT THE 303", 0);
             break;
         }
         if (ui.view == V_GEN && ui.overlay == O_NONE)  /* the generator; again: its next page */
