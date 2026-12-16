@@ -17,7 +17,9 @@ typedef struct {
     uint8_t velocity;
     uint8_t held;
     uint8_t live;
-    uint8_t rsv[3];
+    uint16_t amp_gain;  /* Felucca voice amp ramp, 0..23999 */
+    uint8_t amp_left;   /* samples remaining in the 32-sample attack ramp */
+    uint8_t rsv;
 } fm6_voice_slot_t;
 
 typedef struct {
