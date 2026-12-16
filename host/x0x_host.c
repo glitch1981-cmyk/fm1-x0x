@@ -1067,46 +1067,7 @@ int main(int argc, char **argv)
             run_ms(1);
         } else if (!strcmp(cmd, "master"))
             master = (uint32_t)atoi(a);
-        else if (!strcmp(cmd, "slot")) {                /* slot K NAME a.wav [b.wav ...]: one zone each */
-            char *tok, *rest = line + 4;
-            int k, z = 0;
-            strtok(rest, " \t\n");                          /* K */
-            k = atoi(a);
-            tok = strtok(0, " \t\n");                      /* NAME */
-            snprintf(slot_name[k], sizeof slot_name[k], "%s", tok ? tok : "");
-            slot_nz[k] = 0;
-            while ((tok = strtok(0, " \t\n")) && z < PLAT_SLOT_ZONES) {
-                if (load_slot(k, z++, tok)) {
-                    printf("line %d: cannot load %s\n", lineno, tok);
-                    return 2;
-                }
-            }
-        } else if (!strcmp(cmd, "slotimg")) {          /* slotimg K FILE.hdr FILE.bin: as uploaded */
-            int k = atoi(a);
-            FILE *fh = fopen(b, "rb"), *fd = fopen(c, "rb");
-            size_t nh, nd;
-            if (!fh || !fd || k < 0 || k > 2) {
-                printf("line %d: cannot read the slot image\n", lineno);
-                return 2;
-            }
-            memset(slot_img[k], 0xFF, sizeof slot_img[k]);       /* erased flash */
-            nh = fread(slot_img[k], 1, sizeof(smp_user_hdr_t), fh);   /* SMP_END writes the header, */
-            nd = fread(slot_img[k] + SMP_USER_DATA, 1, sizeof slot_img[k] - SMP_USER_DATA, fd);   /* SMP_WRITE the data */
-            fclose(fh);
-            fclose(fd);
-            (void)nh;
-            {
-                const smp_user_hdr_t *h = (const smp_user_hdr_t *)slot_img[k];
-                if (st_crc32(slot_img[k] + SMP_USER_DATA, h->data_len) != h->crc || nd < h->data_len) {
-                    printf("line %d: slot image CRC mismatch (the device would refuse it)\n", lineno);
-                    return 2;
-                }
-            }
-            slot_is_img[k] = 1;
-            smp_user_scan((uint32_t)k);
-            printf("  slot %d: %d zone(s) from the image\n", k, usr_nz[k]);
-            engine_brk_loops();
-        } else if (!strcmp(cmd, "midiclear")) {
+        else if (!strcmp(cmd, "midiclear")) {
             cc_last_clear();
         } else if (!strcmp(cmd, "midirate")) {
             midi_rate = (uint32_t)atoi(a);
