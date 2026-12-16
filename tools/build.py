@@ -123,9 +123,34 @@ def tc(tool, *args):
                 if m:
                     rows.append((int(m.group(2), 16), m.group(1), m.group(3).strip()))
             if rows:
+                ranked = sorted(rows, reverse=True)
                 sys.stderr.write("largest RAM/POOL map contributions:\n")
-                for size, section, owner in sorted(rows, reverse=True)[:40]:
+                for size, section, owner in ranked[:40]:
                     sys.stderr.write(f"  {section:4s} {size:7d} B  {owner}\n")
+
+                # Object totals identify ownership; nm identifies the actual buffers
+                # inside those objects. Restrict this to zero-initialized data so
+                # code and read-only tables cannot obscure the RAM/POOL candidates.
+                owners = []
+                for _, _, owner in ranked:
+                    if owner not in owners and (SRC / owner).is_file():
+                        owners.append(owner)
+                    if len(owners) == 6:
+                        break
+                for owner in owners:
+                    try:
+                        symbols = tc("common/bin/nm", "-S", "--size-sort", "--radix=d", SRC / owner)
+                    except SystemExit:
+                        continue
+                    sized = []
+                    for line in symbols.splitlines():
+                        sm = re.match(r"^\s*[0-9a-fA-F]+\s+(\d+)\s+([BbDd])\s+(.+)$", line)
+                        if sm:
+                            sized.append((int(sm.group(1)), sm.group(2), sm.group(3)))
+                    if sized:
+                        sys.stderr.write(f"largest zero-initialized symbols in {owner}:\n")
+                        for size, kind, name in sorted(sized, reverse=True)[-12:][::-1]:
+                            sys.stderr.write(f"  {kind} {size:7d} B  {name}\n")
         raise SystemExit(f"build: {tool} failed")
     if r.stderr.strip():
         sys.stderr.write(r.stderr)
