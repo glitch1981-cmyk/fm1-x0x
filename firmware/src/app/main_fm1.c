@@ -510,7 +510,6 @@ static void fm1_main(void)
             if (ota_frame_get(&p, &n) && ann_frame(p, n, fm1_ms))
                 ota_frame_done();
         }
-        ed_service();                               /* sample upload SysEx */
         backup_service(ota_service());              /* M-UPGRADE handshake; backup and restore */
         if (usb.ota_req) {
             usb.ota_req = 0;
