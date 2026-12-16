@@ -149,7 +149,7 @@ def tc(tool, *args):
                             sized.append((int(sm.group(1)), sm.group(2), sm.group(3)))
                     if sized:
                         sys.stderr.write(f"largest zero-initialized symbols in {owner}:\n")
-                        for size, kind, name in sorted(sized, reverse=True)[-12:][::-1]:
+                        for size, kind, name in sorted(sized, reverse=True)[:12]:
                             sys.stderr.write(f"  {kind} {size:7d} B  {name}\n")
         raise SystemExit(f"build: {tool} failed")
     if r.stderr.strip():
