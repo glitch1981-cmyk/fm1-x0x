@@ -315,3 +315,10 @@ This entry records project policy and scope; no instrument engines or firmware c
 - Preserved per-algorithm bus presence/add semantics and feedback routing; operator frame origins remain stable across subrange calls.
 - Added all-algorithm partition-invariance tests for chunk sizes 1–32, including feedback delay state.
 - This remains a DSP helper layer, not a complete FM6 core adapter. No upstream golden-render comparison, test execution, or target build is claimed.
+
+## 2026-12-16 — Restore complete host-test coverage
+
+- Restored the TB-3PO reference comparison test that was still invoked by the sequencer test runner.
+- Removed the orphaned host WAV-slot/IMA-ADPCM loader, which no longer has slot storage or a command path in the single-instrument project.
+- Linked the FM6 DSP implementation into the MIDI CC host test, matching the engine's retained FM6 implementation.
+- Firmware build passed on the preceding CI run; the full host suite is being rerun after these test-harness corrections.
