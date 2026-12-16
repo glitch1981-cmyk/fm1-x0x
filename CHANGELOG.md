@@ -1,3 +1,9 @@
+## 2026-12-16 — single-303 integration fixes
+
+- Updated the performance-pattern initializer and keyboard-recording lookup to the one-part 303 model.
+- Removed the stale sample-editor service call from the FM-1 main loop; the editor source and implementation are not part of this branch's source tree.
+- These are compile/integration cleanups only. Full firmware build and memory map remain unverified until CI completes.
+
 ## 2026-12-16 — full instrument-removal audit checkpoint
 
 - Re-read the active engine, sequencer, pattern, project, UI, boot, editor, host simulator, build and test sources before changing the instrument model.
