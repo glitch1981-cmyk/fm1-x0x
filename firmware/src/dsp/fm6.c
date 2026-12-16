@@ -126,15 +126,27 @@ void fm6_note_on(fm6_t *fm, uint8_t note, uint8_t velocity)
     fm6_voice_slot_t *slot = 0;
     uint32_t i;
     int32_t pitch;
+    int was_live;
     fm6_sync_patch(fm);
     if (!velocity) {
         fm6_note_off(fm, note);
         return;
     }
+
+    /* Felucca reuses an already-active voice for the same note before
+     * allocating a free slot or stealing the oldest voice. */
     for (i = 0; i < FM6_POLYPHONY; ++i) {
-        if (!fm->voice[i].live) {
+        if (fm->voice[i].live && fm->voice[i].note == note) {
             slot = &fm->voice[i];
             break;
+        }
+    }
+    if (!slot) {
+        for (i = 0; i < FM6_POLYPHONY; ++i) {
+            if (!fm->voice[i].live) {
+                slot = &fm->voice[i];
+                break;
+            }
         }
     }
     if (!slot) {
@@ -143,21 +155,26 @@ void fm6_note_on(fm6_t *fm, uint8_t note, uint8_t velocity)
             if ((int32_t)(fm->voice[i].age - slot->age) < 0)
                 slot = &fm->voice[i];
     }
-    /* Commit samples before the event before a fresh init resets the voice. */
+
+    was_live = slot->live != 0;
+    /* Commit samples before the event. A sounding voice is retriggered in
+     * place: Felucca preserves oscillator/feedback/DC state and amp0. */
     fm6_voice_frame_cut(&slot->voice, &slot->frame);
-    slot->live = 0;
     pitch = (int32_t)note + fm->patch[FM6_FP_TRNSP] - 24;
     pitch = pitch < 0 ? 0 : pitch > 127 ? 127 : pitch;
-    fm6_voice_init(&slot->voice, fm->patch, pitch, velocity, 1, &FM6_TABLES);
+    fm6_voice_init(&slot->voice, fm->patch, pitch, velocity,
+                   was_live ? 0 : 1, &FM6_TABLES);
     slot->note = note;
     slot->pitch = (uint8_t)pitch;
     slot->velocity = velocity;
     slot->held = 1;
     slot->live = 1;
-    /* Felucca's ownenv path ramps amp0 -> amp1 over one 32-sample block.
-     * Its per-sample increment is (mulq15(32767, 24000) >> 5) = 749. */
-    slot->amp_gain = 0;
-    slot->amp_left = FM6_AMP_SAMPLES;
+    /* A fresh voice starts at zero and follows Felucca's 32-sample ramp.
+     * A retrigger/steal keeps the current amp0 trajectory instead of clicking. */
+    if (!was_live) {
+        slot->amp_gain = 0;
+        slot->amp_left = FM6_AMP_SAMPLES;
+    }
     slot->age = ++fm->age;
 
     /* Felucca's LFO key sync is part-wide; unaffected voices keep their own
