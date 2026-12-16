@@ -48,6 +48,7 @@ static void test_factory_and_polyphony(void)
     fm6_note_on(&fm, 76, 100); /* steals oldest non-bass held voice */
     assert(fm.voice[0].note == 48); /* lowest held note is protected */
     assert(fm.voice[1].note == 76);
+    assert(fm.age == 5 && fm.voice[1].age == 5);
     assert(fm.voice[1].amp_gain == old_gain);
     assert(fm.voice[1].amp_left == old_left);
     assert(fm.voice[1].voice.op[0].phase == old_phase);
