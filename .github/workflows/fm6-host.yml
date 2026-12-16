@@ -6,6 +6,7 @@ on:
     branches: [work]
     paths:
       - ".github/workflows/fm6-host.yml"
+      - "firmware/src/dsp/fm6.c"
       - "firmware/src/dsp/fm6_*"
       - "firmware/src/app/engine.c"
       - "firmware/src/app/engine.h"
