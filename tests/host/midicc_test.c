@@ -49,6 +49,9 @@ int main(void)
                   "909 voice %d: CC %d is not its Decay", v, 70 + v);
     }
     CHECK(engine_cc_param(PART_909, 12, &t, &v, &i) && named(t, v, i, "Accent"), "the 909 kit's Accent");
+    /* FM6 has its own four mixer CCs, never the MIX MIDI CH part-level aliases. */
+    for (cc = 102; cc < 102 + NPARTS; cc++)
+        CHECK(!engine_cc_param(PART_FM6, cc, &t, &v, &i), "FM6 must not claim MIX MIDI CH alias %d", cc);
     /* every CC there is: an alias or the pot's own; what the pot sends comes back as it was */
     for (role = 0; role <= CC_ROLE_MIX; role++)
         for (cc = 0; cc < 128; cc++) {
