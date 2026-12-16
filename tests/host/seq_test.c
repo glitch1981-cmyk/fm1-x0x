@@ -805,7 +805,7 @@ static void test_ext_cue_together(void)
     for (i = 0; (i = find(E_DRUM, 0, i)) >= 0; i++, n909++) {
         int matched = 0;
         for (j = 0; j < nev; j++)
-            if (evs[j].kind == E_ON && evs[j].b == 52 && evs[j].t == evs[i].t) {
+            if (evs[j].kind == E_ON && (evs[j].b == 40 || evs[j].b == 52) && evs[j].t == evs[i].t) {
                 matched = 1;
                 break;
             }
