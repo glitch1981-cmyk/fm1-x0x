@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-16 — use bundled objdump for memory symbol diagnostics
+
+- Replaced the unavailable `common/bin/nm` call with the JieLi toolchain's bundled `common/bin/objdump -t` symbol table, which reports object symbol sizes and section ownership.
+- Diagnostic-only; no firmware behavior or memory layout changed.
+
 ## 2026-12-16 — symbol-level linker memory diagnostics
 
 - On a RAM/POOL link failure, the build now follows the largest map contributors into their object files and prints the largest zero-initialized symbols. This identifies the specific buffers to optimize without guessing or changing instrument features.
