@@ -58,7 +58,7 @@
 #define MUTE_BASS0 (NKIT * NDRUM)
 #define MUTE_FM6 (MUTE_BASS0 + NBASS)
 
-/* the mute bits of part p (a drum machine: all its voices) */
+/* the mute bits of part p (the 909: all its voices) */
 static inline uint32_t seq_part_mask(int p)
 {
     return p < NKIT ? ((1u << NDRUM) - 1u) << (p * NDRUM) : 1u << (p == TRK_FM6 ? MUTE_FM6 : MUTE_BASS0 + p - NKIT);
@@ -80,10 +80,10 @@ static inline void prob_cond(int k, int *a, int *b)
     *a = k + 1;
     *b = n;
 }
-#define SONG_REP(b) ((b)->repeat + 1u)      /* a bar plays 1-8 times; separate from six part mute bits */
+#define SONG_REP(b) ((b)->repeat + 1u)      /* a bar plays 1-8 times; separate from three part mute bits */
 typedef struct {
     uint8_t pat[NTRACKS];             /* each part's pattern */
-    uint8_t mute;                     /* bit p = part p muted (0..5) */
+    uint8_t mute;                     /* bit p = part p muted (0..2) */
     uint8_t repeat;                   /* 0..7: the bar plays 1..8 times */
 } song_bar_t;
 typedef struct {
