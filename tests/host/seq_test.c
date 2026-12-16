@@ -505,7 +505,7 @@ static void test_polymeter_cue_chain(void)
     run((uint32_t)(step * 17));                               /* to the bar line and one more */
     i = find(E_DRUM, 1, 0);
     CHECK(i >= 0 && abs((int)evs[i].t - (int)(16 * step + 0.5)) <= 1, "cued pattern starts on the bar (%u)", i >= 0 ? evs[i].t : 0);
-    CHECK(S.ppat[0] == 1 && S.ppat[4] == 1, "now playing pattern 2");
+    CHECK(S.ppat[TRK_DRUM] == 1 && S.ppat[TRK_FM6] == 1, "now playing pattern 2");
     i = find(E_ON, 0, 0);
     /* pattern 2's 303 A line is empty: no notes after the switch */
     for (n = 0; (i = find(E_ON, 0, i < 0 ? 0 : i)) >= 0; i++)
@@ -785,6 +785,9 @@ static void test_ext_cue_together(void)
     for (i = 0; i < 2; i++) {
         P[i].drum[0].hit[0][0] = 0x1111u;
         P[i].bass[0].step[0] = (bstep_t){(uint8_t)(40 + i * 12), G_NOTE};
+        P[i].bass[0].step[4] = (bstep_t){(uint8_t)(40 + i * 12), G_NOTE};
+        P[i].bass[0].step[8] = (bstep_t){(uint8_t)(40 + i * 12), G_NOTE};
+        P[i].bass[0].step[12] = (bstep_t){(uint8_t)(40 + i * 12), G_NOTE};
     }
     for (i = 0; i < 2; i++) {
         seq_ext_clock(&S);
