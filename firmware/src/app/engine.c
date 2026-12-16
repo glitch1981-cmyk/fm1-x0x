@@ -380,7 +380,7 @@ static void s_drum(void *x, int kit, int v, float vel)
 static void s_bon(void *x, int p, int note, int acc, int sl)
 {
     (void)x;
-    if (prob_skip(PART_303A + p, 0))                  /* skipped: a rest */
+    if (prob_skip(PART_303, 0))                  /* skipped: a rest */
         bass303_note_off(&b303[p]);
     else
         bass303_note_on(&b303[p], note, acc, sl);
@@ -444,7 +444,7 @@ int engine_motion_part(int t, int v)
 int engine_motion_value(int k) { return motion_value(&mot, k); }
 void engine_motion_rec(int k) { motion_req_rec(&mot, k); }
 void engine_motion_hold(int k) { motion_req_hold(&mot, k); }
-static const seq_sink_t SINK = {s_drum_seq, s_bon, s_boff, s_fm6_on, s_fm6_off, s_brk, s_brkstop, s_midi, s_step, 0};
+static const seq_sink_t SINK = {s_drum_seq, s_bon, s_boff, s_fm6_on, s_fm6_off, s_midi, s_step, 0};
 
 /* ------------------------------------------------------------- MIDI CC --- */
 /* The fixed CC map (engine.h). A part's CCs on its own channel, the mixer's, the FX's and the master's on
@@ -453,15 +453,13 @@ static const seq_sink_t SINK = {s_drum_seq, s_bon, s_boff, s_fm6_on, s_fm6_off, 
 static const uint8_t BASS_CC[BASS303_NPARAMS] = {16, 17, 18, 19, 20, 21, 24, 25, 22, 26, 23, 27};
 /* each drum voice's Level, Tune and Decay pots (255: none); tests/host/midicc_test.c checks them by name */
 #define NO_POT 255u
-static const uint8_t DRUM_POT[NKIT][NDRUM][3] = {
-    {{3, 0, 2}, {4, 0, 3}, {2, 0, 1}, {2, 0, 1}, {2, 0, 1}, {0, 1, NO_POT}, {0, 1, 2}, {1, 2, 0}, {1, 2, 0},
-     {1, 0, 2}, {1, 0, 2}},
-    {{0, 3, 2}, {0, 3, 4}, {0, 1, 2}, {0, 1, 2}, {0, 1, 2}, {0, 1, 2}, {0, 1, 2}, {0, 1, 2}, {0, 2, 1},
-     {0, 2, 1}, {0, 1, 2}}};
+static const uint8_t DRUM_POT[NDRUM][3] = {
+    {3, 0, 2}, {4, 0, 3}, {2, 0, 1}, {2, 0, 1}, {2, 0, 1}, {0, 1, NO_POT},
+    {0, 1, 2}, {1, 2, 0}, {1, 2, 0}, {1, 0, 2}, {1, 0, 2}};
 static const uint8_t DRUM_CC0[3] = {102, 20, 70};       /* voice 1's Level, Tune, Decay; voice k: + k */
-static const uint8_t KIT_ACCENT[NKIT] = {0, 1};         /* the kit's Accent pot */
+#define KIT_ACCENT 0                                    /* the 909 kit's Accent pot */
 static const uint8_t MIX_CC[MX_NPARAMS] = {7, 91, 93, 10};   /* a part's level, sends, pan */
-#define MIX_LEVEL_CC 102                                /* MIX MIDI CH: the six parts' levels, 102-107 */
+#define MIX_LEVEL_CC 102                                /* MIX MIDI CH: the three parts' levels, 102-104 */
 static const struct { uint8_t cc, t, v, i; } MIXCH_MAP[] = {   /* MIX MIDI CH; the aliases last */
     {16, T_FX, 0, FX_DRIVE},       {17, T_MST, 0, MST_COMP1},    {18, T_MST, 0, MST_PUMP},
     {19, T_MST, 0, MST_DJF},       {71, T_MST, 0, MST_RESO},     {20, T_FX, 0, FX_RV_DECAY},
@@ -495,13 +493,13 @@ int engine_cc_param(int role, int cc, int *t, int *v, int *i)
         *t = T_909;
         if (cc == 12) {
             *v = NDRUM;
-            *i = KIT_ACCENT[kit];
+            *i = KIT_ACCENT;
             return 1;
         }
         for (k = 0; k < 3; k++)
-            if (cc >= DRUM_CC0[k] && cc < DRUM_CC0[k] + NDRUM && DRUM_POT[kit][cc - DRUM_CC0[k]][k] != NO_POT) {
+            if (cc >= DRUM_CC0[k] && cc < DRUM_CC0[k] + NDRUM && DRUM_POT[cc - DRUM_CC0[k]][k] != NO_POT) {
                 *v = cc - DRUM_CC0[k];
-                *i = DRUM_POT[kit][*v][k];
+                *i = DRUM_POT[*v][k];
                 return 1;
             }
         return 0;
@@ -550,7 +548,7 @@ int engine_cc_of(int t, int v, int i, int *role)
         if (v < 0 || v >= NDRUM)
             return -1;
         for (k = 0; k < 3; k++)
-            if (DRUM_POT[kit][v][k] == i)
+            if (DRUM_POT[v][k] == i)
                 return DRUM_CC0[k] + v;
         return -1;
     }
@@ -838,33 +836,6 @@ __attribute__((noinline)) static void scale_glide(float *buf, glide_t *g, uint32
     g->cur = c;
 }
 
-/* the second core's job (or the first's, after its own part, with one core): the 808 into t0..tr
- * and the break into kbuf; arg bit 8: not timed (the cycle counter is the first core's). Nothing
- * here is mixed: the first core does that afterwards, in one core's order */
-static int brk_silent_now = 1;
-static uint8_t d808_was_active;
-static void core2_job(uint32_t arg)
-{
-    uint32_t n = arg & 0xFFu ? arg & 0xFFu : 256u, i, timed = !(arg & 0x100u), pt = timed ? plat_cycles() : 0;
-    d808_was_active = (uint8_t)drum808_active(&d808);
-    if (d808_was_active) {                                /* silent, it does nothing (and is not mixed) */
-        for (i = 0; i < n; i++)
-            t0[i] = t1[i] = t2[i] = tr[i] = 0.0f;
-        drum808_render_st(&d808, t0, tr, t1, t2, (int)n);
-    } else
-        drum808_pan_settle(&d808);
-    if (timed) {
-        PROF_ADD(PR_808, pt);
-        pt = plat_cycles();
-    }
-    if (!brk_hold) {
-        brk_silent_now = breaks_silent(&brk);             /* the render writes zeros: nothing to mix */
-        breaks_render(&brk, kbuf, (int)n);
-    }
-    if (timed)
-        PROF_ADD(PR_BRK, pt);
-}
-
 /* a drum machine's mix, from its render (L, R, voice sends; mono, its kit send) */
 __attribute__((noinline)) static void kit_sends(int b, const float *m, uint32_t n)
 {
@@ -873,15 +844,12 @@ __attribute__((noinline)) static void kit_sends(int b, const float *m, uint32_t 
     meter(b, m, mix_level[b], n);
 }
 
-/* one stretch: the 909 (into the mix, in place) and the 303s here while the second core renders the
- * 808 and the break; then those are mixed in, in the order one core always used (909, 808, 303 A,
- * 303 B, break): the same sums either way */
+/* Render one variable-length sequencer span: 909, 303 and FM6 feed the shared FX chain. */
 static void render_sub(float *out_l, float *out_r, uint32_t n)
 {
-    float *bb[NBASS] = {out_l, out_r};
+    float *bb[NBASS] = {out_l};
     int idle[NBASS], b;
-    uint32_t arg = n & 0xFFu, i, pt;
-    int on2 = plat_cpu2_run(core2_job, arg | 0x100u);
+    uint32_t i;
     for (i = 0; i < n; i++)
         dry_l[i] = dry_r[i] = rev[i] = dly[i] = 0.0f;
     {   /* the 909, straight into the mix: L, R and its voices' sends, then scaled in place */
@@ -909,37 +877,10 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         PROF_T(pb);
         idle[b] = b303[b].idle;                           /* idle: the render writes zeros */
         bass303_render(&b303[b], bb[b], (int)n);
-        PROF_ADD(2 + b, pb);
-    }
-    pt = plat_cycles();
-#if X0X_DEBUG
-    eng_dbg_nsub++;
-    {
-        uint32_t w0 = plat_ticks24();
-        int failed = on2 && plat_cpu2_wait();
-        eng_dbg_wait += plat_ticks24() - w0;
-        if (failed)
-            on2 = 0;
-    }
-    if (!on2)
-#else
-    if (!on2 || plat_cpu2_wait())
-#endif
-        core2_job(arg);                                   /* one core (or the second failed): here */
-    else
-        PROF_ADD(PR_808, pt);                             /* what the first core waited for the second */
-    if (d808_was_active) {
-        mix_targets(PART_808, mix_level[PART_808]);
-        add_glide(dry_l, t0, &mix_glide[PART_808][GL_L], n);
-        add_glide(dry_r, tr, &mix_glide[PART_808][GL_R], n);
-        add_glide(rev, t1, &mix_glide[PART_808][GL_VREV], n);
-        add_glide(dly, t2, &mix_glide[PART_808][GL_VDLY], n);
-        for (i = 0; i < n; i++)
-            t0[i] = (t0[i] + tr[i]) * 0.5f;
-        kit_sends(PART_808, t0, n);
+        PROF_ADD(PR_303, pb);
     }
     for (b = 0; b < NBASS; b++) {
-        int p = PART_303A + b;
+        int p = PART_303;
         if (idle[b])
             continue;
         mix_targets(p, mix_level[p]);
@@ -955,19 +896,10 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
     add_glide(rev, fm6_buf, &mix_glide[MIX_FM6][GL_REV], n);
     add_glide(dly, fm6_buf, &mix_glide[MIX_FM6][GL_DLY], n);
     meter(MIX_FM6, fm6_buf, mix_level[MIX_FM6], n);
-    if (!brk_hold && !brk_silent_now) {
-        float g = mix_level[PART_BRK];
-        mix_targets(PART_BRK, g);
-        add_glide(dry_l, kbuf, &mix_glide[PART_BRK][GL_L], n);
-        add_glide(dry_r, kbuf, &mix_glide[PART_BRK][GL_R], n);
-        add_glide(rev, kbuf, &mix_glide[PART_BRK][GL_REV], n);
-        add_glide(dly, kbuf, &mix_glide[PART_BRK][GL_DLY], n);
-        meter(PART_BRK, kbuf, g, n);
-    }
     {
         PROF_T(pf);
         fxbus_process_st(&fx, dry_l, dry_r, rev, dly, out_l, out_r, (int)n);
-        PROF_ADD(5, pf);
+        PROF_ADD(PR_FX, pf);
     }
 }
 
@@ -994,7 +926,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
             motion_tick(&mot, n);
         fxbus_set_bpm(&fx, seq_tempo_steady(&seq));   /* (an external clock's, held steady: #51) */
         seq_advance(&seq, 0, &SINK);
-        PROF_ADD(7, pt);
+        PROF_ADD(PR_SEQ, pt);
     }
     while (done < n) {
         uint32_t k = seq_until_event(&seq, n - done);
@@ -1012,7 +944,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
     {
         PROF_T(pt);
         master_process_st(&mst, out_l, out_r, (int)n, vol);
-        PROF_ADD(6, pt);
+        PROF_ADD(PR_MST, pt);
     }
     for (i = 0; i < n; i++) {
         float l = out_l[i], r = out_r[i];            /* (out_scale: NORMAL 2^22, Felucca's; LOUD 2^23) */
@@ -1031,165 +963,8 @@ void engine_render(int32_t *out_lr, uint32_t n)
     }
 }
 
-/* -------------------------------------------------------------- loops --- */
-/* a user loop's length in bars: 1, 2, 4 or 8, whichever puts its tempo nearest 120 BPM
- * inside 80..180 (breaks are recorded at their own tempo; the player stretches to ours) */
-static uint8_t loop_bars(uint32_t ns, uint32_t rate)
-{
-    float sec = (float)ns / (float)(rate ? rate : 22050u), best = 1e9f;
-    uint8_t bars = 1, b;
-    for (b = 1; b <= 8; b = (uint8_t)(b * 2)) {
-        float bpm = (float)b * 240.0f / sec, d = bpm > 120.0f ? bpm - 120.0f : 120.0f - bpm;
-        if (bpm >= 80.0f && bpm <= 180.0f && d < best) {
-            best = d;
-            bars = b;
-        }
-    }
-    return bars;
-}
-
-#include "x0x_break_bank.h"              /* tools/gen_break_bank.py: the built-in loops */
-
-static const brk_loop_t *brk_builtin(int k)
-{
-    static brk_loop_t L[2];
-    static int which;
-    brk_loop_t *l = &L[which ^= 1];      /* two: A and B are set one after the other */
-    if (k < 0 || k >= X0X_NBREAKS)
-        return 0;
-    l->adpcm = X0X_BREAKS[k].adpcm;
-    l->nsamples = X0X_BREAKS[k].n;
-    l->rate = X0X_BREAK_RATE;
-    l->bars = X0X_BREAKS[k].bars;
-    return l;
-}
-
-/* the LOOP choices: the built-in bank, then every loop (zone) of the user slots, in order.
- * The list follows uploads: engine_brk_loops() rescans it. */
-#define NLOOPS_MAX (X0X_NBREAKS + PLAT_NSLOTS * PLAT_SLOT_ZONES)
-static const char *loop_names[NLOOPS_MAX];
-static char user_names[PLAT_NSLOTS * PLAT_SLOT_ZONES][8];
-static uint8_t loop_slot[NLOOPS_MAX], loop_zone[NLOOPS_MAX];
-static int nloops;
-
-static void scan_loops(void)
-{
-    int i, k, z, u = 0;
-    nloops = 0;
-    for (i = 0; i < X0X_NBREAKS; i++)
-        loop_names[nloops++] = X0X_BREAKS[i].name;
-    for (k = 0; k < PLAT_NSLOTS; k++) {                 /* yours: BR1, BR2 ... in order, whatever slot */
-        int nz = plat_slot_zones(k);                    /* holds them (the break page packs the list) */
-        for (z = 0; z < nz && z < PLAT_SLOT_ZONES; z++) {
-            char *n = user_names[k * PLAT_SLOT_ZONES + z];
-            int j = 2;
-            u++;
-            n[0] = 'B';
-            n[1] = 'R';
-            if (u >= 10)
-                n[j++] = (char)('0' + u / 10);
-            n[j++] = (char)('0' + u % 10);
-            n[j] = 0;
-            loop_slot[nloops] = (uint8_t)k;
-            loop_zone[nloops] = (uint8_t)z;
-            loop_names[nloops++] = n;
-        }
-    }
-}
-
-int engine_brk_nslots(void)
-{
-    if (!nloops)
-        scan_loops();
-    return nloops;
-}
-const char *const *engine_brk_slot_names(void)
-{
-    if (!nloops)
-        scan_loops();
-    return loop_names;
-}
-
-int engine_brk_slice(void) { return brk.running ? brk.st_slice : -1; }
-
-void engine_brk_state(int *slice, int *bank, int *div, int *running)
-{
-    *slice = brk.st_slice;
-    *bank = brk.st_bank;
-    *div = brk.st_div;
-    *running = brk.running;
-}
-
-/* the loop's outline for the screen: n columns of peak level 0..255 (main loop: decodes the
- * whole loop once, ~20k IMA steps; called when the loop changes, never per frame) */
-static const int16_t ISTEP[89] = {
-    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97,
-    107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796,
-    876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428,
-    4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350,
-    22385, 24623, 27086, 29794, 32767};
-static const int8_t IIDX[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
-int engine_brk_outline(int which, uint8_t *peaks, int n)
-{
-    const brk_bank_t *bk = &brk.bank[which & 1];
-    uint32_t i, ns = bk->n;
-    int32_t pred = 0, idx = 0, col = 0, pk = 0;
-    uint32_t per;
-    if (!bk->adpcm || !ns || n <= 0)
-        return 0;
-    per = (ns + (uint32_t)n - 1u) / (uint32_t)n;       /* samples per column (32-bit: no __udivdi3) */
-    for (i = 0; i < ns; i++) {
-        uint32_t code = (bk->adpcm[i >> 1] >> ((i & 1u) * 4u)) & 15u;
-        int32_t st = ISTEP[idx], vd = st >> 3, c;
-        if (code & 4u) vd += st;
-        if (code & 2u) vd += st >> 1;
-        if (code & 1u) vd += st >> 2;
-        pred += (code & 8u) ? -vd : vd;
-        pred = pred < -32768 ? -32768 : pred > 32767 ? 32767 : pred;
-        idx += IIDX[code & 7u];
-        idx = idx < 0 ? 0 : idx > 88 ? 88 : idx;
-        c = (int32_t)(i / per);
-        if (c != col) {
-            peaks[col] = (uint8_t)(pk >> 7);
-            col = c;
-            pk = 0;
-        }
-        if ((pred < 0 ? -pred : pred) > pk)
-            pk = pred < 0 ? -pred : pred;
-    }
-    peaks[col] = (uint8_t)(pk >> 7);
-    for (col++; col < n; col++)
-        peaks[col] = 0;
-    return 1;
-}
 float engine_gr_db(void) { return mst.gr_view; }
 void engine_master_format(int i, char *buf) { master_format(&mst, i, buf); }
-
-void engine_brk_loops(void)
-{
-    const brkpart_t *bp = &seq.pat[seq.ppat[TRK_BRK]].brk;
-    brk_loop_t L[2];
-    int w;
-    scan_loops();                                       /* an upload may have changed the user loops */
-    brk_hold = 1;                                       /* the ISR skips the break while we rewrite it */
-    for (w = 0; w < 2; w++) {
-        int slot = w ? bp->slot_b : bp->slot_a;
-        uint32_t ns = 0, rate = 0;
-        char name[9];
-        const uint8_t *d = (slot >= X0X_NBREAKS && slot < nloops)
-                               ? plat_slot(loop_slot[slot], loop_zone[slot], &ns, &rate, name) : 0;
-        if (d) {
-            L[w].adpcm = d;
-            L[w].nsamples = ns;
-            L[w].rate = rate;
-            L[w].bars = loop_bars(ns, rate);
-            breaks_set_loop(&brk, w, &L[w]);
-        } else {
-            breaks_set_loop(&brk, w, brk_builtin(slot < X0X_NBREAKS ? slot : 0));   /* built-in (or an empty user slot: the first) */
-        }
-    }
-    brk_hold = 0;
-}
 
 void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t *base)
 {
