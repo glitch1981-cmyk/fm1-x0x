@@ -119,13 +119,13 @@ def tc(tool, *args):
         if tool.endswith("/ld") and (OUT / "x0x.map").exists():
             rows = []
             for line in (OUT / "x0x.map").read_text(errors="replace").splitlines():
-                m = re.match(r"^\\s+\\.(bss|pool)(?:\\.[^\\s]+)?\\s+0x[0-9a-fA-F]+\\s+0x([0-9a-fA-F]+)\\s+(.+)$", line)
+                m = re.match(r"^\s+\.(bss|pool)(?:\.[^\s]+)?\s+0x[0-9a-fA-F]+\s+0x([0-9a-fA-F]+)\s+(.+)$", line)
                 if m:
                     rows.append((int(m.group(2), 16), m.group(1), m.group(3).strip()))
             if rows:
-                sys.stderr.write("largest RAM/POOL map contributions:\\n")
+                sys.stderr.write("largest RAM/POOL map contributions:\n")
                 for size, section, owner in sorted(rows, reverse=True)[:40]:
-                    sys.stderr.write(f"  {section:4s} {size:7d} B  {owner}\\n")
+                    sys.stderr.write(f"  {section:4s} {size:7d} B  {owner}\n")
         raise SystemExit(f"build: {tool} failed")
     if r.stderr.strip():
         sys.stderr.write(r.stderr)
