@@ -40,7 +40,7 @@ typedef struct {
     uint8_t spage;                     /* the 16 steps the white keys show: 0 = 1-16 .. 3 = 49-64 */
     uint8_t fm6_step, fm6_slot, fm6_op, fm6_factory, fm6_preview_note; /* selected FM6 chord step, note slot and last factory choice */
     uint8_t pbank;                     /* the 16 patterns HOME's white keys choose: 0 = 1-16, 1 = 17-32 */
-    uint8_t mixsel;                    /* MIX's PARTS: the part the knobs set (black keys 1-6) */
+    uint8_t mixsel;                    /* MIX's PARTS: the part the knobs set (black keys 1-3) */
     int8_t oct;
     uint8_t rec;
     uint8_t freeplay[NBASS];           /* SEQ > FREE PLAY: the keys play the 303, nothing written (not saved) */
@@ -2520,7 +2520,7 @@ static void key_event(int k, int down)
         } else if (w >= 0 && ui.view == V_SEQ)
             fm6_step_key(w, down);
     }
-
+}
 
 static void list_move(int d)
 {
