@@ -5,7 +5,23 @@
 #include "fm6.h"
 #include "fm6_tables.h"
 #include "fm6_patches.h"
-#include <string.h>
+/* Avoid unavailable target libc string headers/routines in the DSP unity unit. */
+static void fm6_bytes_zero(void *dst, uint32_t size)
+{
+    volatile uint8_t *d = (volatile uint8_t *)dst;
+    uint32_t i;
+    for (i = 0; i < size; ++i)
+        d[i] = 0;
+}
+
+static void fm6_bytes_copy(void *dst, const void *src, uint32_t size)
+{
+    volatile uint8_t *d = (volatile uint8_t *)dst;
+    const uint8_t *s = (const uint8_t *)src;
+    uint32_t i;
+    for (i = 0; i < size; ++i)
+        d[i] = s[i];
+}
 
 static const fm6_voice_tables_t FM6_TABLES = {
     FM6_EXP2, FM6_DETUNE, FM6_FINE,
@@ -47,7 +63,7 @@ static void fm6_sync_patch(fm6_t *fm)
     uint8_t published = fm->patch_pub & 1u;
     if (published == fm->patch_seen)
         return;
-    memcpy(fm->patch, fm->patch_buf[published], FM6_FP_SIZE);
+    fm6_bytes_copy(fm->patch, fm->patch_buf[published], FM6_FP_SIZE);
     fm->patch_seen = published;
     /* Preserve the running LFO phase while applying the new rate/delay/wave. */
     fm6_part_clock_init(&fm->clock, fm->patch, FM6_LFO_DELTA,
@@ -66,10 +82,10 @@ static void fm6_begin_voice_frame(fm6_t *fm, fm6_voice_slot_t *slot)
 void fm6_init(fm6_t *fm)
 {
     uint32_t i;
-    memset(fm, 0, sizeof(*fm));
-    memcpy(fm->patch, FM6_INIT_VOICE, FM6_FP_SIZE);
-    memcpy(fm->patch_buf[0], FM6_INIT_VOICE, FM6_FP_SIZE);
-    memcpy(fm->patch_buf[1], FM6_INIT_VOICE, FM6_FP_SIZE);
+    fm6_bytes_zero(fm, 0, sizeof(*fm));
+    fm6_bytes_copy(fm->patch, FM6_INIT_VOICE, FM6_FP_SIZE);
+    fm6_bytes_copy(fm->patch_buf[0], FM6_INIT_VOICE, FM6_FP_SIZE);
+    fm6_bytes_copy(fm->patch_buf[1], FM6_INIT_VOICE, FM6_FP_SIZE);
     fm->patch_pub = 0;
     fm->patch_seen = 0;
     fm6_part_clock_init(&fm->clock, fm->patch, FM6_LFO_DELTA,
@@ -81,7 +97,7 @@ void fm6_init(fm6_t *fm)
 void fm6_patch_set(fm6_t *fm, const uint8_t patch[FM6_FP_SIZE])
 {
     uint8_t next = (uint8_t)((fm->patch_pub ^ 1u) & 1u);
-    memcpy(fm->patch_buf[next], patch, FM6_FP_SIZE);
+    fm6_bytes_copy(fm->patch_buf[next], patch, FM6_FP_SIZE);
     fm6_sanitize(fm->patch_buf[next]);
     __asm__ volatile("" ::: "memory");
     fm->patch_pub = next;
@@ -98,7 +114,7 @@ int fm6_patch_factory(fm6_t *fm, uint32_t index)
 void fm6_patch_copy(const fm6_t *fm, uint8_t patch[FM6_FP_SIZE])
 {
     uint8_t published = fm->patch_pub & 1u;
-    memcpy(patch, fm->patch_buf[published], FM6_FP_SIZE);
+    fm6_bytes_copy(patch, fm->patch_buf[published], FM6_FP_SIZE);
 }
 
 void fm6_note_on(fm6_t *fm, uint8_t note, uint8_t velocity)
@@ -236,14 +252,14 @@ void fm6_render(fm6_t *fm, float *mono, uint32_t samples)
 
 void fm6_default_patch_copy(uint8_t patch[FM6_FP_SIZE])
 {
-    memcpy(patch, FM6_INIT_VOICE, FM6_FP_SIZE);
+    fm6_bytes_copy(patch, FM6_INIT_VOICE, FM6_FP_SIZE);
 }
 
 int fm6_factory_patch_copy(uint32_t index, uint8_t patch[FM6_FP_SIZE])
 {
     if (index >= FM6_NFACTORY)
         return 0;
-    memcpy(patch, FM6_FACTORY_VOICE[index], FM6_FP_SIZE);
+    fm6_bytes_copy(patch, FM6_FACTORY_VOICE[index], FM6_FP_SIZE);
     return 1;
 }
 
