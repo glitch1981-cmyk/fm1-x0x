@@ -341,9 +341,9 @@ int engine_fm6_factory_patch(int index, uint8_t patch[155])
 }
 
 /* ------------------------------------------------------- sequencer sink --- */
-/* probability: each drum track's chance on the step playing now, set by its T_PROB lane
- * before the step fires (motion_step runs first); 100 = always */
-static uint8_t prob[NKIT][NDRUM];
+/* probability: each part's chance on the step playing now, set by its T_PROB lane
+ * before the step fires (motion_step runs first); 100 = always. 303 and FM6 use track 0. */
+static uint8_t prob[NPARTS][NDRUM];
 static uint32_t prob_rng = 0x2545F491u;
 static int prob_skip(int part, int v)                 /* ISR: 1 = this hit does not play */
 {
@@ -380,14 +380,16 @@ static void s_drum(void *x, int kit, int v, float vel)
 static void s_bon(void *x, int p, int note, int acc, int sl)
 {
     (void)x;
-    /* T_PROB is deliberately drum-track-only. Do not index the drum probability
-     * table with PART_303 (which is outside NKIT in the three-part layout). */
+    if (prob_skip(PART_303, 0))
+        return;
     bass303_note_on(&b303[p], note, acc, sl);
 }
 static void s_boff(void *x, int p) { (void)x; bass303_note_off(&b303[p]); }
 static void s_fm6_on(void *x, int note, int velocity)
 {
     (void)x;
+    if (prob_skip(PART_FM6, 0))
+        return;
     fm6_note_on(&fm6, (uint8_t)note, (uint8_t)velocity);
 }
 static void s_fm6_off(void *x, int note)
@@ -422,7 +424,7 @@ static void mot_apply(void *x, int t, int v, int i, int val)
 {
     (void)x;
     if (t == T_PROB) {
-        if ((v >> 4) < NKIT && (v & 15) < NDRUM)
+        if ((v >> 4) < NPARTS && (v & 15) < NDRUM)
             prob[v >> 4][v & 15] = (uint8_t)val;
     } else if (t < NTARGETS) {
         apply_param(t, v, i, val);
@@ -436,7 +438,7 @@ int engine_motion_part(int t, int v)
     case T_909: return PART_909;
     case T_303: return PART_303;
     case T_MIX: return v < NPARTS ? v : PART_909;
-    case T_PROB: return (v >> 4) < NKIT ? v >> 4 : PART_909;
+    case T_PROB: return (v >> 4) < NPARTS ? v >> 4 : PART_909;
     default: return PART_909;                     /* FX, master: the bar */
     }
 }
@@ -967,8 +969,8 @@ void engine_master_format(int i, char *buf) { master_format(&mst, i, buf); }
 void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t *base)
 {
     int p;
-    for (p = 0; p < NKIT * NDRUM; p++)
-        prob[p / NDRUM][p % NDRUM] = 100;             /* every step plays, until a lane says */
+    for (p = 0; p < NPARTS * NDRUM; p++)
+        prob[p / NDRUM][p % NDRUM] = 100;             /* every part plays, until a lane says */
     drum909_init(&d909);
     bass303_init(&b303[0]);
     fxbus_init(&fx, dly_buf, DLY_LEN);
