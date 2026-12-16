@@ -9,7 +9,7 @@
  * Felucca's canvas and blitted only when its pixels changed: SPI time is the scarce thing.
  *
  * Keys: F3..G5; the 16 white keys are steps (HOME: patterns), the 11 black keys a drum
- * machine's tracks or the break's slice pads (HOME: part mutes). */
+ * 909 tracks (HOME: part mutes). */
 #include "x0x.h"
 #include "../dsp/fastmath.h"
 #include "../dsp/master.h"
