@@ -41,3 +41,10 @@ turn SELECT -4
 key w4 up
 expect laneval5.16.0.4 80
 expect gate0.4 1
+# FM6 uses its single chord track (part 2, voice 32) for the same probability lane.
+turn ALGO 1
+tapkey w8
+key w8 down
+turn SELECT -6
+key w8 up
+expect laneval5.32.0.8 70
