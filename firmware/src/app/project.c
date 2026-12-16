@@ -10,9 +10,8 @@
  * written if it would not fit: "MEMORY FULL") and once to write; an object whose bytes did not
  * change is not written again.
  *
- * Every object carries its format number. A project saved before the stream (format 1: 16
- * patterns of 32 steps in OBJ_PAT0/1, the song and 32-step lanes in OBJ_SONG/OBJ_MOTION) is
- * converted as it loads: its steps land on steps 1-32, its patterns on 1-16. */
+ * Every object carries its format number. The clean project schema deliberately rejects the
+ * former two-kit / two-303 / BREAK layout rather than interpreting its bytes with new offsets. */
 #include "x0x.h"
 #include "../dsp/drum909.h"            /* DR_SD (the sound's revisions) */
 #include "../dsp/master.h"             /* MST_* (the sound's revisions) */
