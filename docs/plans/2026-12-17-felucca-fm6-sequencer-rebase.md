@@ -83,3 +83,28 @@ Check integer overflow, saturation/wrap, float headroom and repeated gain. Confi
 - Do not alter TR-909 or the remaining 303 while diagnosing FM6.
 - Do not redesign the UI before documenting the engine and sequencer control contract.
 - Do not claim physical hardware validation unless the user has actually tested the build.
+
+## Explicit sequencer requirement (user clarification, 2026-12-17)
+
+The current X0X sequencer is not accepted as the final workflow: the user finds it inconvenient. Sequencer work is a first-class project requirement alongside FM6, not a later optional polish task. The target is Felucca's sequencing behavior and workflow, adapted to the FM-1 controls and the retained three-part instrument set.
+
+### Upstream behavior to study and preserve where applicable
+- 64-step patterns with a clear 16-step page/bank and cursor/playhead behavior.
+- Independent per-part length, division/rate, swing and gate; one transport with deterministic per-part scheduling.
+- Step entry and live recording, including clear separation between edit cursor and playing position.
+- Pattern selection/cueing, chaining and song/section playback/recording.
+- Per-part mute, drum-lane hit/accent editing, and clear LED feedback for active steps, beats, cursor and playhead.
+- Direction/play modes where supported by the part, plus probability/conditions, ratchets, ties/slides and timing offsets where meaningful for the retained drum, 303 and FM6 parts.
+- Stable start/stop/continue, internal/external MIDI clock and tempo behavior.
+
+### FM-1 adaptation constraints
+- Do not transplant Felucca's full four-synth-track UI or assume its display/key matrix exists on FM-1.
+- Map the behavior onto the retained parts only: TR-909, one 303 and FM6.
+- Make common operations direct and discoverable on the FM-1 panel; avoid essential hidden button chords and deep menu navigation.
+- Preserve the master-volume control. Use the available navigation/SEL, top-row and 12-button controls, Oct +/- and encoders according to the existing FM-1 hardware map.
+- Show the edit cursor, current playhead, selected part/pattern, transport state and step accents clearly. Editing a step must not silently move the playhead or vice versa.
+- Destructive clear/reset actions require an explicit confirmation or the already-agreed deliberate hold gesture; they must not change instrument sound settings.
+- Keep sequencer storage/project compatibility under test. Do not discard existing pattern content or silently reinterpret old data.
+
+### Implementation gate
+First complete a behavior map comparing upstream `seq.c`, `ui_input.c`, `ui.c` and relevant tests against X0X `sequencer.c`, `pattern.c` and its UI. Then port the scheduler/event semantics and redesign the FM-1 interaction flow. Add host tests for step entry, cursor/playhead separation, bank changes, per-part timing, swing, gate/tie, pattern cues, song transitions, transport and MIDI clock before any release build.
