@@ -103,3 +103,20 @@ Porting the macros requires a deliberate persisted control structure (including 
 2. Establish how X0X note events encode velocity, release, retrigger and voice stealing; map upstream amp ramp and note lifecycle to that contract.
 3. Compare 1-voice and 6-voice output at matched patches/notes, measuring peak/RMS/DC and clipping at every stage.
 4. Only then add macro state and UI controls with backward-compatible project defaults.
+
+
+## Reference-ramp correction — 2026-12-17
+
+The first X0X attack-ramp implementation and its unit test are **not yet an upstream-equivalence fix**. The test proves only the locally hard-coded sequence 0, +749 per sample, then 23999. Inspection of the pinned upstream eng_fm6.c shows the real contract is parameterized by the voice renderer's vmod_t:
+- k = VOICE_FS for ordinary voice modes; UNISON uses VOICE_FS * 2 / 5.
+- a = mulq15(m->amp0, k).
+- da = (mulq15(m->amp1, k) - a) >> FM6_LG_N.
+- Each output sample first advances a += da, then accumulates ((bus[i] - dc) * a) >> 26.
+
+Consequences:
+1. The ramp endpoints come from the upstream voice envelope (m->amp0 / m->amp1), not constants. A note may start, release, retrigger, or be stolen with endpoints other than 0 and 32767.
+2. The scale depends on voice mode (UNISON differs), and upstream uses integer Q15 multiplication and a signed right-shift increment. The X0X constant 23999/749 model cannot claim equivalence for all cases.
+3. Upstream advances the ramp before multiplying the current sample. The X0X implementation currently increments a per-sample accumulator but is only a simplified fresh-attack model.
+4. Therefore test_upstream_voice_attack_ramp() is a local regression test for that simplified model, not a golden reference test. Keep it clearly labeled as such until replaced by tests that feed the same amp0/amp1 trajectories and voice mode into both implementations.
+
+Immediate next task: inspect X0X note/voice event handling and derive the actual envelope trajectory supplied to FM6. Then implement a small host reference function using the exact upstream integer equations and compare sample-by-sample for fresh attack, held sustain, note-off/release, retrigger, voice steal, and UNISON if that mode is supported. Do not change the scalar or publish a firmware package on the strength of the simplified ramp test.
