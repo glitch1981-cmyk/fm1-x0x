@@ -1,3 +1,9 @@
+## 2026-12-16 — first linked three-part image and FM6 HAL cleanup
+
+- The linker now completes after PERF's three scenarios were changed to reuse one pattern buffer: image 356,232 B, RAM .data+.bss 96,928 / 98,304 B, POOL 335,856 / 344,064 B. RAM headroom is 1,376 B and POOL headroom is 8,208 B.
+- The remaining build gate flagged two unnecessary volatile-pointer casts in FM6's ordinary RAM byte-copy/zero helpers. Removed volatile qualification; these are normal memory buffers, not MMIO.
+- FM6 DSP host tests pass on the three-part UI cleanup commit. The full build and full regression suite must pass on the HAL cleanup commit before firmware is considered ready.
+
 ## 2026-12-16 — right-size the PERF benchmark and include FM6
 
 - Replaced three resident benchmark patterns with one reusable pattern. PERF now builds each scenario only after the previous playback has stopped, preserving all three measurements while releasing two complete pattern buffers from RAM.
