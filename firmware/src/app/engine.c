@@ -245,12 +245,12 @@ void engine_sound_defaults(sound_t *s)
                 s->v[t][v][i] = p ? p->def : 0;
             }
     /* the factory mix: big beat (Chemical Brothers, Fatboy Slim), balanced by tools/mix_report.py
-     * against a funk break, a 909 kick under it and a 303 line. The break leads, the kick sits
-     * under it, the 303 screams through its RAT; the master squeezes and pumps. Each engine's
-     * own voicing (its pot defaults) is left as its original; only these are X0X's. */
+     * for a 909 kick, clap and hats under a 303 line. The 303 cuts through its RAT; the master
+     * squeezes and pumps. Each engine's own voicing (its pot defaults) is left as its original;
+     * only these are X0X's. */
     fm6_default_patch_copy(s->fm6_patch);
     s->v[T_MIX][PART_909][MX_LEVEL] = 75;            /* 9W9's kit is hot (it drives its own glue): -5 dB */
-    s->v[T_909][DR_BD][3] = 61;                      /* its kick under the break, its clap and hats over */
+    s->v[T_909][DR_BD][3] = 61;                      /* its kick under the line, its clap and hats over */
     s->v[T_909][DR_BD][2] = 80;                      /* the kick: a little shorter, and driven. Its Attack */
     s->v[T_909][DR_BD][6] = 30;                      /* stays 9W9's 13: at 50 its tick was 12 dB louder, a click on every kick */
     s->v[T_909][DR_OH][1] = 60;
