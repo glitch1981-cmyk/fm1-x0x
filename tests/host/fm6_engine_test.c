@@ -37,6 +37,10 @@ static void test_factory_and_polyphony(void)
     fm6_note_on(&fm, 67, 100);
     fm6_note_on(&fm, 72, 100);
     fm6_render(&fm, out, 5);
+    /* Force the age counter across uint16 wrap and verify ordering remains stable. */
+    for (i = 0; i < FM6_POLYPHONY; ++i)
+        fm.voice[i].age = (uint16_t)(65534u + i);
+    fm.age = 4;
     old_gain = fm.voice[1].amp_gain;
     old_left = fm.voice[1].amp_left;
     old_phase = (int32_t)((uint32_t)fm.voice[1].frame.op[0].phase +
