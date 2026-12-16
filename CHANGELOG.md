@@ -328,3 +328,5 @@ This entry records project policy and scope; no instrument engines or firmware c
 - Linked the retained FM6 DSP implementation into the host simulator, resolving its missing FM6 symbols.
 - Made FM6's MIDI CC role accept only its four mixer controls; MIX MIDI CH aliases 102–104 are no longer misread as FM6 controls.
 - Kept the regression expectation at 67 mapped CCs for the retained 909, 303, FM6 mixer and master/mix map.
+
+- Added a direct regression check that FM6 never claims the MIX MIDI CH part-level CC aliases 102–104.
