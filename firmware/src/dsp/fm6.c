@@ -8,7 +8,7 @@
 /* Avoid unavailable target libc string headers/routines in the DSP unity unit. */
 static void fm6_bytes_zero(void *dst, uint32_t size)
 {
-    volatile uint8_t *d = (volatile uint8_t *)dst;
+    uint8_t *d = (uint8_t *)dst;
     uint32_t i;
     for (i = 0; i < size; ++i)
         d[i] = 0;
