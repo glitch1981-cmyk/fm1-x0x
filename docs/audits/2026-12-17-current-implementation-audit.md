@@ -3,7 +3,7 @@
 Date: 2026-12-17
 Repository: glitch1981-cmyk/fm1-x0x
 Branch reviewed: work
-Reviewed head: af6ed78931345eb51b3acfbb6966d7edb5251887
+Reviewed head: 5cc8686c4578aecbdd6748441405788f5d60d1bc
 Upstream reference: hugelton/Felucca main at f5b8b5d84fa322ec662f8918d78701a7366345d9
 
 ## Verdict
@@ -138,3 +138,14 @@ Implementation committed after this trace: fm6_note_on() now prefers an active s
 The target build reached post-link validation but failed the intentional pool safety margin: pool use was 335,880 B of 344,064 B, leaving 8,184 B against the required minimum 8,192 B. The linker itself completed; RAM .data+.bss was 96,952 B of 98,304 B. This is not a DSP compile error and the 8 KiB safety check must not be weakened.
 
 The FM6 voice slots stored a 32-bit monotonically increasing age even though only six live voices are compared. Replaced the per-slot and part counters with 16-bit counters and signed 16-bit modular age comparisons. With at most six live voices, the age distance being compared is bounded far below 32768, so wrap-safe ordering is preserved. Added a host test that forces the counter across 65535 -> 0 and verifies the bass-protection / oldest-voice selection remains correct. This is a data-layout optimization, not an audio-level or pool-threshold workaround. Target build must be rerun to confirm actual pool headroom.
+
+
+## Latest verification status — 2026-12-17
+
+- Host workflow passed on `806cd014650aa4179a69aea0420766c0eb0a1039`; the age-wrap comparator correction is included.
+- Host workflow passed again on `5cc8686c4578aecbdd6748441405788f5d60d1bc`, including the explicit assertion that a voice steal across the 16-bit age wrap updates the selected slot and counter correctly.
+- Target build and the repository's full test command passed on intermediate commit `ae8fb4fc466b46f5dea68c7d7ed9420ecd4f4a0e`. This commit contains the compact 16-bit age fields that address the 8-byte pool-margin failure. The subsequent source change only corrects modular comparisons; no data-layout change. The run completed build, tests, checksum generation, provenance attestation and artifact upload; its verify job was still running at the time of this note.
+- A target build for the exact current branch head `5cc8686c4578aecbdd6748441405788f5d60d1bc` is queued/running separately. Do not treat the intermediate artifact as a release candidate; wait for the exact-head run.
+- The age-wrap test initially failed because one remaining released-voice comparison still used signed 32-bit subtraction. That comparison was changed to signed 16-bit modular subtraction, and the following host workflow passed. Keep the wrap test; do not revert it.
+
+No new install package has been offered for physical FM-1 testing. The audio golden-reference comparison and the full FM6 macro layer remain outstanding.
