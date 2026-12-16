@@ -3628,27 +3628,37 @@ static void draw_home(int band)
                 cv_text(x + 1, 21, &FONT_XS, t, ui.pbank ? C_AMB : C_GRAY);
             }
         }
-        for (p = 0; p < 2; p++) {
-            const dpart_t *d = &pat_of(p)->drum[p];
+        {
+            const dpart_t *d = &pat_of(TRK_DRUM)->drum[0];
             uint32_t bits = 0;
-            int v, base = seq.playing ? (eng_step[TRK_DRUM + p] & ~15) : 0;
+            int v, base = seq.playing ? (eng_step[TRK_DRUM] & ~15) : 0;
             for (v = 0; v < NDRUM; v++)
                 bits |= d->hit[v][base >> 5] >> (base & 31);
-            lane(32 + p * 16, p, bits & 0xFFFFu, eng_step[TRK_DRUM + p], d->len, base);
+            lane(32, PART_909, bits & 0xFFFFu, eng_step[TRK_DRUM], d->len, base);
         }
     } else {
-        for (p = 2; p < NPARTS; p++) {
+        for (p = PART_303; p < NPARTS; p++) {
             uint32_t bits = 0;
-            int s;
-            if (p < PART_BRK) {
-                const bpart_t *bp = &pat_of(p)->bass[p - NKIT];
-                int base = seq.playing ? (eng_step[TRK_BASS0 + p - NKIT] & ~15) : 0;
-                for (s = 0; s < 16; s++)
-                    if (bstep_gate(&bp->step[base + s]) != G_REST)
-                        bits |= 1u << s;
-                lane((p - 2) * 16 + 1, p, bits, eng_step[TRK_BASS0 + p - NKIT], bp->len, base);
+            int st;
+            if (p == PART_303) {
+                const bpart_t *bp = &pat_of(p)->bass[0];
+                int base = seq.playing ? (eng_step[TRK_BASS0] & ~15) : 0;
+                for (st = 0; st < 16; st++)
+                    if (bstep_gate(&bp->step[base + st]) != G_REST)
+                        bits |= 1u << st;
+                lane(1, p, bits, eng_step[TRK_BASS0], bp->len, base);
             } else {
-                lane((p - 2) * 16 + 1, p, pat_of(p)->brk.steps, eng_step[TRK_BRK], 16, 0);
+                const fm6part_t *fp = &pat_of(p)->fm6;
+                int base = seq.playing ? (eng_step[TRK_FM6] & ~15) : 0;
+                for (st = 0; st < 16; st++) {
+                    int n;
+                    for (n = 0; n < FM6_CHORD_NOTES; n++)
+                        if (fp->step[base + st].note[n] != 0xffu) {
+                            bits |= 1u << st;
+                            break;
+                        }
+                }
+                lane(17, p, bits, eng_step[TRK_FM6], fp->len, base);
             }
         }
     }
@@ -4164,7 +4174,7 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         *a = "WHITE: THE BAR'S PATTERN";
         *b = "BLACK: MUTE";
     } else if (ui.view == V_MIX && cur_page() == 0) {
-        *a = "BLACK 1-5: PART";
+        *a = "BLACK 1-3: PART";
         *b = "HOME+BLK: MUTE";
     } else if (drum_mix_page() >= 0) {
         *a = "BLACK: TRACK";
@@ -4236,8 +4246,6 @@ static void draw_main(void)
             draw_303(band, ui.view == V_GEN);
         else if (is_fm6())
             draw_fm6(band);
-        else
-            draw_fm6(band);
         if (band == 1 && readout)
             draw_readout();
     }
@@ -4268,7 +4276,7 @@ static uint32_t knobs_sig(void)
     MIXIN(ui.held_step);
     MIXIN(lock_step() + 1);
     MIXIN(proj.set.palette);
-    MIXIN(ui.sel[0] | ui.sel[1] << 8);
+    MIXIN(ui.sel[0]);
     MIXIN(seq.ppat[ui.part]);
     MIXIN(ui.song_sel);
     {
@@ -5058,7 +5066,6 @@ void app_restored(void)
     seq.accent_q7 = proj.set.accent_q7;
     project_apply_io();
     engine_motion_reset();
-    engine_brk_loops();
     save_wait = 0;
     ui.dirty = 0;
     ui.song_sel = 0;
