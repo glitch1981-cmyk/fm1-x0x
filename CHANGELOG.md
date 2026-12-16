@@ -1,3 +1,9 @@
+## 2026-12-16 — remove stale mixer glide slots
+
+- The first clean three-part firmware link exposed a six-row `mix_glide` initializer still attached to the reduced three-part `MIX_PARTS` array. The compiler warned about excess initializers; the linker reported a 144-byte RAM overflow.
+- Reduced the initializer to the three live parts (909, 303, FM6). This removes exactly three unused six-control glide rows (144 bytes) and eliminates the out-of-bounds initializer rather than hiding the linker diagnostic.
+- Rebuild required to verify the RAM boundary and produce a fresh map; no claim of a successful link yet.
+
 ## 2026-12-16 — single-303 integration fixes
 
 - Updated the performance-pattern initializer and keyboard-recording lookup to the one-part 303 model.
