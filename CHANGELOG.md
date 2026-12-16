@@ -1,3 +1,9 @@
+## 2026-12-16 — correct JieLi objdump symbol parsing
+
+- Replaced the brittle regular-expression parser with token-based section detection for `.bss` and `.pool` symbol rows; JieLi/GNU symbol columns are variable-width.
+- Expanded the no-match diagnostic to include up to 30 non-empty symbol-table lines and the line count, so a format mismatch is visible in CI.
+- Fixed diagnostic line endings. Diagnostic-only: no instrument, DSP, audio-buffer, or memory-layout changes.
+
 ## 2026-12-16 — robust RAM/POOL symbol diagnostics
 
 - Made `objdump -t` symbol parsing tolerant of JieLi/GNU spacing and section variants.
