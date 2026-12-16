@@ -9,24 +9,15 @@
 #include "../seq/sequencer.h"
 #include "../seq/tb3po.h"
 #include "../seq/motion.h"
-#include "../dsp/breaks.h"
 #include "../dsp/fxbus.h"            /* FX_* param indices (the send pages) */
 
 #ifndef X0X_VERSION                     /* a release build passes its own (tools/build.py --release) */
 #define X0X_VERSION "DEV"
 #endif
 #define PROJ_MAGIC 0x50305830u           /* "0X0P" */
-#define PROJ_FORMAT 2u
+#define PROJ_FORMAT 3u
 #define PROJ_STEREO 2u
-#define PROJ_SND_REV 8u                  /* 1: the 909 SD has a DECAY pot (index 3; LEVEL.. moved up one);
-                                          * 2: the master's one-knob COMP and FILTER, the delay's TAPE;
-                                          * 3: the 909 BD has sends (REV, DLY at 8, 9; PAN moved to 10);
-                                          * 4: the 808 BD too (REV, DLY at 7, 8; PAN moved to 9);
-                                          * 5: the break's FILTER (pot 2, 64 = off; was unused, 0);
-                                          * 6: PING WIDTH (FX_DL_WIDTH; was unused, 0) replaces
-                                          *    PING-PONG's switch (FX_DL_PING): on = 127, off = 0;
-                                          * 7: the 303's drive rescaled (its DRIVE and VOLUME pots);
-                                          * 8: the sound object adds the project-owned 155-byte FM6 voice */
+#define PROJ_SND_REV 9u                  /* clean 909 + 303 + FM6 sound layout; no 808 or BREAK */
 
 typedef struct {
     uint32_t magic, format;
@@ -38,8 +29,7 @@ typedef struct {
     uint8_t stereo;                      /* the pans the sound has: 0 none (saved mono), 1 the parts', 2 the
                                           * drum voices' too (PROJ_STEREO); a load centres what is missing */
     uint8_t snd_rev;                     /* the sound's layout (PROJ_SND_REV): 0 = before the 909 SD's DECAY */
-    uint8_t midi_ch[6];                  /* each part's MIDI channel (in and out): 0 = its default (an older
-                                          * project), 1-16, 17 = OFF */
+    uint8_t midi_ch[3];                  /* 909, 303 and FM6 MIDI channels: 0 = default, 1-16, 17 = OFF */
     uint8_t out_loud;                    /* 1: the output 6 dB hotter (the codec's full scale) */
     uint8_t usb_full;                    /* 1: USB audio at full level, the MASTER knob for the FM-1's own outputs */
     uint8_t one_core;                    /* 1: the second core stays off (GLO > 2ND CORE, or after it crashed
