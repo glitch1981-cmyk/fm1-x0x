@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-16 — FM6 adapter target libc compatibility
+
+- Removed the target `<string.h>` dependency from `dsp/fm6.c`; the adapter now uses bounded byte-copy and byte-zero helpers for its fixed-size patch and state buffers.
+- The helpers use explicit volatile destination stores to prevent the freestanding target compiler from lowering these operations back into unavailable libc calls.
+- This follows the earlier `project.c` patch-copy fix. Full target build is being rerun; host DSP tests remain a separate check.
+
 ## 2026-12-16 — FM6 project patch copy and target libc compatibility
 
 - Removed the unavailable target `<string.h>` dependency from the unity-built project module; its only use was `memmove` when publishing an FM6 patch.
