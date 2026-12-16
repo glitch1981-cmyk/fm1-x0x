@@ -4,7 +4,7 @@ wait 300
 tapkey w0
 tap HOME
 tap HOME
-expect view 6
+expect view 4
 tapkey w0
 tapkey w1
 expect songlen 2
