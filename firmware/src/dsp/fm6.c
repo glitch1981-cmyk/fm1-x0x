@@ -16,7 +16,7 @@ static void fm6_bytes_zero(void *dst, uint32_t size)
 
 static void fm6_bytes_copy(void *dst, const void *src, uint32_t size)
 {
-    volatile uint8_t *d = (volatile uint8_t *)dst;
+    uint8_t *d = (uint8_t *)dst;
     const uint8_t *s = (const uint8_t *)src;
     uint32_t i;
     for (i = 0; i < size; ++i)
