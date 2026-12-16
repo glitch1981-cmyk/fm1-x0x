@@ -277,7 +277,7 @@ static void patterns_defaults(void)
 {
     int i;
     for (i = 0; i < NPAT; i++)
-        pattern_init(&proj.pat[i], 0x3B0u + (uint32_t)i * 977u, 0x5A1u + (uint32_t)i * 613u);
+        pattern_init(&proj.pat[i], 0x3B0u + (uint32_t)i * 977u);
 }
 
 /* the flash was written behind project.c's back (a restore over USB, backup.c): what it knew the objects held is gone,
