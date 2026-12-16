@@ -19,7 +19,8 @@ run() {
         echo "  ok   $name"
     else
         echo "  FAIL $name (see $OUT/$name.log)"
-        tail -15 "$OUT/$name.log" | sed 's/^/       /'
+        grep -E 'FAIL|ERROR|error:|EXPECTATIONS FAILED' "$OUT/$name.log" | tail -60 | sed 's/^/       /'
+        tail -8 "$OUT/$name.log" | sed 's/^/       /'
         FAIL=1
     fi
 }

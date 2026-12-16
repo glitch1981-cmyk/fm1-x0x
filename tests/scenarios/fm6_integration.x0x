@@ -1,0 +1,20 @@
+# FM6 integration: factory patch, live MIDI input on channel 6, then sequencer-triggered notes.
+wait 300
+turn ALGO 2
+expect part 2
+turn K1 1
+wait 100
+peakreset
+midi 95 3C 64
+wait 120
+expect peak_db_min -60
+midi 85 3C 00
+wait 100
+tap SEQ
+tapkey w0
+tapkey w4
+peakreset
+tap PLAY
+wait 1200
+expect peak_db_min -60
+tap PLAY

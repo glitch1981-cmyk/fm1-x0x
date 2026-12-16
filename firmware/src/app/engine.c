@@ -380,10 +380,9 @@ static void s_drum(void *x, int kit, int v, float vel)
 static void s_bon(void *x, int p, int note, int acc, int sl)
 {
     (void)x;
-    if (prob_skip(PART_303, 0))                  /* skipped: a rest */
-        bass303_note_off(&b303[p]);
-    else
-        bass303_note_on(&b303[p], note, acc, sl);
+    /* T_PROB is deliberately drum-track-only. Do not index the drum probability
+     * table with PART_303 (which is outside NKIT in the three-part layout). */
+    bass303_note_on(&b303[p], note, acc, sl);
 }
 static void s_boff(void *x, int p) { (void)x; bass303_note_off(&b303[p]); }
 static void s_fm6_on(void *x, int note, int velocity)
