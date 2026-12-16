@@ -80,6 +80,35 @@ static void test_upstream_voice_attack_ramp(void)
     assert(fm.voice[0].amp_left == 0);
 }
 
+static void test_retrigger_preserves_voice_state(void)
+{
+    fm6_t fm;
+    float out[7];
+    fm6_voice_slot_t *slot;
+    int32_t expected_phase;
+    uint16_t expected_gain;
+    uint8_t expected_left;
+
+    fm6_init(&fm);
+    assert(fm6_patch_factory(&fm, 0));
+    fm6_note_on(&fm, 60, 100);
+    fm6_render(&fm, out, 7);
+    slot = &fm.voice[0];
+    expected_gain = slot->amp_gain;
+    expected_left = slot->amp_left;
+    expected_phase = (int32_t)((uint32_t)slot->frame.op[0].phase +
+        (uint32_t)slot->frame.op[0].freq * slot->frame.pos);
+    assert(expected_gain > 0 && expected_left < 32);
+
+    /* Same-note retrigger reuses the active slot and preserves its ramp/phase. */
+    fm6_note_on(&fm, 60, 90);
+    assert(slot->live);
+    assert(slot->note == 60);
+    assert(slot->amp_gain == expected_gain);
+    assert(slot->amp_left == expected_left);
+    assert(slot->voice.op[0].phase == expected_phase);
+}
+
 static void test_patch_publication(void)
 {
     fm6_t fm;
@@ -103,6 +132,7 @@ int main(void)
     test_factory_and_polyphony();
     test_partition_invariance_and_note_events();
     test_upstream_voice_attack_ramp();
+    test_retrigger_preserves_voice_state();
     test_patch_publication();
     puts("FM6 six-voice part, factory patch, note events and partitioning: ok");
     return 0;
