@@ -61,8 +61,6 @@ class X0X extends AudioWorkletProcessor {
       const b = (m.bytes || []).slice(0, 64);
       new Uint8Array(this.mem.buffer, this.ex.web_sysex_in(), b.length).set(b);
       this.ex.web_sysex(b.length);
-    });
-      ex.web_slots_changed();
     }
   }
 
