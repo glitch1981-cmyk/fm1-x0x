@@ -855,6 +855,59 @@ static void test_ext_tempo_steady(void)
     printf("  external clock: a steady tempo for the effects (the clock's tempo %.1f..%.1f): checked\n", (double)lo, (double)hi);
 }
 
+/* ---- TB-3PO against schwung-tb3po: include its plugin source and call its generator */
+#ifdef REF_TB3PO
+#define move_plugin_init_v2 ref_move_plugin_init_v2
+#define slot_init_defaults ref_slot_init_defaults
+#define generate_pattern ref_generate_pattern
+#define mutate_pattern ref_mutate_pattern
+#include REF_TB3PO
+static void test_tb3po_matches_reference(void)
+{
+    int seed, len, i, same = 0, total = 0;
+    for (seed = 1; seed < 400; seed++) {
+        for (len = 8; len <= 32; len += 8) {
+            tb3po_slot_t ref;
+            bpart_t b;
+            ref_slot_init_defaults(&ref);
+            ref.length = len;
+            ref.density = (float)(30 + seed % 70) / 100.0f;
+            ref.accent = (float)(seed % 90) / 100.0f;
+            ref.slide = (float)(seed % 60) / 100.0f;
+            ref.octave_range = 1 + seed % 3;
+            ref.scale = seed % 6;
+            ref.root = seed % 12;
+            ref_generate_pattern(&ref, (uint32_t)seed * 7919u);
+            memset(&b, 0, sizeof b);
+            b.len = (uint8_t)len;
+            tb3po_defaults(&b.gen, (uint32_t)seed * 7919u);
+            b.gen.density = (uint8_t)(30 + seed % 70);
+            b.gen.accent = (uint8_t)(seed % 90);
+            b.gen.slide = (uint8_t)(seed % 60);
+            b.gen.oct_range = (uint8_t)(1 + seed % 3);
+            b.gen.scale = (uint8_t)(seed % 6);
+            b.gen.root = (uint8_t)(seed % 12);
+            tb3po_generate(&b);
+            for (i = 0; i < len; i++) {
+                int rk = ref.steps[i], gate = bstep_gate(&b.step[i]);
+                int kind = gate == G_REST ? 0 : (b.step[i].flags & BS_SLIDE) ? 3 : (b.step[i].flags & BS_ACCENT) ? 2 : 1;
+                int ok = rk == kind;
+                if (ok && kind)
+                    ok = b.step[i].note == note_for_step(&ref, i);
+                same += ok;
+                total++;
+                if (!ok && total - same < 5)
+                    printf("  seed %d len %d step %d: ref kind %d note %d, ours %d note %d\n", seed, len, i, rk,
+                           note_for_step(&ref, i), kind, b.step[i].note);
+            }
+        }
+    }
+    CHECK(same == total, "TB-3PO steps identical to schwung-tb3po: %d of %d", same, total);
+    printf("  TB-3PO vs schwung-tb3po: %d / %d steps identical over 396 seeds x 4 lengths\n", same, total);
+}
+#endif
+
+/* A host seek can deliver Stop and Continue before the next audio update. */
 static void test_transport_batch(void)
 {
     reset();
