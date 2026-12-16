@@ -38,8 +38,7 @@ tapkey b1
 expect songbar3.5 2
 # bar 2: the 303's fifth pattern (page 2, knob 2)
 turn K1 -1
-turn SELECT 1
-turn K2 3
+turn K3 3
 expect songbar2.1 5
 shot s03_song.png
 # PLAY on the SONG screen plays the song (there is no MODE); play from bar 1
