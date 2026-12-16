@@ -1484,7 +1484,7 @@ static void perf_build(void)
     for (i = 0; i < 3; i++) {
         pattern_t *p = &perf_bench[i];
         dpart_t *a = &p->drum[0];
-        pattern_init(p, 0x3B0u + 977u * (uint32_t)i, 0x5A1u + 613u * (uint32_t)i);
+        pattern_init(p, 0x3B0u + 977u * (uint32_t)i);
         tb3po_generate(&p->bass[0]);
         a->hit[DR_BD][0] = 0x1111u;
         a->hit[DR_CP][0] = 0x1010u;
@@ -2087,7 +2087,7 @@ static void kbd_rec_tick(void)                         /* each pass of the main 
         int s, len;
         if (!bp)
             continue;
-        if (!ui.rec || !seq.playing || !kbd_held_note[b] || bp != &pat_of(PART_303A + b)->bass[b]) {
+        if (!ui.rec || !seq.playing || !kbd_held_note[b] || bp != &pat_of(PART_303)->bass[b]) {
             kbd_rec_end(b);
             continue;
         }
