@@ -11,7 +11,7 @@
 typedef struct {
     fm6_voice_t voice;
     fm6_voice_frame_t frame;
-    uint32_t age;
+    uint16_t age; /* wrap-safe: only six live voices are compared */
     uint8_t note;
     uint8_t pitch;
     uint8_t velocity;
@@ -32,7 +32,7 @@ typedef struct {
     uint8_t rsv[2];
     fm6_part_clock_t clock;
     fm6_voice_slot_t voice[FM6_POLYPHONY];
-    uint32_t age;
+    uint16_t age;
 } fm6_t;
 
 void fm6_init(fm6_t *fm);
