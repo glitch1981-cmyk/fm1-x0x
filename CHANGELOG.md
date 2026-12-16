@@ -1,3 +1,9 @@
+## 2026-12-16 — robust RAM/POOL symbol diagnostics
+
+- Made `objdump -t` symbol parsing tolerant of JieLi/GNU spacing and section variants.
+- Emit a short raw-format preview when no symbols match, so the next CI failure identifies the actual toolchain output.
+- Diagnostic-only; no firmware behavior or memory ownership changes.
+
 # Changelog
 
 ## 2026-12-16 — use bundled objdump for memory symbol diagnostics
