@@ -52,7 +52,7 @@ void project_defaults(void)
     arrange_defaults();
     /* the 303 lines start empty, like the drums: OCT+ on TB-3PO (or keyboard mode) writes one */
     for (i = 0; i < NPAT; i++)
-        pattern_init(&proj.pat[i], 0x3B0u + (uint32_t)i * 977u, 0x5A1u + (uint32_t)i * 613u);
+        pattern_init(&proj.pat[i], 0x3B0u + (uint32_t)i * 977u);
 }
 
 /* how full the stream's room is, in % (GLO > ABOUT) */
