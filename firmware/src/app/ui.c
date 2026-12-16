@@ -837,6 +837,7 @@ static void build_pages(void)
                      PR(R_FM6_DIR, 0, 0, 0), PR(R_FM6_TRANS, 0, 0, 0));
             add_page("CHORD", PR(R_FM6_NOTE, 0, 0, 0), PR(R_FM6_VEL, 0, 0, 0),
                      PR(R_FM6_GATE, 0, 0, 0), NONE);
+        }
         break;
     case V_PART:                                       /* the part's sound */
         if (is_drum()) {
