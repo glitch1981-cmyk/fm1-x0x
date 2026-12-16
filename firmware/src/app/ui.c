@@ -101,8 +101,9 @@ static struct {
     uint16_t stage[ENG_PROF_N];        /* each stage's share of the CPU, x 10 (%) */
     uint16_t cps;                      /* the render's cycles per sample (cycle counter only) */
     uint8_t stall[3];                  /* fetch / read / write stall cycles, % */
-    int8_t test, phase;                /* test: PT_IDLE, a scenario 0..2, PT_DONE (when phase is 4);
-                                        * phase: 0 stop, 1 settle, 2 measure, 3 put back, 4 done */
+    int8_t test, phase;                /* scenario 0..2, PT_DONE (phase 4); phases: stop, settle,
+                                        * measure, stop/rebuild, done */
+    uint8_t abort;
     uint32_t test_t0;
     uint16_t res_load[3], res_cps[3];  /* per scenario: the render's share x 10, cycles per sample */
     uint8_t res_peak[3];
@@ -1429,11 +1430,11 @@ static void save_project(void)
 /* PERF: what the FM-1 measures of itself, a window a second: the clock (the core's cycle counter
  * against the 24 MHz timer), the audio load and its peak, dropouts, stall cycles (when switched on),
  * and each stage's share of the CPU (the engine times them: engine.h ENG_PROF_N). PERF TEST plays
- * three patterns of its own (the factory loop, all five parts, a dense worst case) on the factory
+ * three patterns of its own (the factory loop, all three parts, a dense worst case) on the factory
  * sound, 1 s to settle and 3 s measured each, and keeps the table; then it puts back the project's
  * patterns, sound, tempo, mutes, chain and song mode. The project itself is never written. */
-static const char *const PT_N[3] = {"FACTORY LOOP", "ALL FIVE", "WORST CASE"};
-static pattern_t perf_bench[3];
+static const char *const PT_N[3] = {"FACTORY LOOP", "ALL THREE", "WORST CASE"};
+static pattern_t perf_bench;
 static sound_t perf_snd;
 
 static void perf_window(int force)
@@ -1474,29 +1475,44 @@ static void perf_window(int force)
     perf.have = 1;
 }
 
-/* the test's patterns: 0 the factory loop (909 kick, clap, open hats; 303 A; the break), 1 all five,
- * 2 everything dense */
-static void perf_build(void)
+/* Build one benchmark scenario at a time. Only pattern 0 is played during PERF, so a single
+ * pattern buffer is enough; the next scenario is built after the previous one has stopped. */
+static void perf_build(int which)
 {
     /* the 909 tracks in key order: BD SD LT MT HT RS CP CH OH CR RD */
     enum { DR_BD, DR_SD, DR_LT, DR_MT, DR_HT, DR_RS, DR_CP, DR_CH, DR_OH, DR_CR, DR_RD };
-    int i;
-    for (i = 0; i < 3; i++) {
-        pattern_t *p = &perf_bench[i];
-        dpart_t *a = &p->drum[0];
-        pattern_init(p, 0x3B0u + 977u * (uint32_t)i);
-        tb3po_generate(&p->bass[0]);
-        a->hit[DR_BD][0] = 0x1111u;
-        a->hit[DR_CP][0] = 0x1010u;
-        a->hit[DR_OH][0] = 0x4444u;
-        a->accent[0] = 0x0101u;
-        if (i == 2) {
-            a->hit[DR_SD][0] = 0x1010u;
-            a->hit[DR_CH][0] = 0xFFFFu;
-            a->hit[DR_CR][0] = 0x0001u;
-            a->hit[DR_RD][0] = 0x1111u;
-            a->hit[DR_LT][0] = 0x4000u;
-            a->accent[0] = 0x1111u;
+    pattern_t *p = &perf_bench;
+    dpart_t *a = &p->drum[0];
+    int s, n;
+    pattern_init(p, 0x3B0u + 977u * (uint32_t)which);
+    tb3po_generate(&p->bass[0]);
+    a->hit[DR_BD][0] = 0x1111u;
+    a->hit[DR_CP][0] = 0x1010u;
+    a->hit[DR_OH][0] = 0x4444u;
+    a->accent[0] = 0x0101u;
+    if (which >= 1) {
+        /* A real three-part load: sparse FM6 notes over the 909 and 303. */
+        for (s = 0; s < 16; s += 4) {
+            fm6_step_t *step = &p->fm6.step[s];
+            step->note[0] = (uint8_t)(48 + s / 2);
+            step->velocity = 100;
+            step->gate = 192;
+        }
+    }
+    if (which == 2) {
+        a->hit[DR_SD][0] = 0x1010u;
+        a->hit[DR_CH][0] = 0xFFFFu;
+        a->hit[DR_CR][0] = 0x0001u;
+        a->hit[DR_RD][0] = 0x1111u;
+        a->hit[DR_LT][0] = 0x4000u;
+        a->accent[0] = 0x1111u;
+        p->fm6.len = 64;
+        for (s = 0; s < 64; s++) {
+            fm6_step_t *step = &p->fm6.step[s];
+            for (n = 0; n < FM6_CHORD_NOTES; n++)
+                step->note[n] = (uint8_t)(36 + n * 7 + (s & 7));
+            step->velocity = 115;
+            step->gate = 224;
         }
     }
 }
@@ -1531,7 +1547,7 @@ static void perf_test_start(void)
     perf.ca = seq.chain_a;
     perf.cb = seq.chain_b;
     perf.bpm = seq.bpm;
-    perf_build();
+    perf.abort = 0;
     if (seq.playing)
         seq_stop(&seq);
     perf.test = 0;
@@ -1543,8 +1559,8 @@ static void perf_test_start(void)
 static void perf_test_abort(void)
 {
     seq_stop(&seq);
+    perf.abort = 1;
     perf.phase = 3;
-    perf.test = 0;
     say("PERF TEST STOPPED", 0);
 }
 
@@ -1559,11 +1575,12 @@ static void perf_test_tick(void)
     case 0:                                           /* stopped: swap in the test's patterns and sound */
         if (seq.playing || seq.req_stop)              /* (a pending stop would cancel the start below) */
             return;
+        perf_build(perf.test);
         for (p = 0; p < NPARTS; p++) {
             seq.ppat[p] = 0;
             seq.pcue[p] = 0xFF;
         }
-        seq.pat = perf_bench;
+        seq.pat = &perf_bench;
         seq.mute = 0;
         seq.song_on = 0;
         seq_chain(&seq, 0, 0);
@@ -1581,7 +1598,7 @@ static void perf_test_tick(void)
             perf_test_abort();
             return;
         }
-        if (now - perf.test_t0 >= 1000u && seq.ppat[PART_909] == perf.test) {
+        if (now - perf.test_t0 >= 1000u && seq.ppat[PART_909] == 0) {
             perf_window(1);
             perf.phase = 2;
             perf.test_t0 = now;
@@ -1601,26 +1618,34 @@ static void perf_test_tick(void)
             perf.res_load[perf.test] = (uint16_t)sum;
             perf.res_peak[perf.test] = perf.peak;
             perf.res_cps[perf.test] = perf.cps;
-            if (++perf.test < 3) {
-                seq_cue(&seq, perf.test);
-                perf.phase = 1;
-                perf.test_t0 = now;
-            } else {
-                seq_stop(&seq);
-                perf.phase = 3;
-            }
+            ++perf.test;
+            seq_stop(&seq);
+            perf.phase = 3;
+            perf.test_t0 = now;
         }
         break;
-    default:                                          /* put everything back once stopped */
+    default:                                          /* stop before rebuilding the next pattern */
         if (seq.playing || seq.req_stop)
             return;
-        perf_restore();
-        perf.phase = 4;
-        if (perf.test == 3) {
+        if (perf.abort) {
+            perf_restore();
+            perf.phase = 4;
+            perf.test = PT_IDLE;
+            perf.abort = 0;
+        } else if (perf.test < 3) {
+            perf_build(perf.test);
+            for (p = 0; p < NPARTS; p++) {
+                seq.ppat[p] = 0;
+                seq.pcue[p] = 0xFF;
+            }
+            seq_start(&seq);
+            perf.phase = 1;
+            perf.test_t0 = now;
+        } else {
+            perf_restore();
+            perf.phase = 4;
             perf.test = PT_DONE;
             say("PERF TEST DONE", 0);
-        } else {
-            perf.test = PT_IDLE;
         }
         break;
     }
