@@ -28,8 +28,12 @@ static const fm6_voice_tables_t FM6_TABLES = {
     FM6_FREQ_R, FM6_PENV_UNIT, FM6_AMS_C0, FM6_AMS_K
 };
 static const int32_t FM6_ZERO_DT[6] = {0, 0, 0, 0, 0, 0};
-/* Felucca-Engines VOICE_FS=24000 with a full Q15 amp ramp, converted from Q24 to X0X float. */
-static const float FM6_OUTPUT_SCALE = 24000.0f / (67108864.0f * 32768.0f);
+/* The upstream voice mixer multiplies Q24 operator output by a 0..23999
+ * amplitude ramp, then shifts by 26. Keep that ramp per voice in FM6 units. */
+static const float FM6_OUTPUT_SCALE = 1.0f / (67108864.0f * 32768.0f);
+#define FM6_AMP_FULL 23999u
+#define FM6_AMP_STEP 749u
+#define FM6_AMP_SAMPLES 32u
 
 static const uint8_t FM6_OP_MAX[21] = {
     99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99,
@@ -150,6 +154,10 @@ void fm6_note_on(fm6_t *fm, uint8_t note, uint8_t velocity)
     slot->velocity = velocity;
     slot->held = 1;
     slot->live = 1;
+    /* Felucca's ownenv path ramps amp0 -> amp1 over one 32-sample block.
+     * Its per-sample increment is (mulq15(32767, 24000) >> 5) = 749. */
+    slot->amp_gain = 0;
+    slot->amp_left = FM6_AMP_SAMPLES;
     slot->age = ++fm->age;
 
     /* Felucca's LFO key sync is part-wide; unaffected voices keep their own
@@ -238,7 +246,14 @@ void fm6_render(fm6_t *fm, float *mono, uint32_t samples)
             for (j = 0; j < rendered; ++j) {
                 int32_t x = scratch[j] - slot->voice.dc;
                 slot->voice.dc += x >> 10;
-                mono[done + j] += (float)x * FM6_OUTPUT_SCALE;
+                if (slot->amp_left) {
+                    slot->amp_gain = (uint16_t)(slot->amp_gain + FM6_AMP_STEP);
+                    --slot->amp_left;
+                } else if (slot->amp_gain < FM6_AMP_FULL) {
+                    /* The next upstream control block starts at full amp0. */
+                    slot->amp_gain = FM6_AMP_FULL;
+                }
+                mono[done + j] += (float)x * (float)slot->amp_gain * FM6_OUTPUT_SCALE;
             }
             if (!slot->held && !slot->frame.active &&
                 fm6_voice_done(&slot->voice, fm->patch,
