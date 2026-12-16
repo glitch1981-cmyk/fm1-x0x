@@ -7,8 +7,6 @@
                               (words.js, words/ below, and fm1-reader's voice in emu/reader/)
   install/index.html          the web installer (web/x0x_installer.html, with fm1pkg.js, fm1ota.js
                               and the package's metadata inlined; Chrome or Edge, Web MIDI)
-  breaks/index.html           your own break loops onto the FM-1 (web/x0x_breaks.html with
-                              x0x_breaks.js inlined; Chrome or Edge, Web MIDI)
   backup/index.html           the project to a file and back (web/backup/index.html; Chrome or Edge, Web MIDI)
   manual/index.html, img/     the manual (tools/manual_html.py, from docs/MANUAL.md)
   manual-ja/index.html        its Japanese translation (docs/MANUAL-ja.md; the manual's img/)
@@ -39,7 +37,7 @@ LANDING = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>X0X for the FM-1</title>
-<meta name="description" content="X0X is groovebox firmware for the M-VAVE FM-1, with a 909, an 808, two 303s and a breakbeat player.">
+<meta name="description" content="X0X is groovebox firmware for the M-VAVE FM-1, with a 909, one 303 and a six-voice FM synthesizer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
@@ -77,9 +75,9 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 <body>
 <main>
 <h1>X0X</h1>
-<p class="lede">X0X is groovebox firmware for the M-VAVE FM-1. It plays a 909, an 808, two 303s and a
-breakbeat player, all at once, and TB-3PO writes 303 lines for you. Write patterns, arrange them into a song
-and record your knob moves.</p>
+<p class="lede">X0X is groovebox firmware for the M-VAVE FM-1. It plays a 909, one 303 and a six-voice FM6
+synthesizer, and TB-3PO writes 303 lines for you. Write patterns, arrange them into a song and
+record your knob moves.</p>
 <div class="video"><iframe src="https://www.youtube-nocookie.com/embed/cZLYrZaLDUk" title="X0X running on the FM-1"
   allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe></div>
 <div class="status">X0X installs and uninstalls the way Felucca does, and the installer can put M-VAVE's own firmware back. You
@@ -88,7 +86,6 @@ install it at your own risk.</div>
   <a href="emu/"><strong>Try it in the browser</strong><span>Listen right here, and play it with a mouse, a touch screen or the keyboard. It runs the same code as the FM-1, so you don't need one.</span></a>
   <div class="card"><strong><a href="install/">Install v__VERSION__</a> <a class="new" href="new/">What's new?</a></strong><span>Connect your FM-1 by USB and install from Chrome or Edge. There's nothing to install on your computer.</span></div>
   <a href="manual/"><strong>Manual</strong><span>Make your first beat, a second pattern and a song, then look up the rest.</span></a>
-  <a href="breaks/"><strong>Your own breaks</strong><span>Drop in your own loops and send them to the BREAK part from Chrome or Edge.</span></a>
   <a href="backup/"><strong>Back up your project</strong><span>Save your project to a file and load it back later. You can keep as many as you like.</span></a>
   <a href="https://charlesvestal.github.io/fm1-reader/"><strong>Screen reader</strong><span>Hear what the screen shows, in the page's own voice or through your own screen reader.</span></a>
   <a href="firmware/__PKG__"><strong>Download __PKG__</strong><span>For the command-line installer: <code>python3 tools/fm1_install.py __PKG__</code></span></a>
@@ -114,7 +111,7 @@ def main(pkg, version, out):
     name = f"x0x-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
     if out.exists():
         shutil.rmtree(out)
-    for d in ("install", "manual", "firmware", "breaks", "backup", "new"):
+    for d in ("install", "manual", "firmware", "backup", "new"):
         (out / d).mkdir(parents=True)
     shutil.copy(pkg, out / "firmware" / name)
     # the installer
@@ -126,12 +123,6 @@ def main(pkg, version, out):
         if page.count(mark) != 1:
             raise SystemExit(f"x0x_installer.html must contain {mark} once")
     (out / "install" / "index.html").write_text(page.replace("/*LIB*/", lib).replace("/*META*/", meta), encoding="utf-8")
-    # the break loop uploader
-    page = (SRC / "web" / "x0x_breaks.html").read_text(encoding="utf-8")
-    if page.count("/*LIB*/") != 1:
-        raise SystemExit("x0x_breaks.html must contain /*LIB*/ once")
-    lib = strip_module((SRC / "web" / "x0x_breaks.js").read_text(encoding="utf-8"))
-    (out / "breaks" / "index.html").write_text(page.replace("/*LIB*/", lib), encoding="utf-8")
     # the backup page (self-contained)
     shutil.copy(SRC / "web" / "backup" / "index.html", out / "backup" / "index.html")
     # the manual (a complete page; its images beside it)
@@ -166,7 +157,7 @@ def main(pkg, version, out):
         '<h1>The screen reader has moved</h1>\n<p>It is now at <a href="https://charlesvestal.github.io/fm1-reader/">'
         'charlesvestal.github.io/fm1-reader</a>.</p>\n</main>\n</body>\n</html>\n', encoding="utf-8")
     (out / ".nojekyll").write_text("")
-    print(f"site: {out}: index.html, install/ ({product}), manual/, breaks/, backup/, new/, firmware/{name} ({len(raw)} B)")
+    print(f"site: {out}: index.html, install/ ({product}), manual/, backup/, new/, firmware/{name} ({len(raw)} B)")
 
 
 if __name__ == "__main__":
