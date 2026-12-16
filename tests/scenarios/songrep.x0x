@@ -10,7 +10,7 @@ tapkey w1
 expect songlen 2
 turn K1 -5
 turn SELECT 1
-turn K4 2
+turn K2 2
 expect songbar1.0 1
 expect songon 1
 turn K1 -5

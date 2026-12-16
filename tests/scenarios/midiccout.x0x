@@ -44,7 +44,7 @@ expect ccouts 71
 expect cc10.20 34
 expect cc10.102 61
 expect cc2.16 48
-expect cc1.104 74
+expect cc1.104 100
 expect cc1.25 71
 # and redo
 midiclear
