@@ -706,10 +706,10 @@ static int expect(const char *what, const char *val)
         got = proj.arr.song.len;
     else if (!strcmp(what, "songpos"))
         got = seq.song_pos + 1;
-    else if (!strncmp(what, "songbar", 7)) {       /* songbarK.P: bar K (1-based) part P's pattern, 1-based; P 5 = mutes */
+    else if (!strncmp(what, "songbar", 7)) {       /* songbarK.P: bar K (1-based) part P's pattern, 1-based; P 5 = mutes, P 6 = repeats */
         int k, q;
         sscanf(what, "songbar%d.%d", &k, &q);
-        got = q < NPARTS ? proj.arr.song.bar[k - 1].pat[q] + 1 : proj.arr.song.bar[k - 1].mute;
+        got = q < NPARTS ? proj.arr.song.bar[k - 1].pat[q] + 1 : q == 5 ? proj.arr.song.bar[k - 1].mute : q == 6 ? proj.arr.song.bar[k - 1].repeat : -1;
     } else if (!strcmp(what, "lanes"))
         got = motion_count(proj.arr.lane);
     else if (!strncmp(what, "motion", 6)) {        /* motionT.V.I: what that knob's lane plays now (-1 none) */

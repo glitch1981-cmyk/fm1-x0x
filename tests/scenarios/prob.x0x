@@ -39,5 +39,5 @@ tapkey w4
 key w4 down
 turn SELECT -4
 key w4 up
-expect laneval5.16.0.4 80
+expect laneval5.32.0.4 80
 expect gate0.4 1

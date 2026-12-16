@@ -25,7 +25,7 @@ tapkey w0
 expect ppat1 1
 # SONG (HOME again): white keys write bars 1, 2, 1
 tap HOME
-expect view 4
+expect view 6
 tapkey w0
 tapkey w1
 tapkey w0
