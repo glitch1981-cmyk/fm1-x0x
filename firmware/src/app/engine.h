@@ -21,7 +21,7 @@
 
 enum { T_909, T_303, T_FX, T_MIX, T_MST, NTARGETS };
 #define T_PROB NTARGETS                /* a lane's pseudo-target: a step's chance, 5..100 % (not in sound_t);
-                                        * voice = part << 4 | drum track (0 on the 303s and the break) */
+                                        * voice = part << 4 | drum track (0 on the 303 and FM6) */
 enum { PART_909, PART_303, PART_FM6, NPARTS };
 #define MIX_PARTS NPARTS
 #define MIX_FM6 PART_FM6
