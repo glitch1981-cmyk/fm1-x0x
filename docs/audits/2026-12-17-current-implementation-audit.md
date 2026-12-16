@@ -1,46 +1,78 @@
-# Current FM1-X0X implementation audit
+# Current FM1-X0X FM6 implementation audit
 
 Date: 2026-12-17
 Repository: glitch1981-cmyk/fm1-x0x
 Branch reviewed: work
-Reviewed head: 8040b96258a6db0e6dc7d2ff391e098358f79334
+Reviewed head: af6ed78931345eb51b3acfbb6966d7edb5251887
+Upstream reference: hugelton/Felucca main at f5b8b5d84fa322ec662f8918d78701a7366345d9
 
 ## Verdict
 
-The current implementation must not be treated as a working FM-1 instrument. A successful firmware build is not functional acceptance. The user's physical-device report (FM6 dirty/distorted; controls and sequencer inconvenient) remains unresolved.
+The user's physical-device report remains the acceptance result: FM6 sounded dirty/distorted and the controls were inconvenient. A successful compile or isolated DSP unit test is not hardware acceptance. Do not issue another install package until the FM6 signal path is measured and the engine behavior is validated against the pinned upstream reference.
 
-## Confirmed source-level defects / gaps
+## Correction to the previous audit
 
-### 1. FM6 mixer level is omitted from factory defaults
+### FM6 mixer default is NOT omitted
 
-In firmware/src/app/engine.c, engine_sound_defaults() zeroes the complete sound_t and explicitly sets the 909 and 303 mixer levels, but does not set s->v[T_MIX][PART_FM6][MX_LEVEL]. The resulting default is zero. engine_apply_sound() queues every mixer parameter, and render_sub() multiplies fm6_buf by mix_level[MIX_FM6]. Therefore the default project mutes FM6 at the part mixer unless the user raises its level manually.
+The earlier claim that FM6 defaults to a zero part level was incorrect. `engine_sound_defaults()` first iterates all `T_MIX` voices and all `MX_NPARAMS`; `engine_param(T_MIX, v, MX_LEVEL)` returns `MIX_P[MX_LEVEL].def == 100`. The later explicit overrides change only 909 to 75 and 303 to 74. FM6 therefore remains at 100. No mixer-default code change is justified.
 
-This is a concrete initialization bug, not a hypothesis. Add a regression test that calls engine_sound_defaults() and asserts the FM6 mix level is intentionally nonzero, then verifies the applied level reaches the FM6 dry path.
+## Confirmed FM6 integration gaps
 
-### 2. FM6 is not the complete Felucca engine port
+### 1. The upstream FM6 macro layer is missing
 
-Current firmware/src/dsp/fm6.c plus fm6_voice*.h/fm6_lfo.h/fm6_part_clock.h is a custom adapter. Upstream firmware/src/eng_fm6.c is a complete engine wrapper around fm6_core.c and owns patch macros, voice lifecycle, note pitch/modulation, LFO cadence, and output ramp. Current X0X code has not yet established sample-for-sample equivalence with that complete path.
+Pinned upstream `firmware/src/eng_fm6.c` documents and implements eight controls over the 155-byte patch:
+- ALG: algorithm override
+- FB: feedback offset
+- MLVL: modulator level offset
+- MRAT: modulator coarse-ratio offset
+- MEG: modulator envelope-rate offset
+- VMOD: modulator velocity-sensitivity offset
+- DTUN: carrier spread
+- SLOT: factory / own / bank patch selection
 
-The current adapter passes zero detune and zero modulator level to fm6_voice_frame_begin(), and exposes patch/factory selection but not the original engine's eight FM6 macro controls (ALG, FB, MLVL, MRAT, MEG, VMOD, DTUN, SLOT). Some of these are intentionally not yet mapped, but the result is functionally incomplete compared with upstream.
+The current X0X adapter `firmware/src/dsp/fm6.c` only copies/sanitizes the patch and renders voices. `fm6_begin_voice_frame()` always passes a zero detune array and zero modulator-level offset. The engine/UI currently expose factory patch selection but do not implement the full upstream macro layer. This is a confirmed functional mismatch, not yet proven to be the cause of the reported distortion.
 
-### 3. Output conversion remains unverified
+### 2. Voice lifecycle and control cadence differ from upstream
 
-firmware/src/dsp/fm6.c hardcodes FM6_OUTPUT_SCALE using VOICE_FS=24000 and converts the internal Q24 render to float. The X0X audio engine runs at FS=44100. This conversion and the frequency/table-rate assumptions have not been validated against an upstream golden render at the actual target sample rate. Do not adjust the scalar by ear; establish the source integer range and compare buffers.
+Upstream's engine wrapper owns per-part macro-derived effective patches, a part LFO updated once per audio block, note lifecycle, pitch/modulation inputs, voice amplitude ramp and DC blocking. X0X has a custom adapter with its own 32-sample frame scheduler and part clock. Existing tests establish selected local invariants (chunk partitioning, voice allocation, patch publication), but do not establish equivalence to upstream output.
 
-### 4. Sequencer has not been rebased on Felucca
+The next comparison must use the same patch, note, velocity, note-on/off sample positions, sample rate and render length, then compare raw samples and metrics (peak, RMS, DC, clipping). Preserve the original behavior unless a target-specific adaptation is measured and documented.
 
-firmware/src/seq/sequencer.c is still the X0X-specific scheduler. It is not upstream Felucca seq.c and has not yet been validated against Felucca's transport/event semantics. Existing host tests cover selected cases, not full timing equivalence, sample offsets, gate/tie/retrigger interactions, and physical control workflow.
+### 3. Output scaling and distortion source remain unresolved
 
-## CI / branch state
+X0X converts the FM6 Q24 render to float in `fm6_render()`, then sums it into the part mix, shared FX, master processing and 24-bit codec conversion. The current scalar is derived from Felucca's `VOICE_FS=24000`, but no golden-buffer comparison has validated the complete conversion against upstream's integer voice output and X0X's float mix convention.
 
-The branch head is 8040b962 (documentation-only commit). The latest successful firmware workflow found for branch work was run 49883628128 on commit 10864704, not on the reviewed head. The current head has not been shown to have a fresh firmware package build. Even that earlier green build did not validate audio quality on hardware.
+Trace and measure these points independently:
+1. each operator output and algorithm bus;
+2. each voice sum and six-voice polyphonic sum;
+3. DC blocker and Q24-to-float conversion;
+4. part level/pan/sends;
+5. FX and master compressor/limiter;
+6. final clamp and 24-bit codec conversion.
 
-## Next required work
+Do not change the output scalar, mixer level, or master gain by ear. Identify the first stage where the waveform exceeds its expected range or diverges from the reference.
 
-1. Add the missing FM6 default mixer level and a host regression test.
-2. Build a host golden-reference harness using the pinned upstream Felucca fm6_core.c + eng_fm6.c behavior; compare waveforms, peak/RMS/DC, and clipping for factory patches and all 32 algorithms.
-3. Confirm exact FM1 audio sample rate and upstream voice-rate assumptions; trace operator -> voice -> poly sum -> part mixer -> FX/master -> codec.
-4. Only after the FM6 engine matches, port Felucca transport/event scheduling semantics into the X0X three-part model and test note offsets, gates, ties, retriggers, swing, start/stop, and external clock.
-5. Keep 808, Break, and the removed second 303 out; do not change the remaining 909/303 while diagnosing FM6.
+### 4. Existing tests are not an FM6 reference test
 
-No new firmware release until these gates pass.
+`tests/host/fm6_engine_test.c` checks local polyphony, finite output, chunk partition invariance, note events and patch publication. It does not render the pinned upstream engine or assert reference waveforms. The wiring test checks integration tokens, not audio correctness. A dedicated upstream-vs-X0X golden harness is required.
+
+## Existing X0X signal path
+
+In `engine.c`, FM6 renders to `fm6_buf`; the part's level/pan glides feed dry L/R, and the part sends feed the shared reverb/delay bus. `fxbus_process_st()` feeds `master_process_st()`; the final stage clamps float output and converts it to 24-bit integer samples. The FM6 part's default level is 100 and is initialized to unity by the square-law mixer mapping.
+
+## Sequencer and UI scope
+
+The current sequencer remains X0X-specific. Do not rewrite it while diagnosing FM6 unless an FM6 event-timing defect is demonstrated. Preserve the working TR-909 and single 303 paths.
+
+The XOX UI cleanup plan is recorded separately in `docs/plans/2026-12-17-xox-fm1-interface.md`. UI changes should focus on making FM6 patch/algorithm/feedback and the four primary live controls visible and direct, while retaining the existing 909 and 303 workflows.
+
+## Required work order
+
+1. Pin and document the upstream Felucca commit (f5b8b5d84fa322ec662f8918d78701a7366345d) used for comparison.
+2. Build a host reference harness for upstream `eng_fm6.c` + `fm6_core.c` and X0X `fm6.c`; compare matching factory patches, all 32 algorithms, notes, velocity, release and polyphony.
+3. Trace the complete audio conversion/mix/FX/master chain and locate the first numerical divergence or clipping stage.
+4. Port the upstream FM6 macro semantics and lifecycle where they materially affect sound/control; adapt only the platform boundary and arbitrary render spans.
+5. Add regression tests for every corrected behavior and run the complete host suite plus target build.
+6. Only then produce a new install package for the user's physical FM-1 test.
+
+No claim of physical hardware testing is made by this audit.
