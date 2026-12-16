@@ -76,3 +76,30 @@ The XOX UI cleanup plan is recorded separately in `docs/plans/2026-12-17-xox-fm1
 6. Only then produce a new install package for the user's physical FM-1 test.
 
 No claim of physical hardware testing is made by this audit.
+
+
+## Additional critical mismatch found during follow-up
+
+### 5. FM6 per-voice amplitude ramp is absent in X0X
+
+The pinned upstream wrapper applies a per-voice amplitude envelope/ramp to every 32-sample block:
+- `a = mulq15(m->amp0, k)`
+- `da = (mulq15(m->amp1, k) - a) >> FM6_LG_N`
+- each sample advances `a` and accumulates `(bus[i] - dc) * a >> 26`.
+
+The X0X adapter's `fm6_render()` instead accumulates each voice as `(float)x * FM6_OUTPUT_SCALE` with a constant scale. There is no equivalent of upstream `m->amp0` / `m->amp1` in the X0X voice slot or frame. Velocity currently affects operator envelope scaling, but that is not equivalent to the upstream voice amplitude ramp, which also handles the shared voice envelope, note lifecycle transitions and the engine's level contract.
+
+This is a confirmed behavioral mismatch and a priority for the reference harness. Do not simply add a guessed gain multiplier: determine what the X0X note/event model provides for note attack/release and map the upstream amp ramp semantics explicitly. Verify single-note and six-note peak/RMS against upstream.
+
+### 6. The eight FM6 macros are not connected to the X0X engine contract
+
+The current X0X public interface only publishes/copies a 155-byte patch and selects factory patches. Its sound structure stores that patch, but the current engine interface has no persistent macro state corresponding to Felucca's E0..E7 contract. The UI therefore cannot provide equivalent ALG/FB/MLVL/MRAT/MEG/VMOD/DTUN/SLOT controls merely by exposing more patch bytes.
+
+Porting the macros requires a deliberate persisted control structure (including defaults and project serialization compatibility), an audio-safe publication mechanism, and mapping to the existing four live encoders/pages. Do not overload patch bytes or silently change existing project layouts.
+
+## Updated immediate priorities
+
+1. Golden render comparison including per-voice amplitude ramp, not just raw operator core.
+2. Establish how X0X note events encode velocity, release, retrigger and voice stealing; map upstream amp ramp and note lifecycle to that contract.
+3. Compare 1-voice and 6-voice output at matched patches/notes, measuring peak/RMS/DC and clipping at every stage.
+4. Only then add macro state and UI controls with backward-compatible project defaults.
