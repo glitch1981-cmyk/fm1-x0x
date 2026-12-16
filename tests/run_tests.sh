@@ -113,7 +113,7 @@ run host-build sh host/build_host.sh
 # back in unchanged (after the host build: the engine needs its generated tables)
 ENG_U="$(echo firmware/src/dsp/drum909.c firmware/src/dsp/bass303.c \
     firmware/src/dsp/fxbus.c firmware/src/dsp/master.c firmware/src/seq/sequencer.c firmware/src/seq/tb3po.c \
-    firmware/src/seq/pattern.c firmware/src/seq/motion.c firmware/src/app/engine.c)"
+    firmware/src/seq/pattern.c firmware/src/seq/motion.c firmware/src/app/engine.c firmware/src/dsp/fm6.c)"
 run midicc sh -c "$CC -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -DX0X_HOST \
     -Ifirmware/src -Ifirmware/src/dsp -Ibuild/gen -o $OUT/midicc_test tests/host/midicc_test.c $ENG_U -lm && $OUT/midicc_test"
 if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then   # the browser build, when it can be built
