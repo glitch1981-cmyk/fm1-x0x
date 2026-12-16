@@ -10,8 +10,8 @@ tapkey b2
 turn K2 30
 wait 1200
 shot s02_panned.png
-expect sound5.0.3 24
-expect sound5.2.3 94
+expect sound3.0.3 24
+expect sound3.2.3 94
 # a drum voice's PAN: the 909's kick, knob 2 of MIX's 909 MIX page (the black keys pick the track)
 tap LFO
 expect part 0

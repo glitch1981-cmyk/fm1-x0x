@@ -47,7 +47,7 @@ wait 300
 shot s01_home.png
 tap LFO
 shot s02_mix_comp.png
-expect sound6.0.1 4
+expect sound4.0.1 4
 turn K2 -55
 shot s03_filter_sweep.png
 turn K2 55
@@ -80,5 +80,5 @@ wait 3000
 tap PLAY
 wait 2500
 wavstop
-expect sound6.0.1 4
+expect sound4.0.1 4
 expect peak_db_min -24

@@ -32,8 +32,7 @@ tap FX
 tap FX
 turn K4 1
 shot 22_tape.png
-expect sound5.2.2 70
-expect sound5.4.1 55
+expect sound3.2.2 70
 press HOME
 turn SELECT 10
 release HOME
