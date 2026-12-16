@@ -113,6 +113,19 @@ def tc(tool, *args):
     r = subprocess.run(cmd, cwd=SRC, capture_output=True, text=True)
     if r.returncode:
         sys.stderr.write(r.stdout + r.stderr)
+        # GNU ld writes a useful map even when a memory region overflows. Keep
+        # the largest RAM/POOL input sections visible in CI so memory failures
+        # can be fixed by ownership, not by guessing at individual buffers.
+        if tool.endswith("/ld") and (OUT / "x0x.map").exists():
+            rows = []
+            for line in (OUT / "x0x.map").read_text(errors="replace").splitlines():
+                m = re.match(r"^\\s+\\.(bss|pool)(?:\\.[^\\s]+)?\\s+0x[0-9a-fA-F]+\\s+0x([0-9a-fA-F]+)\\s+(.+)$", line)
+                if m:
+                    rows.append((int(m.group(2), 16), m.group(1), m.group(3).strip()))
+            if rows:
+                sys.stderr.write("largest RAM/POOL map contributions:\\n")
+                for size, section, owner in sorted(rows, reverse=True)[:40]:
+                    sys.stderr.write(f"  {section:4s} {size:7d} B  {owner}\\n")
         raise SystemExit(f"build: {tool} failed")
     if r.stderr.strip():
         sys.stderr.write(r.stderr)
@@ -244,7 +257,8 @@ def build_app():
     elf = OUT / "x0x.elf"
     # unreferenced functions (each in its own section: -ffunction-sections) are dropped: the DSP keeps
     # mono reference paths for the host tests that the firmware no longer calls
-    tc("pi32v2/bin/ld", "--gc-sections", "-e", "_start", "-T", FW / "app.ld", *objs, "-o", elf)
+    tc("pi32v2/bin/ld", "--gc-sections", "-Map", OUT / "x0x.map",
+       "-e", "_start", "-T", FW / "app.ld", *objs, "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin"):
         (OUT / sect).unlink(missing_ok=True)
     *_, syms, dis, rt = tc_all(("common/bin/objcopy", "-O", "binary", "-j", ".text", elf, OUT / "text.bin"),
