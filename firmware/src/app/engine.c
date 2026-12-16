@@ -477,7 +477,7 @@ int engine_cc_chan(int role) { return role < NPARTS ? seq.ch[role] : cc_mix; }
 int engine_cc_param(int role, int cc, int *t, int *v, int *i)
 {
     uint32_t k;
-    int p = -1, kit;
+    int p = -1;
     *v = 0;
     if (role < NPARTS)
         for (k = 0; k < MX_NPARAMS; k++)
@@ -489,7 +489,6 @@ int engine_cc_param(int role, int cc, int *t, int *v, int *i)
             }
     switch (role) {
     case PART_909:
-        kit = 0;
         *t = T_909;
         if (cc == 12) {
             *v = NDRUM;
@@ -541,10 +540,9 @@ int engine_cc_of(int t, int v, int i, int *role)
         *role = PART_303;
         return i >= 0 && i < BASS303_NPARAMS ? BASS_CC[i] : -1;
     case T_909: {
-        int kit = 0;
-        *role = kit;
+        *role = PART_909;
         if (v == NDRUM)
-            return i == KIT_ACCENT[kit] ? 12 : -1;
+            return i == KIT_ACCENT ? 12 : -1;
         if (v < 0 || v >= NDRUM)
             return -1;
         for (k = 0; k < 3; k++)
@@ -814,7 +812,7 @@ volatile uint32_t eng_dbg_wait, eng_dbg_nsub;  /* 24 MHz ticks waiting for core 
 
 /* the mix of one stretch between two events: dry left and right, the reverb and delay sends;
  * t0..tr the 808's scratch, kbuf the break's, mono the 909's kit send */
-static float dry_l[256], dry_r[256], rev[256], dly[256], t0[256], t1[256], t2[256], tr[256], kbuf[256], mono[256];
+static float dry_l[256], dry_r[256], rev[256], dly[256], mono[256];
 
 /* a glide applied in place to a buffer that started at zero: buf * c is 0 + buf * c exactly, so this
  * is add_glide(zeros, buf) to the bit (the same steps of c) */
@@ -934,7 +932,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
         {
             PROF_T(pt);
             seq_advance(&seq, k, &SINK);
-            PROF_ADD(7, pt);
+            PROF_ADD(PR_SEQ, pt);
         }
         done += k;
     }
