@@ -82,7 +82,7 @@ static void fm6_begin_voice_frame(fm6_t *fm, fm6_voice_slot_t *slot)
 void fm6_init(fm6_t *fm)
 {
     uint32_t i;
-    fm6_bytes_zero(fm, 0, sizeof(*fm));
+    fm6_bytes_zero(fm, sizeof(*fm));
     fm6_bytes_copy(fm->patch, FM6_INIT_VOICE, FM6_FP_SIZE);
     fm6_bytes_copy(fm->patch_buf[0], FM6_INIT_VOICE, FM6_FP_SIZE);
     fm6_bytes_copy(fm->patch_buf[1], FM6_INIT_VOICE, FM6_FP_SIZE);
