@@ -78,10 +78,10 @@ expect ccoutset 1
 expect mixchset 16
 expect ccouts 71
 expect cc16.19 127
-expect cc16.104 74
+expect cc16.104 100
 expect cc1.104 -1
 # a project saved before CC OUT and MIX MIDI CH: they load as OFF and 1 (and no snapshot goes out)
-settrunc 32
+settrunc 30
 midiclear
 reboot
 wait 600

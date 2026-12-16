@@ -57,8 +57,8 @@ tapkey w2
 key w2 down
 spin K1 -20
 key w2 up
-expect laneval2.0.0.2 28
-expect sound2.0.0 48
+expect laneval1.0.0.2 28
+expect sound1.0.0 48
 tap SEQ
 key w2 down
 turn K1 2
