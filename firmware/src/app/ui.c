@@ -3408,7 +3408,7 @@ static void draw_header(void)
             cv_text(x + 2, vc(&FONT_S, 1, 17), &FONT_S, b, (ui.frame & 16u) ? C_WHITE : C_GRAY);
         } else if (seq.chain_a != seq.chain_b && !seq.song_on) {
             cv_text(x + 3, vc(&FONT_XS, 1, 17), &FONT_XS, "CHN", C_AMB);
-        } else if (steps_view() && steps_len() > 16) {   /* the 16 steps the keys show */
+        } else if (steps_view() && (steps_len() > 16 || ui.spage > 0)) {   /* the 16 steps the keys show */
             put_i(put_s(put_i(b, ui.spage * 16 + 1), "-"), ui.spage * 16 + 16);
             cv_text(x + 4, vc(&FONT_XS, 1, 17), &FONT_XS, b, C_GRAY);
         }
@@ -3461,22 +3461,24 @@ static void draw_drum(int band)
         cv_text(5, vc(&FONT_XS, y - 1, DROW - 1), &FONT_XS, nm, sel ? C_BLACK : muted ? C_LINE : v < NDRUM ? C_GRAY : C_WHITE);
         for (c = 0; c < 16; c++) {
             int s = step_of(c), x = col_x(c), hit = s < NSTEPS && sm_get(bits, s);
-            if (s >= len) {
+            int active = s < len;
+            if (!active && !hit) {
                 cv_rect(x + 5, y + 3, 2, 2, C_LINE);
                 continue;
             }
             if (v == NDRUM) {                          /* the accent row: white marks */
                 if (hit)
-                    box(x + 2, y + 1, 8, 6, C_WHITE);
+                    box(x + 2, y + 1, 8, 6, active ? C_WHITE : C_DIM);
                 else
                     rbox(x + 2, y + 3, 8, 2, 1, C_LINE);
                 continue;
             }
-            box(x, y, 12, DROW - 2, hit ? (muted ? C_DIM : sel ? col : on_dim) : (s == ph ? C_DIM : C_LINE));
+            box(x, y, 12, DROW - 2, hit ? (!active ? dim(col, 4) : muted ? C_DIM : sel ? col : on_dim)
+                                          : (s == ph ? C_DIM : C_LINE));
             if (hit && s == ph)
                 box(x + 2, y + 2, 8, DROW - 6, C_WHITE);
             if (hit && sel && ((lmarks >> c) & 1u))      /* the step's own values (p-locks): a notch */
-                cv_rect(x + 8, y + 1, 3, 3, C_BLACK);
+                cv_rect(x + 8, y + 1, 3, 3, active ? C_BLACK : C_DIM);
         }
     }
     if (ui.cursor / 16u == ui.spage) {
@@ -3647,22 +3649,24 @@ static void draw_fm6(int band)
                     ++n;
                 }
             }
-            if (step >= fp->len) {
+            int active = step < fp->len;
+            if (!active && !n) {
                 cv_rect(x + 4, 10, 4, 3, C_LINE);
                 continue;
             }
             if (step == ui.cursor)
                 box(x, 3, 12, 24, col);
             else
-                box(x, 3, 12, 24, step == ph ? C_DIM : C_LINE);
+                box(x, 3, 12, 24, step == ph ? C_DIM : active ? C_LINE : dim(C_LINE, 4));
             if (step == ui.cursor)
                 frame(x - 1, 2, 14, 26, C_WHITE);
             if (n) {
                 q = put_i(q, root);
                 *q = 0;
-                text_c(x + 6, 10, &FONT_XS, t, step == ui.fm6_step ? C_BLACK : C_WHITE);
+                text_c(x + 6, 10, &FONT_XS, t, !active ? C_DIM : step == ui.fm6_step ? C_BLACK : C_WHITE);
                 text_c(x + 6, 20, &FONT_XS, n == 1 ? "1" : n == 2 ? "2" : n == 3 ? "3" :
-                       n == 4 ? "4" : n == 5 ? "5" : "6", step == ui.fm6_step ? C_BLACK : C_WHITE);
+                       n == 4 ? "4" : n == 5 ? "5" : "6",
+                       !active ? C_DIM : step == ui.fm6_step ? C_BLACK : C_WHITE);
             } else
                 text_c(x + 6, 14, &FONT_XS, "--", C_LINE);
         }
@@ -3691,7 +3695,7 @@ static void draw_fm6(int band)
             q = put_i(q, fp->step[step].velocity);
             q = put_s(q, " G");
             put_i(q, fp->step[step].gate);
-            text_c(120, 30, &FONT_XS, t, C_GRAY);
+            text_c(120, 30, &FONT_XS, t, step < fp->len ? C_GRAY : C_DIM);
         }
     }
 }
@@ -4296,7 +4300,7 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         return ui.gen_stale[bidx()] ? C_WHITE : C_AMB;
     } else if (is_drum()) {
         *a = "BLACK: TRACK";
-        *b = "WHITE: STEP";
+        *b = "WHITE: STEP  ENV+WHITE: ACC";
         *c = "HOME+BLK: MUTE";
     } else if (ui.view == V_SEQ && is_303() && cur_page() == 2) {
         *a = "PRESETS: STEP CURSOR";
