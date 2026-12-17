@@ -29,7 +29,7 @@ run fastmath sh -c "$CC -O2 -ffp-contract=off -Wall -Wextra -Werror -o $OUT/fast
 run shared-lfo sh -c "$CC -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/lfo_test tests/host/lfo_test.c -lm && $OUT/lfo_test"
 run fm6-span sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_span_test tests/host/fm6_span_test.c -lm && $OUT/fm6_span_test"
 run fm6-upstream-core sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -Ibuild/gen -o $OUT/fm6_upstream_core_test tests/host/fm6_upstream_core_test.c -lm && $OUT/fm6_upstream_core_test"
-run fm6-headroom sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -Ibuild/gen -o $OUT/fm6_headroom_test tests/host/fm6_headroom_test.c firmware/src/dsp/fm6.c -lm && $OUT/fm6_headroom_test"
+run fm6-headroom sh -c "$CC -std=c99 -O2 -DFM6_SPAN_DEBUG -Wall -Wextra -Werror -Ifirmware/src/dsp -Ibuild/gen -o $OUT/fm6_headroom_test tests/host/fm6_headroom_test.c firmware/src/dsp/fm6.c -lm && $OUT/fm6_headroom_test"
 run fm6-envelope sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_envelope_test tests/host/fm6_envelope_test.c && $OUT/fm6_envelope_test"
 run fm6-pitch sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_pitch_test tests/host/fm6_pitch_test.c && $OUT/fm6_pitch_test"
 run fm6-voice sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_voice_test tests/host/fm6_voice_test.c && $OUT/fm6_voice_test"
