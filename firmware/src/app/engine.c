@@ -30,7 +30,7 @@ static bass303_t b303[NBASS] POOL;
 static fxbus_t fx POOL;
 static master_t mst;
 static fm6_t fm6 POOL;
-static float fm6_buf[256] POOL;
+static float fm6_buf[256]; /* BSS: keep the large transient mix buffer out of the DSP pool */
 static volatile uint8_t fm6_midi_ch = 5u;
 #define DLY_LEN 88200
 static int16_t dly_buf[DLY_LEN] POOL;
