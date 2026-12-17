@@ -53,7 +53,7 @@ def generate(path):
                  [int(math.floor(24204406.323123 * math.log(1 + 0.01 * fine) + 0.5))
                   for fine in range(100)], 10)
     Path(path).write_text("\n".join(lines) + "\n")
-    print(f"FM6 tables: SINE, Exp2, LFO, detune, fine -> {path}")
+    print(f"FM6 tables: SINE, Exp2, detune, fine -> {path}")
 
 
 if __name__ == "__main__":
