@@ -71,12 +71,16 @@
 ### RAM placement
 - The preceding firmware build measured `.data + .bss = 98300 / 98304 B`, leaving only 4 B, while POOL used `335156 / 344064 B`.
 - Commit `e75ab2ce47ad59b6c9f875ac489d8c5990e1b1fe` moves the 512-byte diagnostic scope ring `eng_scope` from ordinary BSS into the dedicated `.pool` region. No DSP engine or sound algorithm was changed.
-- The target firmware build step passed on this commit. The full firmware test step was still running when this checkpoint entry was written; record final test and memory figures only after that workflow completes.
+- Target firmware build and the complete firmware test suite passed on commit `e75ab2ce47ad59b6c9f875ac489d8c5990e1b1fe`.
+- Final memory: `.data + .bss = 97788 / 98304 B` (516 B free); POOL = `335668 / 344064 B` (8396 B free, 204 B above the 8192 B minimum headroom check).
+- Application image: 359124 B. `.fwsc` package: 609682 B, target `FM-1_900`.
+- Package SHA-256: `708b5d701caef13697ea312a817afe315df400ff8a1effd7790bd15379d5a3c3`.
+- GitHub Actions run: `50056129959`; verified package artifact ID: `17117653594`.
 
 ### Three-engine regression
 - Existing scenario `tests/scenarios/showcase.x0x` exercises TR-909, 303 and FM6 together through the shared sends/master.
 - The full test suite on parent commit `a3ab1e8ff75e997ef1e6f628ce4ab26779282f85` completed with `all tests passed`; it includes the combined showcase scenario and bit-for-bit 303/TR-909 DSP golden-render checks.
-- The newer `e75ab2c` commit changes only diagnostic-buffer placement and has passed the isolated FM6 DSP and emulator UI workflows. Its full regression run is pending final completion.
+- The `e75ab2c` commit changes only diagnostic-buffer placement. Its isolated FM6 DSP tests, emulator UI workflow, full firmware build, full regression suite and artifact verification all passed.
 
 ### Device status
 No new physical FM-1 installation or listening test has been performed. The prior user acceptance issue with FM6 sound and workflow remains open; automated success is not hardware acceptance.
