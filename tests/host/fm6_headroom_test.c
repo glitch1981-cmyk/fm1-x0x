@@ -20,6 +20,14 @@ static float render_peak(uint8_t patch[FM6_FP_SIZE], const uint8_t *notes,
     fm6_patch_set(&fm, patch);
     for (k = 0; k < count; ++k)
         fm6_note_on(&fm, notes[k], (uint8_t)velocity);
+    if (count == 1u && patch[FM6_FP_NAME] == 'T') {
+        uint32_t op;
+        printf("  alg=%u operator targets:", fm.effective_alg + 1u);
+        for (op = 0; op < 6u; ++op)
+            printf(" %d/%ld", fm.voice[0].voice.op[op].level_in,
+                   (long)fm.voice[0].frame.op[op].gain_target);
+        printf("\n");
+    }
     fm6_render(&fm, out, 4096u);
     for (i = 0; i < 4096u; ++i) {
         float a = fabsf(out[i]);
