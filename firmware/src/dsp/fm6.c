@@ -68,7 +68,7 @@ static int32_t fm6_clamp(int32_t value, int32_t lo, int32_t hi)
 
 static void fm6_build_effective_patch(fm6_t *fm)
 {
-    const uint8_t *base = fm->patch_buf[fm->patch_seen & 1u];
+    const uint8_t *base = fm->patch;
     uint32_t alg, carriers, k, j;
     int32_t meg;
     fm6_bytes_copy(fm->effective_patch, base, FM6_FP_SIZE);
@@ -107,7 +107,10 @@ static void fm6_sync_patch(fm6_t *fm)
     uint8_t published = fm->patch_pub & 1u;
     if (published == fm->patch_seen && !fm->edit_dirty)
         return;
-    fm->patch_seen = published;
+    if (published != fm->patch_seen) {
+        fm6_bytes_copy(fm->patch, fm->patch_buf[published], FM6_FP_SIZE);
+        fm->patch_seen = published;
+    }
     fm->edit_dirty = 0;
     fm6_build_effective_patch(fm);
     /* Preserve the running LFO phase while applying the new rate/delay/wave. */
@@ -130,6 +133,7 @@ void fm6_init(fm6_t *fm)
 {
     uint32_t i;
     fm6_bytes_zero(fm, sizeof(*fm));
+    fm6_bytes_copy(fm->patch, FM6_INIT_VOICE, FM6_FP_SIZE);
     fm6_bytes_copy(fm->patch_buf[0], FM6_INIT_VOICE, FM6_FP_SIZE);
     fm6_bytes_copy(fm->patch_buf[1], FM6_INIT_VOICE, FM6_FP_SIZE);
     fm->patch_pub = 0;
