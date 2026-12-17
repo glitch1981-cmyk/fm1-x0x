@@ -171,7 +171,7 @@ static int load_sound(sound_t *dst)
         if (dst->fm6_lfo_rate > 127u) dst->fm6_lfo_rate = 127u;
         if (dst->fm6_lfo_depth > 127u) dst->fm6_lfo_depth = 127u;
         if (dst->fm6_lfo_wave > 2u) dst->fm6_lfo_wave = 0u;
-        if (dst->fm6_lfo_dest > 1u) dst->fm6_lfo_dest = 0u;
+        if (dst->fm6_lfo_dest > 2u) dst->fm6_lfo_dest = 0u;
         stored_known[OBJ_SOUND] = 1;
         stored_hash[OBJ_SOUND] = hash_of(io_buf, (uint32_t)n);
     }
