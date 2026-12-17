@@ -53,8 +53,8 @@ static void test_voice_init_and_frame_targets(void)
         assert(voice.op[k].gain_out == 0);
     }
 
-    fm6_voice_prepare(&voice, patch, 1 << 23, 1 << 24,
-                      fm6_note_logfreq(60 * 16, 0), 31u, dt, 0, 0, &tables);
+    fm6_voice_prepare(&voice, patch, fm6_note_logfreq(60 * 16, 0),
+                      31u, dt, 0, 0, 0, &tables);
     for (k = 0; k < 6; ++k) {
         assert(voice.op[k].freq > 0);
         assert(voice.op[k].level_in >= 0);
