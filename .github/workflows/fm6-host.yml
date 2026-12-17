@@ -50,6 +50,8 @@ jobs:
           build/host/lfo_test
           cc -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Werror -Ifirmware/src/dsp -o build/host/bass303_lfo_test tests/host/bass303_lfo_test.c firmware/src/dsp/bass303.c -lm
           build/host/bass303_lfo_test
+          cc -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Werror -Ifirmware/src/dsp -Ifirmware/src -Ibuild/gen -o build/host/drum909_lfo_test tests/host/drum909_lfo_test.c firmware/src/dsp/drum909.c -lm
+          build/host/drum909_lfo_test
           for test in envelope pitch voice voice_frame; do
             cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp \
               -o "build/host/fm6_${test}_test" "tests/host/fm6_${test}_test.c"
