@@ -39,6 +39,10 @@ typedef struct {
     int8_t fm6_edit[7];                 /* Felucca sound EDIT macros: ALG..DTUN */
     uint8_t fm6_own_patch[155];          /* independent OWN source; factory selection never overwrites it */
     uint8_t fm6_slot;                    /* 0..7 = F1..F8, 8 = OWN; banks are not implemented */
+    uint8_t fm6_lfo_rate;                 /* optional additive LFO: 0..127, default 64 */
+    uint8_t fm6_lfo_depth;                /* 0..127; zero is an exact DSP no-op */
+    uint8_t fm6_lfo_wave;                 /* 0 sine, 1 triangle, 2 square */
+    uint8_t fm6_lfo_dest;                 /* 0 pitch, 1 timbre */
 } sound_t;
 
 extern seq_t seq;                      /* the sequencer (its pattern pointer is the project's) */
@@ -88,6 +92,7 @@ void engine_fm6_midi_channel(int channel); /* 0-15, 0xFF disables live MIDI inpu
 int engine_fm6_factory(int index); /* main loop: publish one of the eight factory patches */
 void engine_fm6_patch_set(const uint8_t patch[155]);
 void engine_fm6_edit_set(int index, int value);
+void engine_fm6_lfo_set(uint8_t rate, uint8_t depth, uint8_t waveform, uint8_t destination);
 void engine_fm6_patch_copy(uint8_t patch[155]);
 int engine_fm6_factory_patch(int index, uint8_t patch[155]);
 /* motion (seq/motion.h): lanes play into the engine, never into the sound_t mirror */
