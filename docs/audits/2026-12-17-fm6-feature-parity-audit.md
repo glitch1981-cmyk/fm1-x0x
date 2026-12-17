@@ -127,3 +127,17 @@ The FM6-only implementation milestone is complete, and the shared LFO has since 
 A concrete audio regression was found and fixed. `fm6_span_gain_delta()` mixed a signed gain difference with an unsigned frame-rounding constant. During a falling envelope, a correct -39 step became +134217689. The feedback operator therefore jumped to an excessive gain on the next 32-sample frame, explaining the previously observed dirty/distorted FM6 output. The rounding term is now explicitly signed. Added a direct negative-ramp regression and an eight-factory-patch pre-master headroom test.
 
 Post-fix: worst single-voice peak 0.686698, below the Felucca-derived ceiling 1.464844; worst six-note chord peak 3.033005. The DSP host job passed on `ca789359331dd693811ebb97961e53e7137f3c04` (run `50152980319`). The matching AC79 full build/test run `50152981353` is still queued. This fixes the identified arithmetic fault; it does not replace physical FM-1 listening or the full end-to-end Felucca render comparison.
+
+
+## Final target-build confirmation (2026-12-17)
+
+The full AC79 build, repository test suite, checksum generation and signed build-provenance attestation all passed on commit `ca789359331dd693811ebb97961e53e7137f3c04`, workflow run `50152981353`. This run includes the negative-ramp assertion and eight-patch headroom regression in `tests/run_tests.sh`.
+
+- FM-1 package: 609682 B, identity `FM-1_900`; application image: 371368 B; loader: 6526 B.
+- Static RAM: 97816 / 98304 B (488 B free); DSP pool: 335700 / 344064 B.
+- `x0x.fwsc` SHA-256: `22f1cf8ef9c557a26c683ec7ec22ec594c9106b06ecb4ca2c3cba768d31f39e8`.
+- `x0x-app.bin` SHA-256: `f418f4976c375f69327e9f943dfe1684a560575074f5cc1ec2fcafa845f2de55`.
+- Artifact ID `17161484471`; artifact ZIP SHA-256: `203779c0a0729a70e8e8d72c47ab0480ecf76a610d2fc857220a1cb2db6531ca`.
+- Host + emulator workflow `50152980319` also passed, including all 8 factory patch headroom checks.
+
+This is a CI-verified FM-1_900 build suitable for the next physical-device validation step. It is not a release approval: physical FM-1 audio/control acceptance and full end-to-end Felucca engine golden-render comparison remain open.
