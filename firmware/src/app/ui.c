@@ -2751,7 +2751,36 @@ static void button_tap(int b)
             set_view(V_FX);
         break;
     case B_LFO:
-        if (ui.view == V_MIX && ui.overlay == O_NONE)
+        if (is_fm6()) {
+            int k, lfo_page = -1;
+            /* The FM-1 has a dedicated LFO key. On FM6, use it for the
+             * part-shared modulation LFO; pressing it again switches to MIX.
+             * Other instruments retain the established MIX shortcut. */
+            if (ui.view == V_PART && ui.overlay == O_NONE &&
+                cur_page() < pg.n &&
+                pg.title[cur_page()][0] == 'M' && pg.title[cur_page()][1] == 'O' &&
+                pg.title[cur_page()][2] == 'D' && pg.title[cur_page()][3] == ' ' &&
+                pg.title[cur_page()][4] == 'L' && pg.title[cur_page()][5] == 'F' &&
+                pg.title[cur_page()][6] == 'O' && pg.title[cur_page()][7] == 0) {
+                set_view(V_MIX);
+            } else {
+                if (ui.view != V_PART || ui.overlay != O_NONE)
+                    set_view(V_PART);
+                build_pages();
+                for (k = 0; k < pg.n; ++k) {
+                    if (pg.title[k][0] == 'M' && pg.title[k][1] == 'O' &&
+                        pg.title[k][2] == 'D' && pg.title[k][3] == ' ' &&
+                        pg.title[k][4] == 'L' && pg.title[k][5] == 'F' &&
+                        pg.title[k][6] == 'O' && pg.title[k][7] == 0) {
+                        lfo_page = k;
+                        break;
+                    }
+                }
+                if (lfo_page >= 0)
+                    *page_of(V_PART) = (uint8_t)lfo_page;
+                refresh_list();
+            }
+        } else if (ui.view == V_MIX && ui.overlay == O_NONE)
             *page_of(V_MIX) = (uint8_t)((cur_page() + 1) % pg.n);
         else
             set_view(V_MIX);
