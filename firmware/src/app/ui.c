@@ -5105,6 +5105,7 @@ void ui_input_only(void) { input(); }
 #ifdef X0X_HOST
 uint32_t ui_test_cursor(void) { return ui.cursor; }
 uint32_t ui_test_spage(void) { return ui.spage; }
+uint32_t ui_test_playhead(void) { return eng_step[TRK_DRUM]; }
 #endif
 int ui_dirty(void) { return ui.dirty != 0; }
 void ui_say(const char *a, const char *b) { say(a, b); }
