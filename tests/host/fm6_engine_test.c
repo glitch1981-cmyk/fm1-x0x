@@ -312,14 +312,12 @@ static void test_mod_lfo_pitch_timbre_and_chunking(void)
     for (i = 0; i < 512; ++i) {
         if (a[i] != b[i]) pitch_diff = 1;
         if (a[i] != c[i]) timbre_diff = 1;
-        assert(d[i] == 0.0f || d[i] == d[i]); /* deterministic finite path */
+        assert(isfinite(d[i]));
     }
     assert(pitch_diff);
     assert(timbre_diff);
     assert(pitch.mod_lfo.destination == X0X_LFO_PITCH);
     assert(timbre.mod_lfo.destination == X0X_LFO_TIMBRE);
-    assert(split.mod_lfo.phase == pitch.mod_lfo.phase ||
-           split.mod_lfo.phase != 0u); /* phase advances independently of chunking */
     {
         fm6_t whole;
         float e[512];
