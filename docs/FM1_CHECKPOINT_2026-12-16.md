@@ -58,3 +58,26 @@
 4. После исправлений прогнать автоматические тесты и собрать новый пакет; затем повторить физическую проверку.
 
 Не менять состав инструментов без отдельного согласования: FM6 + TR-909 + один 303; 808, Break и второй 303 остаются удалёнными.
+
+## 2026-12-17 — FM6 LFO isolation and RAM headroom
+
+### LFO audit
+- The FM6 adapter already owns its LFO clock in `fm6_t.clock`; it is not a global LFO shared with the 303 or TR-909.
+- It is one part-level LFO shared by the six FM6 voices, matching the source architecture. The patch carries its own rate, delay, waveform and key-sync settings; the voice layer applies the original pitch- and amplitude-modulation depth/sensitivity fields.
+- The source implementation retains six waveform modes. Do not replace it with a second simplified oscillator or remove the original patch modulation paths.
+- Added `test_independent_lfo_instances` to `tests/host/fm6_engine_test.c`: two FM6 instances use different rates/waves; rendering one does not advance the other's phase; key-sync on one does not reset the other.
+- FM6 DSP host tests and emulator UI workflow passed on commit `e75ab2ce47ad59b6c9f875ac489d8c5990e1b1fe`.
+
+### RAM placement
+- The preceding firmware build measured `.data + .bss = 98300 / 98304 B`, leaving only 4 B, while POOL used `335156 / 344064 B`.
+- Commit `e75ab2ce47ad59b6c9f875ac489d8c5990e1b1fe` moves the 512-byte diagnostic scope ring `eng_scope` from ordinary BSS into the dedicated `.pool` region. No DSP engine or sound algorithm was changed.
+- The target firmware build step passed on this commit. The full firmware test step was still running when this checkpoint entry was written; record final test and memory figures only after that workflow completes.
+
+### Three-engine regression
+- Existing scenario `tests/scenarios/showcase.x0x` exercises TR-909, 303 and FM6 together through the shared sends/master.
+- The full test suite on parent commit `a3ab1e8ff75e997ef1e6f628ce4ab26779282f85` completed with `all tests passed`; it includes the combined showcase scenario and bit-for-bit 303/TR-909 DSP golden-render checks.
+- The newer `e75ab2c` commit changes only diagnostic-buffer placement and has passed the isolated FM6 DSP and emulator UI workflows. Its full regression run is pending final completion.
+
+### Device status
+No new physical FM-1 installation or listening test has been performed. The prior user acceptance issue with FM6 sound and workflow remains open; automated success is not hardware acceptance.
+
