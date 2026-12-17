@@ -8,6 +8,9 @@
 #define X0X_FM6_VOICE_FRAME_H
 
 #include <stdint.h>
+#ifdef FM6_SPAN_DEBUG
+#include <assert.h>
+#endif
 #include "fm6_voice.h"
 
 typedef struct {
@@ -89,6 +92,26 @@ static inline uint32_t fm6_voice_frame_render(fm6_voice_t *voice,
     rendered = count < remaining ? count : remaining;
     (void)fm6_span_core_run(out, frame->op, alg, voice->fb, fb_shift,
                             frame->pos, rendered, sine);
+#ifdef FM6_SPAN_DEBUG
+    {
+        const uint8_t *route = fm6_span_alg[alg & 31u];
+        int32_t max_gain = 0;
+        for (k = 0; k < 6u; ++k) {
+            if ((route[k] & 0xc0u) == 0xc0u) {
+                int32_t g = frame->op[k].gain_start > frame->op[k].gain_target
+                    ? frame->op[k].gain_start : frame->op[k].gain_target;
+                int32_t d = fm6_span_gain_delta(frame->op[k].gain_start,
+                                                frame->op[k].gain_target);
+                if (g + (d < 0 ? -d : d) * 2 + 2 > max_gain)
+                    max_gain = g + (d < 0 ? -d : d) * 2 + 2;
+            }
+        }
+        if (max_gain) {
+            assert(voice->fb[0] <= max_gain && voice->fb[0] >= -max_gain);
+            assert(voice->fb[1] <= max_gain && voice->fb[1] >= -max_gain);
+        }
+    }
+#endif
     frame->pos = (uint8_t)(frame->pos + rendered);
     if (frame->pos == FM6_SPAN_FRAME) {
         for (k = 0; k < 6u; ++k) {
