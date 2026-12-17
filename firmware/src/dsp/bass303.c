@@ -614,6 +614,7 @@ void bass303_init(bass303_t *b)
         p[k] = 0;
     if (!bass303_k.ready)
         fixed_init();
+    x0x_lfo_init(&b->mod_lfo, 64u, 0u, X0X_LFO_SINE, X0X_LFO_PITCH, 0u);
     b->drv_type = -1;
     for (i = 0; i < BASS303_NPARAMS; i++)
         bass303_set(b, i, params[i].def);
@@ -670,6 +671,11 @@ void bass303_note_on(bass303_t *b, int note, int accent, int slide)
 
 void bass303_note_off(bass303_t *b) { b->gate = 0; }
 void bass303_set_lite(bass303_t *b, int on) { b->lite = on != 0; }
+void bass303_mod_lfo_set(bass303_t *b, uint8_t rate, uint8_t depth,
+                         uint8_t waveform, uint8_t destination, uint8_t enabled)
+{
+    x0x_lfo_config(&b->mod_lfo, rate, depth, waveform, destination, enabled);
+}
 void bass303_all_off(bass303_t *b) { b->gate = 0; }
 
 /* ---- render ---------------------------------------------------------------------------- */
@@ -1048,7 +1054,11 @@ static BASS303_PASS void run_control(bass303_t *b, bass303_cs_t *cs, float *ab, 
 
     for (i = 0; i < n; i += m) {
         float e0, fc, fx, n_b0, n_k, n_g2, n_inc, n_a, rm, d_inc, d_b0, d_k, d_g2, d_a;
+        int32_t lfo_value;
+        float lfo;
         m = n - i < BASS303_CTRL ? n - i : BASS303_CTRL;
+        lfo_value = b->mod_lfo.enabled && b->mod_lfo.depth ? x0x_lfo_value(&b->mod_lfo) : 0;
+        lfo = (float)lfo_value * (1.0f / 32768.0f);
 
         e0 = b->env_y;                                         /* main envelope: y *= c */
         b->env_y = e0 * b->env_pw[m];
@@ -1066,8 +1076,15 @@ static BASS303_PASS void run_control(bass303_t *b, bass303_cs_t *cs, float *ab, 
             b->snap = 1;
         }
         n_inc = b->slew_y * (1.0f / fso);
+        if (lfo_value && b->mod_lfo.destination == X0X_LFO_PITCH)
+            n_inc *= fm_exp2f(lfo * 0.5f);       /* +/- 6 semitones at full depth */
         n_a = b->amp_y + amp_boost * b->env_y;
-        fc = cutoff * fm_exp2f(scaler * (b->rc1_y - offset) + acc * b->rc2_y);   /* n1 = n2 = 1 */
+        if (lfo_value && b->mod_lfo.destination == X0X_LFO_AMP)
+            n_a *= 1.0f + lfo;
+        if (lfo_value && b->mod_lfo.destination == X0X_LFO_TIMBRE)
+            fc = cutoff * fm_exp2f(scaler * (b->rc1_y - offset) + acc * b->rc2_y + lfo);
+        else
+            fc = cutoff * fm_exp2f(scaler * (b->rc1_y - offset) + acc * b->rc2_y);
         fc = fm_clampf(fc, 200.0f, 20000.0f);
         /* TeeBeeFilter::calculateCoefficientsApprox4, TB_303 branch only (the a1 polynomial
          * it computes first is overwritten there, so it is skipped) */
@@ -1107,6 +1124,7 @@ static BASS303_PASS void run_control(bass303_t *b, bass303_cs_t *cs, float *ab, 
             cs[j].g2 = g2;
             ab[j] = a;                                         /* (pass 2 de-clicks it) */
         }
+        x0x_lfo_advance(&b->mod_lfo, (uint32_t)m);
     }
     b->c_inc = inc;
     b->c_b0 = f_b0;
@@ -1355,6 +1373,7 @@ void bass303_render(bass303_t *b, float *out, int n)
         for (i = 0; i < n; i++)
             out[i] = 0.0f;
         idle_advance(b, n);
+        x0x_lfo_advance(&b->mod_lfo, (uint32_t)n);
         return;
     }
     run(b, out, n);
