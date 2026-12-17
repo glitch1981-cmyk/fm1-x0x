@@ -138,8 +138,8 @@ static void test_patch_publication(void)
     patch[FM6_FP_NAME] = 'T';
     fm6_patch_set(&fm, patch);
     fm6_note_on(&fm, 60, 100); /* audio-side sync consumes the published copy */
-    assert(fm.patch[FM6_FP_ALG] == 31);
-    assert(fm.patch[FM6_FP_NAME] == 'T');
+    assert(fm.patch_buf[fm.patch_seen][FM6_FP_ALG] == 31);
+    assert(fm.patch_buf[fm.patch_seen][FM6_FP_NAME] == 'T');
 }
 
 
@@ -191,7 +191,7 @@ static void test_felucca_edit_macro_layer(void)
             assert(dst[FM6_FP_KVS] == 7);
         }
     }
-    assert(memcmp(fm.patch, base, FM6_FP_SIZE) == 0); /* EDIT never mutates stored patch */
+    assert(memcmp(fm.patch_buf[fm.patch_seen], base, FM6_FP_SIZE) == 0); /* EDIT never mutates stored patch */
 
     /* Out-of-range values are clamped at the publication boundary. */
     fm6_edit_set(&fm, 1, 99);
