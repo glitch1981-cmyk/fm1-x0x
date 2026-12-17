@@ -5202,6 +5202,22 @@ uint32_t ui_test_fm6_step(void)
     const fm6_step_t *st = &cur_pat()->fm6.step[ui.cursor];
     return (uint32_t)st->note[ui.fm6_slot] | ((uint32_t)st->velocity << 8) | ((uint32_t)st->gate << 16);
 }
+uint32_t ui_test_fm6_note(int step, int slot)
+{
+    if (step < 0 || step >= NSTEPS || slot < 0 || slot >= FM6_CHORD_NOTES)
+        return 0xffffffffu;
+    return cur_pat()->fm6.step[step].note[slot];
+}
+uint32_t ui_test_fm6_meta(int step)
+{
+    const fm6_step_t *st;
+    if (step < 0 || step >= NSTEPS)
+        return 0xffffffffu;
+    st = &cur_pat()->fm6.step[step];
+    return (uint32_t)st->velocity | ((uint32_t)st->gate << 8);
+}
+uint32_t ui_test_fm6_selected_step(void) { return ui.fm6_step; }
+uint32_t ui_test_fm6_recording(void) { return ui.rec; }
 uint32_t ui_test_fm6_mod_lfo_page(void)
 {
     const char *t;
