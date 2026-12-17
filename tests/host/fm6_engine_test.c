@@ -179,6 +179,8 @@ static void test_independent_lfo_instances(void)
     assert(a.clock.lfo.phase != phase_a);
     assert(b.clock.lfo.phase == phase_b); /* rendering A cannot advance B */
 
+    fm6_render(&b, out, 32);
+    phase_b = b.clock.lfo.phase;
     phase_a = a.clock.lfo.phase;
     fm6_note_on(&b, 55, 100); /* B's key sync cannot reset A */
     assert(a.clock.lfo.phase == phase_a);
