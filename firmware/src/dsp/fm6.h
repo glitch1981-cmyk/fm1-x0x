@@ -3,7 +3,6 @@
 #define X0X_FM6_H
 
 #include <stdint.h>
-#include "fm6_part_clock.h"
 #include "fm6_voice_frame.h"
 #include "lfo.h"
 
@@ -34,7 +33,6 @@ typedef struct {
     uint8_t effective_patch[FM6_FP_SIZE];
     uint8_t effective_alg;
     uint8_t effective_fb;
-    fm6_part_clock_t clock;
     x0x_lfo_t mod_lfo;
     int32_t mod_lfo_value;
     fm6_voice_slot_t voice[FM6_POLYPHONY];
