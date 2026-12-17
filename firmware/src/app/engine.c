@@ -255,6 +255,10 @@ void engine_sound_defaults(sound_t *s)
     s->fm6_lfo_depth = 0u;
     s->fm6_lfo_wave = 0u;
     s->fm6_lfo_dest = 0u;
+    s->b303_lfo_rate = s->d909_lfo_rate = 64u;
+    s->b303_lfo_depth = s->d909_lfo_depth = 0u;
+    s->b303_lfo_wave = s->d909_lfo_wave = 0u;
+    s->b303_lfo_dest = s->d909_lfo_dest = 0u;
     s->v[T_MIX][PART_909][MX_LEVEL] = 75;            /* 9W9's kit is hot (it drives its own glue): -5 dB */
     s->v[T_909][DR_BD][3] = 61;                      /* its kick under the line, its clap and hats over */
     s->v[T_909][DR_BD][2] = 80;                      /* the kick: a little shorter, and driven. Its Attack */
@@ -306,6 +310,10 @@ void engine_apply_sound(const sound_t *s)
     for (i = 0; i < 7; ++i)
         engine_fm6_edit_set(i, s->fm6_edit[i]);
     engine_fm6_lfo_set(s->fm6_lfo_rate, s->fm6_lfo_depth, s->fm6_lfo_wave, s->fm6_lfo_dest);
+    engine_lfo_set(PART_303, 0, s->b303_lfo_rate, s->b303_lfo_depth,
+                   s->b303_lfo_wave, s->b303_lfo_dest);
+    engine_lfo_set(PART_909, 0, s->d909_lfo_rate, s->d909_lfo_depth,
+                   s->d909_lfo_wave, s->d909_lfo_dest);
     engine_set(T_MST, 0, MST_COMP1, s->v[T_MST][0][MST_COMP1]);   /* the macros first: the pots they set */
     engine_set(T_MST, 0, MST_DJF, s->v[T_MST][0][MST_DJF]);       /* follow as saved (a project's own sound) */
     for (t = 0; t < NTARGETS; t++)
@@ -348,11 +356,23 @@ void engine_fm6_edit_set(int index, int value)
     if (index >= 0 && index < 7 && value >= -64 && value <= 127)
         cq_put(C_FEDIT, (uint32_t)index, 0, (uint32_t)(value + 128));
 }
+void engine_lfo_set(int part, int voice, uint8_t rate, uint8_t depth,
+                    uint8_t waveform, uint8_t destination)
+{
+    uint32_t c;
+    if (part < PART_909 || part > PART_FM6)
+        return;
+    if (part == PART_909 && (voice < 0 || voice >= NDRUM))
+        return;
+    if (waveform > 2u) waveform = 0u;
+    if (destination > 2u) destination = 0u;
+    c = (uint32_t)waveform | ((uint32_t)destination << 2) |
+        ((uint32_t)part << 4) | ((uint32_t)voice << 6);
+    cq_put(C_FLFO, rate, depth, c);
+}
 void engine_fm6_lfo_set(uint8_t rate, uint8_t depth, uint8_t waveform, uint8_t destination)
 {
-    if (waveform > 2u) waveform = 0u;
-    if (destination > 1u) destination = 0u;
-    cq_put(C_FLFO, rate, depth, (uint32_t)waveform | ((uint32_t)destination << 2));
+    engine_lfo_set(PART_FM6, 0, rate, depth, waveform, destination);
 }
 void engine_fm6_patch_copy(uint8_t patch[155]) { fm6_patch_copy(&fm6, patch); }
 int engine_fm6_factory_patch(int index, uint8_t patch[155])
@@ -764,8 +784,18 @@ static void drain(void)
         }
         else if (type == C_FEDIT && a < 7u)
             fm6_edit_set(&fm6, a, (int32_t)v - 128);
-        else if (type == C_FLFO)
-            fm6_mod_lfo_set(&fm6, (uint8_t)a, (uint8_t)b, (uint8_t)(v & 3u), (uint8_t)((v >> 2) & 3u), b != 0u);
+        else if (type == C_FLFO) {
+            uint8_t part = (uint8_t)((v >> 4) & 3u);
+            uint8_t voice = (uint8_t)((v >> 6) & 15u);
+            uint8_t wave = (uint8_t)(v & 3u);
+            uint8_t dest = (uint8_t)((v >> 2) & 3u);
+            if (part == PART_909 && voice < NDRUM)
+                drum909_mod_lfo_set(&d909, voice, (uint8_t)a, (uint8_t)b, wave, dest, b != 0u);
+            else if (part == PART_303)
+                bass303_mod_lfo_set(&b303[0], (uint8_t)a, (uint8_t)b, wave, dest, b != 0u);
+            else if (part == PART_FM6)
+                fm6_mod_lfo_set(&fm6, (uint8_t)a, (uint8_t)b, wave, dest, b != 0u);
+        }
     }
     cq_r = r;
     while (guard-- && plat_midi_in(&pkt))
