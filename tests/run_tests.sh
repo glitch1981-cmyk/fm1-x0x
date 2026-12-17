@@ -26,6 +26,7 @@ run() {
 }
 W="-O2 -ffp-contract=off -Wall -Wextra -Wdouble-promotion -Werror"
 run fastmath sh -c "$CC -O2 -ffp-contract=off -Wall -Wextra -Werror -o $OUT/fastmath_test tests/host/fastmath_test.c -lm && $OUT/fastmath_test"   # its reference is double on purpose
+run shared-lfo sh -c "$CC -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/lfo_test tests/host/lfo_test.c -lm && $OUT/lfo_test"
 run fm6-span sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_span_test tests/host/fm6_span_test.c -lm && $OUT/fm6_span_test"
 run fm6-envelope sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_envelope_test tests/host/fm6_envelope_test.c && $OUT/fm6_envelope_test"
 run fm6-lfo sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_lfo_test tests/host/fm6_lfo_test.c && $OUT/fm6_lfo_test"
