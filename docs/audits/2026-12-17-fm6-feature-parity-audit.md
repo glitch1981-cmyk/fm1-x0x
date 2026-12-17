@@ -87,3 +87,18 @@ The FM6 adapter currently has its own per-voice amp ramp, DC blocker and `FM6_OU
 - Physical FM-1 testing: **not performed**.
 
 No flashable candidate is approved until the FM6 parity, audio-path, and resource gates above pass.
+
+
+## Follow-up source comparison (2026-12-17)
+
+Pinned upstream source was inspected directly at `f5b8b5d84fa322ec662f8918d78701a7366345d`:
+
+- `eng_fm6.c::fm6_render()` computes the FM6 signal from the upstream per-note bus, subtracts the note's DC state, and multiplies it by the shared voice framework's `m->amp0` / `m->amp1` ramp. The ramp endpoint is multiplied by `VOICE_FS` (or the unison-specific `VOICE_FS * 2 / 5`), then interpolated over the fixed 32-sample FM6 block.
+- `voice.c` shows that `amp0` is the previous shared envelope output and `amp1` is the newly computed envelope output (including velocity unless the engine owns its envelope). Thus the upstream amplitude trajectory depends on the actual patch envelope, note velocity, voice mode and release state.
+- Current X0X `fm6.c::fm6_render()` instead advances a fixed `0 -> 23999` per-voice ramp over 32 rendered samples, independent of the patch envelope and velocity, and then applies `FM6_OUTPUT_SCALE`. The current X0X `fm6_voice_init()` does initialize operator envelopes, but the adapter's output gain path does not consume the same shared amplitude-envelope endpoints as Felucca.
+
+**Confirmed parity defect:** the output amplitude envelope/ramp policy is not equivalent. This can change attack, decay, sustain, release and velocity response even if the six-operator FM synthesis core is otherwise correct. Do not try to fix this with a mixer-level adjustment.
+
+**Next implementation gate:** create a host reference test that renders the pinned Felucca engine and X0X adapter with the same patch, note, velocity, 44.1 kHz sample rate and event timeline. First compare the raw per-voice bus before output scaling; then compare the amplitude envelope trajectory separately. Port the necessary per-voice amplitude endpoint/ramp semantics into X0X without changing the 303/909 paths. Verify retrigger from silence and while sounding, note-off/release, velocity response, and six-note polyphony. Only after these checks pass should output scaling be calibrated against `VOICE_FS` and the X0X float mixer.
+
+**Not yet concluded:** the numerical value of `VOICE_FS` versus `FM6_OUTPUT_SCALE` has not been proven equivalent or different from source inspection alone; do not change the scale until the reference render quantifies it.
