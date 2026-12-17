@@ -23,6 +23,18 @@ const render = (ms) => {
 };
 // as the host script's tapkey (60 ms held, 30 released) and tap (40, 40): kick, steps 1 and 9, PLAY
 const tapkey = (k) => { ex.web_keys(1 << k); render(60); ex.web_keys(0); render(30); };
+const tapButton = (b) => { ex.web_buttons(1 << b); render(40); ex.web_buttons(0); render(40); };
+// Felucca-style cursor: SELECT moves an independent edit cursor; the page keys stay in range.
+tapButton(9);                                      // SEQ
+ex.web_enc(0, 5); render(40);                     // EN_SELECT
+if (ex.web_test_cursor() !== 5 || ex.web_test_spage() !== 0)
+  throw new Error("SEQ cursor did not move to step 6");
+ex.web_enc(0, 30); render(40);                    // default pattern is 16 steps: clamp at step 16
+if (ex.web_test_cursor() !== 15)
+  throw new Error("SEQ cursor did not clamp to the pattern length");
+tapButton(13);                                    // OCT+: no nonexistent second page on a 16-step pattern
+if (ex.web_test_spage() !== 0 || ex.web_test_cursor() !== 15)
+  throw new Error("SEQ page navigation escaped the active pattern");
 render(500);
 tapkey(1);
 tapkey(0);
