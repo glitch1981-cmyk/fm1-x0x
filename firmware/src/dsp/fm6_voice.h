@@ -3,7 +3,7 @@
  * in hugelton/Felucca/firmware/src/fm6_core.c.
  *
  * This module prepares frame targets only. The arbitrary-span operator
- * renderer and the part-shared LFO clock are owned by the audio adapter.
+ * renderer is owned by the audio adapter; the simplified LFO is applied as pitch/timbre offsets.
  */
 #ifndef X0X_FM6_VOICE_H
 #define X0X_FM6_VOICE_H
