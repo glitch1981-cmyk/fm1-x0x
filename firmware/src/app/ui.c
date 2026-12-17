@@ -2855,6 +2855,8 @@ static void input(void)
         if (ch & (1u << i))
             key_event((int)i, (keys >> i) & 1u);
     build_pages();
+    if (ui.view == V_SEQ)
+        cursor_move(0);                                /* part/pattern/length changes cannot leave a stale cursor */
     if (!seq.playing)                                  /* PLAY plays what is on screen: the song on SONG, */
         seq.song_on = ui.view == V_SONG;               /* else the patterns; playing, it keeps going */
     seq.song_rec = (uint8_t)(seq.song_on && ui.rec);  /* the song + REC: the song is being written */
