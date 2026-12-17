@@ -27,6 +27,9 @@ for token in (
     "fm6_default_patch_copy(s->fm6_patch);",
     "fm6_patch_set(&fm6, s->fm6_patch);",
     "engine_fm6_edit_set(i, s->fm6_edit[i]);",
+    "engine_fm6_lfo_set(s->fm6_lfo_rate, s->fm6_lfo_depth, s->fm6_lfo_wave, s->fm6_lfo_dest);",
+    "type == C_FLFO",
+    "fm6_mod_lfo_set(&fm6",
     "type == C_FEDIT && a < 7u",
     "fm6_edit_set(&fm6, a, (int32_t)v - 128);",
 ):
@@ -45,7 +48,12 @@ for token in (
     "int8_t fm6_edit[7];",
     "uint8_t fm6_own_patch[155];",
     "uint8_t fm6_slot;",
+    "uint8_t fm6_lfo_rate;",
+    "uint8_t fm6_lfo_depth;",
+    "uint8_t fm6_lfo_wave;",
+    "uint8_t fm6_lfo_dest;",
     "void engine_fm6_edit_set(int index, int value);",
+    "void engine_fm6_lfo_set(uint8_t rate, uint8_t depth, uint8_t waveform, uint8_t destination);",
 ):
     assert token in header, f"engine API/profiler declaration missing: {token}"
 
@@ -66,6 +74,12 @@ assert '{"SLOT", 8, 8, FM6_SLOT_N}' in ui and '"F1", "F2", "F3", "F4", "F5", "F6
 assert "case R_FM6_FACTORY: return proj.sound.fm6_slot;" in ui
 assert "static int load_sound(sound_t *dst)" in project, "sound load must accept prior FM6 payloads"
 assert "__builtin_offsetof(sound_t, fm6_edit)" in project, "sound migration boundary must precede appended EDIT state"
+assert "__builtin_offsetof(sound_t, fm6_lfo_rate)" in project, "sound migration boundary must precede appended LFO state"
+for token in ("dst->fm6_lfo_rate = 64u", "dst->fm6_lfo_depth = 0u", "dst->fm6_lfo_wave = 0u", "dst->fm6_lfo_dest = 0u", "stored_known[OBJ_SOUND] = 0"):
+    assert token in project, f"legacy project LFO migration missing: {token}"
+for token in ("R_FM6_LFO", "FM6_MOD_LFO_P", "MOD LFO", "engine_fm6_lfo_set(proj.sound.fm6_lfo_rate"):
+    assert token in ui, f"FM6 modulation LFO UI missing: {token}"
+assert "case R_FM6_LFO: return r.c < 4 ? &FM6_MOD_LFO_P[r.c] : 0;" in ui
 for token in ('R_FM6_EDIT', '"EDIT"', '"EDIT 2"', 'engine_fm6_edit_set(r.c, raw)'):
     assert token in ui, f"FM6 EDIT UI integration missing: {token}"
 assert '"FM6"' in ui, "PERF page must label the FM6 render stage"
