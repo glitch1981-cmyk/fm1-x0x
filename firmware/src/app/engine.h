@@ -36,7 +36,9 @@ enum { MX_LEVEL, MX_REV, MX_DLY, MX_PAN, MX_NPARAMS };
 typedef struct {
     uint8_t v[NTARGETS][NVOICES_MAX][NPARAMS_MAX];
     uint8_t fm6_patch[155];             /* the project-owned six-operator voice */
-    int8_t fm6_edit[7];                 /* Felucca EDIT macros: ALG..DTUN; SLOT is a patch source */
+    int8_t fm6_edit[7];                 /* Felucca sound EDIT macros: ALG..DTUN */
+    uint8_t fm6_own_patch[155];          /* independent OWN source; factory selection never overwrites it */
+    uint8_t fm6_slot;                    /* 0..7 = F1..F8, 8 = OWN; banks are not implemented */
 } sound_t;
 
 extern seq_t seq;                      /* the sequencer (its pattern pointer is the project's) */
