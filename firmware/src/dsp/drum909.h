@@ -16,6 +16,7 @@
 #pragma once
 #include <stdint.h>
 #include "x0x_param.h"
+#include "lfo.h"
 #include "drum909_dsp.h"
 
 enum { DR_BD, DR_SD, DR_LT, DR_MT, DR_HT, DR_RS, DR_CP, DR_CH, DR_OH, DR_CR, DR_RD, DR_NUM, DR_KIT = DR_NUM };
@@ -103,6 +104,8 @@ struct drum909 {
     float nz_buf[DR_NZ_BUF];      /* noise, linear; the block plus >= DR_NZ_HIST before it */
     int32_t nz_pos;               /* where the next block's noise starts */
     uint8_t pots[DR_NUM + 1][DR_MAX_PARAMS];
+    x0x_lfo_t mod_lfo;               /* one independent LFO for the selected 909 voice */
+    uint8_t mod_lfo_voice;
 };
 typedef struct drum909 drum909_t;
 
@@ -116,6 +119,8 @@ void drum909_pan_settle(drum909_t *d);   /* every pan to its target at once (the
 int drum909_nparams(int voice);
 const x0x_param_t *drum909_param(int voice, int i);
 void drum909_set(drum909_t *d, int voice, int i, int value);
+void drum909_mod_lfo_set(drum909_t *d, int voice, uint8_t rate, uint8_t depth,
+                         uint8_t waveform, uint8_t destination, uint8_t enabled);
 int drum909_get(const drum909_t *d, int voice, int i);
 
 /* true while any voice is still sounding (for a caller that wants to skip work) */
