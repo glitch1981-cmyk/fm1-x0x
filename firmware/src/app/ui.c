@@ -199,7 +199,7 @@ enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRAN
        R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_SBAR, R_SPAT,
        R_SLEN, R_STALLS, R_HDR, R_TAPE, R_MIDICH, R_OUTLOUD, R_SREP, R_BATT, R_USBFULL, R_FREEPLAY, R_CORES, R_CCOUT,
        R_MIXCH, R_FM6_LEN, R_FM6_RATE, R_FM6_DIR, R_FM6_TRANS, R_FM6_NOTE, R_FM6_VEL, R_FM6_GATE,
-       R_FM6_FACTORY, R_FM6_PATCH };   /* FM6: chord step controls and project-owned patch fields */          /* R_HDR: a list's section header (a = its group), never selected */
+       R_FM6_FACTORY, R_FM6_PATCH, R_FM6_EDIT };   /* FM6: chord step controls and project-owned patch fields */          /* R_HDR: a list's section header (a = its group), never selected */
 typedef struct { uint8_t kind, a, b, c; } pref_t;
 #define PR(k, a, b, c) ((pref_t){(k), (a), (b), (c)})
 #define NONE PR(R_NONE, 0, 0, 0)
@@ -229,6 +229,11 @@ static const x0x_param_t FM6_NOTE_P = {"NOTE", 127, 60, 0};
 static const x0x_param_t FM6_VEL_P = {"VELOCITY", 127, 100, 0};
 static const x0x_param_t FM6_GATE_P = {"GATE", 255, 192, 0};
 static const x0x_param_t FM6_FACTORY_P = {"FACTORY", 7, 0, 0};
+static const x0x_param_t FM6_EDIT_P[7] = {
+    {"ALG", 32, 0, 0}, {"FB", 14, 7, 0}, {"MLVL", 127, 64, 0},
+    {"MRAT", 32, 16, 0}, {"MEG", 127, 64, 0}, {"VMOD", 14, 7, 0},
+    {"DTUN", 127, 0, 0},
+};
 static const x0x_param_t SEQ_P[NSQ] = {
     {"SWING", 100, 0, 0}, {"LENGTH", NSTEPS - 1, 15, 0}, {"RATE", 3, 0, RATE_N}, {"LENGTH", NSTEPS - 1, 15, 0},
     {"RATE", 3, 0, RATE_N}, {"DIR", 3, 0, DIR_N}, {"TRANSP", 48, 24, 0}, {"TEMPO", 255, 105, 0},
@@ -300,6 +305,7 @@ static const x0x_param_t *pref_desc(pref_t r)
     case R_FM6_VEL: return &FM6_VEL_P;
     case R_FM6_GATE: return &FM6_GATE_P;
     case R_FM6_FACTORY: return &FM6_FACTORY_P;
+    case R_FM6_EDIT: return r.c < 7 ? &FM6_EDIT_P[r.c] : 0;
     case R_FM6_PATCH: {
         static x0x_param_t d = {"PATCH", 127, 0, 0};
         static const char *const env_r[4] = {"R1", "R2", "R3", "R4"};
@@ -389,6 +395,10 @@ static int pref_get(pref_t r)
     case R_FM6_VEL: return p->fm6.step[ui.fm6_step].velocity;
     case R_FM6_GATE: return p->fm6.step[ui.fm6_step].gate;
     case R_FM6_PATCH: return proj.sound.fm6_patch[r.c];
+    case R_FM6_EDIT: {
+        static const int8_t offset[7] = {0, 7, 64, 16, 64, 7, 0};
+        return r.c < 7 ? (int)proj.sound.fm6_edit[r.c] + offset[r.c] : 0;
+    }
     case R_FM6_FACTORY: return ui.fm6_factory;
     case R_GEN: {
         const tb3po_cfg_t *g = &p->bass[r.a].gen;
@@ -467,6 +477,15 @@ static void pref_set(pref_t r, int v)
     case R_FM6_GATE: p->fm6.step[ui.fm6_step].gate = (uint8_t)v; ui.step_edited = 1; break;
     case R_FM6_FACTORY: ui.fm6_factory = (uint8_t)v; project_fm6_factory(v); break;
     case R_FM6_PATCH: proj.sound.fm6_patch[r.c] = (uint8_t)v; project_fm6_patch_set(proj.sound.fm6_patch); break;
+    case R_FM6_EDIT: {
+        static const int8_t offset[7] = {0, 7, 64, 16, 64, 7, 0};
+        if (r.c < 7) {
+            int raw = v - offset[r.c];
+            proj.sound.fm6_edit[r.c] = (int8_t)raw;
+            engine_fm6_edit_set(r.c, raw);
+        }
+        break;
+    }
     case R_GEN: {
         tb3po_cfg_t *g = &p->bass[r.a].gen;
         switch (r.c) {
@@ -637,6 +656,18 @@ static void pref_value_of(pref_t r, int v, char *num, char *unit)
         else {
             put_i(num, (v - 16) * 100 / 111);
             put_s(unit, "%");
+        }
+        return;
+    }
+    if (r.kind == R_FM6_EDIT) {
+        static const int8_t offset[7] = {0, 7, 64, 16, 64, 7, 0};
+        int raw = v - offset[r.c];
+        if (r.c == 1 || r.c == 2 || r.c == 3 || r.c == 4 || r.c == 5) {
+            char *q = num;
+            if (raw > 0) *q++ = '+';
+            put_i(q, raw);
+        } else {
+            put_i(num, raw);
         }
         return;
     }
@@ -877,6 +908,10 @@ static void build_pages(void)
             pg_grp = GR_SOUND;
             add_page("PATCH", PR(R_FM6_FACTORY, 0, 0, 0), PR(R_FM6_PATCH, 0, 0, FM6_FP_ALG),
                      PR(R_FM6_PATCH, 0, 0, FM6_FP_FB), PR(R_FM6_PATCH, 0, 0, FM6_FP_TRNSP));
+            add_page("EDIT", PR(R_FM6_EDIT, 0, 0, 0), PR(R_FM6_EDIT, 0, 0, 1),
+                     PR(R_FM6_EDIT, 0, 0, 2), PR(R_FM6_EDIT, 0, 0, 3));
+            add_page("EDIT 2", PR(R_FM6_EDIT, 0, 0, 4), PR(R_FM6_EDIT, 0, 0, 5),
+                     PR(R_FM6_EDIT, 0, 0, 6), NONE);
             add_page("OPERATOR", PR(R_FM6_PATCH, 0, 0, op + FM6_FP_MODE),
                      PR(R_FM6_PATCH, 0, 0, op + FM6_FP_FC), PR(R_FM6_PATCH, 0, 0, op + FM6_FP_FF),
                      PR(R_FM6_PATCH, 0, 0, op + FM6_FP_DET));
