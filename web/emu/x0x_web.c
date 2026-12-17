@@ -53,6 +53,8 @@ __attribute__((used, visibility("default"))) uint32_t web_test_cursor(void) { re
 __attribute__((used, visibility("default"))) uint32_t web_test_spage(void) { return ui_test_spage(); }
 extern uint32_t ui_test_playhead(void);
 __attribute__((used, visibility("default"))) uint32_t web_test_playhead(void) { return ui_test_playhead(); }
+extern uint32_t ui_test_fm6_playhead(void);
+__attribute__((used, visibility("default"))) uint32_t web_test_fm6_playhead(void) { return ui_test_fm6_playhead(); }
 extern uint32_t ui_test_bass_step(void);
 __attribute__((used, visibility("default"))) uint32_t web_test_bass_step(void) { return ui_test_bass_step(); }
 extern uint32_t ui_test_fm6_step(void);
