@@ -29,7 +29,17 @@ typedef struct {
     uint8_t patch[FM6_FP_SIZE];
     volatile uint8_t patch_pub;
     uint8_t patch_seen;
-    uint8_t rsv[2];
+    uint8_t edit_buf_pub;
+    uint8_t edit_seen;
+    uint8_t rsv;
+    int16_t edit_buf[2][7];
+    int16_t edit[7];
+    uint8_t effective_patch[FM6_FP_SIZE];
+    uint8_t effective_alg;
+    uint8_t effective_fb;
+    uint8_t rsv_eff;
+    int32_t effective_dt[6];
+    int32_t effective_modlvl;
     fm6_part_clock_t clock;
     fm6_voice_slot_t voice[FM6_POLYPHONY];
     uint16_t age;
@@ -37,6 +47,7 @@ typedef struct {
 
 void fm6_init(fm6_t *fm);
 void fm6_patch_set(fm6_t *fm, const uint8_t patch[FM6_FP_SIZE]);
+void fm6_edit_set(fm6_t *fm, uint32_t index, int32_t value);
 int fm6_patch_factory(fm6_t *fm, uint32_t index);
 void fm6_patch_copy(const fm6_t *fm, uint8_t patch[FM6_FP_SIZE]);
 void fm6_default_patch_copy(uint8_t patch[FM6_FP_SIZE]);
