@@ -120,3 +120,10 @@ No parity fix is claimed by this audit update. The next code change must be driv
 ## Shared LFO status correction (2026-12-17)
 
 The FM6-only implementation milestone is complete, and the shared LFO has since also been connected to the remaining 303 and TR-909. The older statements in this document that 303/909 are not connected, or that the 303/909 paths are merely frozen pending connection, are superseded by `docs/audits/2026-12-17-lfo-303-909-destination-audit.md`. The 303/909 consumers have instrument-level tests and their zero-depth behavior is checked against native output. A successful AC79 build/resource report for the combined three-consumer state is still required; the matching build workflow run was cancelled. Physical FM-1 validation and FM6 upstream reference-render comparison remain open.
+
+
+## FM6 feedback ramp and headroom correction (2026-12-17)
+
+A concrete audio regression was found and fixed. `fm6_span_gain_delta()` mixed a signed gain difference with an unsigned frame-rounding constant. During a falling envelope, a correct -39 step became +134217689. The feedback operator therefore jumped to an excessive gain on the next 32-sample frame, explaining the previously observed dirty/distorted FM6 output. The rounding term is now explicitly signed. Added a direct negative-ramp regression and an eight-factory-patch pre-master headroom test.
+
+Post-fix: worst single-voice peak 0.686698, below the Felucca-derived ceiling 1.464844; worst six-note chord peak 3.033005. The DSP host job passed on `ca789359331dd693811ebb97961e53e7137f3c04` (run `50152980319`). The matching AC79 full build/test run `50152981353` is still queued. This fixes the identified arithmetic fault; it does not replace physical FM-1 listening or the full end-to-end Felucca render comparison.
