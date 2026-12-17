@@ -23,6 +23,8 @@ static void test_voice_init_and_frame_targets(void)
     tables.fine = fine;
     tables.freq_rate_scale = 24932282u;
     tables.penv_unit = 1000u;
+    tables.ams_c0 = 204682035;
+    tables.ams_k = 400000;
 
     /* One simple all-carrier patch: every operator has a valid four-stage envelope. */
     for (k = 0; k < 6; ++k) {
@@ -52,7 +54,7 @@ static void test_voice_init_and_frame_targets(void)
     }
 
     fm6_voice_prepare(&voice, patch, fm6_note_logfreq(60 * 16, 0),
-                      31u, dt, 0, 0, 0, &tables);
+                      31u, dt, 0, 0, 0, 0, &tables);
     for (k = 0; k < 6; ++k) {
         assert(voice.op[k].freq > 0);
         assert(voice.op[k].level_in >= 0);
