@@ -848,7 +848,6 @@ static void build_pages(void)
             add_page("SEQUENCE", PR(R_BLEN, b, 0, 0), PR(R_BRATE, b, 0, 0), PR(R_BDIR, b, 0, 0), PR(R_BTRANS, b, 0, 0));
             pg_grp = GR_NONE;                          /* (not the pattern's: no P1 in its name) */
             add_page("KEYS", PR(R_FREEPLAY, b, 0, 0), NONE, NONE, NONE);
-            add_page("STEP", NONE, NONE, NONE, NONE);
         }
         else if (is_fm6()) {
             add_page("SEQUENCE", PR(R_FM6_LEN, 0, 0, 0), PR(R_FM6_RATE, 0, 0, 0),
@@ -1270,7 +1269,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         L("AGAIN: THE NEXT PAGE");
         break;
     case B_SEQ:
-        L("PRESETS: MOVE STEP CURSOR"); L("AGAIN: THE NEXT PAGE"); L("HOLD A STEP + SELECT: ITS CHANCE");
+        L(is_fm6() ? "PRESETS: MOVE STEP CURSOR" : "PRESETS: PATTERN"); L("AGAIN: THE NEXT PAGE"); L("HOLD A STEP + SELECT: ITS CHANCE");
         L("HOME + SEQ, IN TIME: TAP TEMPO");
         break;
     case B_PLAY: L("START / STOP"); L("HOME + PLAY: REDO"); break;
@@ -2046,7 +2045,6 @@ static void drum_step(int white, int down)
     uint32_t *bits = d->hit[ui.sel[k]];
     if (s >= NSTEPS)
         return;
-    if (down) ui.cursor = (uint8_t)s;
     if (!down) {
         if (ui.hold_step == s) {
             if (!ui.hold_created && !ui.hold_used && key_tap_ms < STEP_TAP_MS) {
@@ -2296,7 +2294,6 @@ static void bass_step_key(int white, int down)
         return;
     }
     if (down) {                                       /* an empty step is on at once: hold it to edit it */
-        ui.cursor = (uint8_t)s;
         ui.held_step = (int8_t)s;
         ui.step_edited = 0;
         ui.step_created = bstep_gate(&bp->step[s]) == G_REST;
@@ -2425,20 +2422,6 @@ static void held_note_by(int by)
         engine_bass_on(bidx(), st->note + bp->transpose - 24, 0, 1);
         ui.step_preview = 1;
     }
-}
-
-/* the cursor's 303 note: edits without a held key, so it must not leave a preview voice sounding */
-static void bass_cursor_note_by(int step, int by)
-{
-    bpart_t *bp = &cur_pat()->bass[bidx()];
-    bstep_t *st = &bp->step[step];
-    int len = bp->len ? bp->len : 16;
-    int base = step < len ? held_note_of(bp, step) : st->note;
-    int n = base + by;
-    st->note = (uint8_t)(n < 12 ? 12 : n > 108 ? 108 : n);
-    if (bstep_gate(st) != G_NOTE)
-        st->flags = (uint8_t)((st->flags & ~BS_GATE_MASK) | G_NOTE);
-    mark_dirty();
 }
 
 static void mute_part(int p)                         /* a whole part on / off (HOME, MIX's PARTS) */
@@ -2777,14 +2760,12 @@ static void button_tap(int b)
             say(up ? "PATTERNS 17-32" : "PATTERNS 1-16", 0);
         } else {
             char t[20];
-            int len = cursor_len(), pages = (len + 15) / 16;
-            int pg_ = (int)ui.spage + (up ? 1 : -1), next;
-            if (pages < 1) pages = 1;
-            ui.spage = (uint8_t)(pg_ < 0 ? 0 : pg_ >= pages ? pages - 1 : pg_);
-            next = ui.spage * 16 + (ui.cursor % 16);
-            if (len > 0 && next >= len) next = len - 1;
-            ui.cursor = (uint8_t)next;
-            if (is_fm6()) ui.fm6_step = ui.cursor;
+            int pg_ = (int)ui.spage + (up ? 1 : -1);
+            ui.spage = (uint8_t)(pg_ < 0 ? 0 : pg_ > NSTEPS / 16 - 1 ? NSTEPS / 16 - 1 : pg_);
+            if (is_fm6()) {
+                ui.cursor = (uint8_t)(ui.spage * 16 + (ui.cursor % 16));
+                ui.fm6_step = ui.cursor;
+            }
             put_i(put_s(put_i(put_s(t, "STEPS "), ui.spage * 16 + 1), "-"), ui.spage * 16 + 16);
             say(t, 0);
         }
@@ -2868,8 +2849,8 @@ static void input(void)
         if (ch & (1u << i))
             key_event((int)i, (keys >> i) & 1u);
     build_pages();
-    if (ui.view == V_SEQ)
-        cursor_move(0);                                /* part/pattern/length changes cannot leave a stale cursor */
+    if (ui.view == V_SEQ && is_fm6())
+        cursor_move(0);                                /* FM6 cursor follows its selected pattern/length */
     if (!seq.playing)                                  /* PLAY plays what is on screen: the song on SONG, */
         seq.song_on = ui.view == V_SONG;               /* else the patterns; playing, it keeps going */
     seq.song_rec = (uint8_t)(seq.song_on && ui.rec);  /* the song + REC: the song is being written */
@@ -2920,8 +2901,8 @@ static void input(void)
             }
         }
     }
-    if ((e = enc(EN_PRESET)) != 0) {             /* PRESETS: cursor in SEQ, pattern elsewhere */
-        if (ui.view == V_SEQ && steps_view() && ui.overlay == O_NONE) {
+    if ((e = enc(EN_PRESET)) != 0) {             /* PRESETS: FM6 cursor in SEQ, pattern elsewhere */
+        if (ui.view == V_SEQ && is_fm6() && ui.overlay == O_NONE) {
             cursor_move(e);
         } else {
             int part = part_view() ? ui.part : PART_909, c = seq_cue_of(&seq, part);
@@ -2940,28 +2921,6 @@ static void input(void)
             continue;
         if (lock_step() >= 0) {                         /* EDIT, a step held: its p-lock */
             lock_turn(pg.r[cur_page()][i], e, EN_K1 + (int)i);
-            continue;
-        }
-        if (ui.view == V_SEQ && is_303() && cur_page() == 2 && ui.held_step < 0) {
-            bpart_t *bp = &cur_pat()->bass[bidx()];
-            int step = ui.cursor, len = bp->len ? bp->len : 16;
-            bstep_t *st = &bp->step[step];
-            if (i == 0) {
-                bass_cursor_note_by(step, e);
-            } else if (i == 1) {
-                if (step < len)
-                    bass_gate_turn(bp, step, e);
-                else
-                    st->flags = (uint8_t)((st->flags & ~BS_GATE_MASK) |
-                                          (bstep_gate(st) == G_REST ? G_NOTE : G_REST));
-                mark_dirty();
-            } else if (i == 2) {
-                st->flags ^= BS_ACCENT;
-                mark_dirty();
-            } else {
-                st->flags ^= BS_SLIDE;
-                mark_dirty();
-            }
             continue;
         }
         if (ui.view == V_SEQ && is_303() && ui.held_step >= 0) {     /* SEQ, a held step's knobs edit it */
@@ -3408,7 +3367,7 @@ static void draw_header(void)
             cv_text(x + 2, vc(&FONT_S, 1, 17), &FONT_S, b, (ui.frame & 16u) ? C_WHITE : C_GRAY);
         } else if (seq.chain_a != seq.chain_b && !seq.song_on) {
             cv_text(x + 3, vc(&FONT_XS, 1, 17), &FONT_XS, "CHN", C_AMB);
-        } else if (steps_view() && (steps_len() > 16 || ui.spage > 0)) {   /* the 16 steps the keys show */
+        } else if (steps_view() && (steps_len() > 16 || (is_fm6() && ui.spage > 0))) {   /* the 16 steps the keys show */
             put_i(put_s(put_i(b, ui.spage * 16 + 1), "-"), ui.spage * 16 + 16);
             cv_text(x + 4, vc(&FONT_XS, 1, 17), &FONT_XS, b, C_GRAY);
         }
@@ -3461,29 +3420,23 @@ static void draw_drum(int band)
         cv_text(5, vc(&FONT_XS, y - 1, DROW - 1), &FONT_XS, nm, sel ? C_BLACK : muted ? C_LINE : v < NDRUM ? C_GRAY : C_WHITE);
         for (c = 0; c < 16; c++) {
             int s = step_of(c), x = col_x(c), hit = s < NSTEPS && sm_get(bits, s);
-            int active = s < len;
-            if (!active && !hit) {
+            if (s >= len) {
                 cv_rect(x + 5, y + 3, 2, 2, C_LINE);
                 continue;
             }
             if (v == NDRUM) {                          /* the accent row: white marks */
                 if (hit)
-                    box(x + 2, y + 1, 8, 6, active ? C_WHITE : C_DIM);
+                    box(x + 2, y + 1, 8, 6, C_WHITE);
                 else
                     rbox(x + 2, y + 3, 8, 2, 1, C_LINE);
                 continue;
             }
-            box(x, y, 12, DROW - 2, hit ? (!active ? dim(col, 4) : muted ? C_DIM : sel ? col : on_dim)
-                                          : (s == ph ? C_DIM : C_LINE));
+            box(x, y, 12, DROW - 2, hit ? (muted ? C_DIM : sel ? col : on_dim) : (s == ph ? C_DIM : C_LINE));
             if (hit && s == ph)
                 box(x + 2, y + 2, 8, DROW - 6, C_WHITE);
-            if (hit && sel && ((lmarks >> c) & 1u))      /* the step's own values (p-locks): a notch */
-                cv_rect(x + 8, y + 1, 3, 3, active ? C_BLACK : C_DIM);
+            if (hit && sel && ((lmarks >> c) & 1u))
+                cv_rect(x + 8, y + 1, 3, 3, C_BLACK);
         }
-    }
-    if (ui.cursor / 16u == ui.spage) {
-        int x = col_x(ui.cursor % 16u);
-        frame(x - 1, 0, 14, BAND_H - 1, C_WHITE);
     }
 }
 
@@ -3509,7 +3462,7 @@ static void draw_303(int band, int gen)
     uint32_t lmarks = gen ? 0 : lock_marks(-1, -1, ui.spage * 16);
     char t[40], *q = t;
     (void)gen;
-    for (c = 0; c < NSTEPS; c++)
+    for (c = 0; c < bp->len && c < NSTEPS; c++)
         if (bstep_gate(&bp->step[c]) != G_REST) {
             if (bp->step[c].note < lo)
                 lo = bp->step[c].note;
@@ -3530,19 +3483,18 @@ static void draw_303(int band, int gen)
             cv_text(1, y - 4, &FONT_XS, t, C_DIM);
         }
     for (c = 0; c < 16; c++) {
-        int s = step_of(c), x = col_x(c), g, active = s < (bp->len ? bp->len : 16);
+        int s = step_of(c), x = col_x(c), g;
         const bstep_t *st = &bp->step[s < NSTEPS ? s : 0];
-        g = bstep_gate(st);
-        if (!active && g == G_REST) {
+        if (s >= bp->len) {
             cv_rect(x + 5, ROLL_BOT + 4 - o, 2, 2, C_LINE);
             continue;
         }
+        g = bstep_gate(st);
         if (s == ph)
             cv_rect(x, ROLL_TOP - 4 - o, 12, ROLL_BOT - ROLL_TOP + 10, dim(col, 2));
         if (g != G_REST) {
-            int hn = active ? held_note_of(bp, s) : st->note, y = note_y(hn, lo, hi) - o;
-            uint16_t fc = !active ? dim(col, 4) : s == ui.held_step ? C_WHITE :
-                          (st->flags & BS_ACCENT) ? col : dim(col, 9);
+            int hn = held_note_of(bp, s), y = note_y(hn, lo, hi) - o;
+            uint16_t fc = s == ui.held_step ? C_WHITE : (st->flags & BS_ACCENT) ? col : dim(col, 9);
             box(x, y, 12, 5, fc);
             if ((lmarks >> c) & 1u)                  /* the step's own values (p-locks): a notch */
                 cv_rect(x + 5, y - 3, 2, 2, C_WHITE);
@@ -3553,14 +3505,8 @@ static void draw_303(int band, int gen)
                 cv_line(x + 11, y + 2, x + 14, ny + 2, C_WHITE);
             }
         }
-        rbox(x + 1, 101 - o, 10, 4, 2,
-             g && (st->flags & BS_ACCENT) ? (active ? C_WHITE : C_DIM) : C_LINE);
-        rbox(x + 1, 113 - o, 10, 4, 2,
-             g && (st->flags & BS_SLIDE) ? (active ? col : dim(col, 4)) : C_LINE);
-    }
-    if (ui.cursor / 16u == ui.spage) {
-        int x = col_x(ui.cursor % 16u);
-        frame(x - 1, ROLL_TOP - 5 - o, 14, ROLL_BOT - ROLL_TOP + 12, C_WHITE);
+        rbox(x + 1, 101 - o, 10, 4, 2, g && (st->flags & BS_ACCENT) ? C_WHITE : C_LINE);
+        rbox(x + 1, 113 - o, 10, 4, 2, g && (st->flags & BS_SLIDE) ? col : C_LINE);
     }
     cv_text(3, vc(&FONT_XS, 99, 8) - o, &FONT_XS, "AC", C_GRAY);
     cv_text(3, vc(&FONT_XS, 111, 8) - o, &FONT_XS, "SL", C_GRAY);
@@ -4304,10 +4250,6 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         *a = "BLACK: TRACK";
         *b = "WHITE: STEP";
         *c = "HOME+BLK: MUTE";
-    } else if (ui.view == V_SEQ && is_303() && cur_page() == 2) {
-        *a = "PRESETS: STEP CURSOR";
-        *b = "K1 NOTE K2 GATE";
-        *c = "K3 ACC K4 SLIDE";
     } else if (is_303() && ui.rec) {
         *a = "KEYS WRITE NOTES";
         *b = "ENV+OCT: REST";
@@ -4392,7 +4334,7 @@ static uint32_t knobs_sig(void)
     MIXIN(pgi);
     MIXIN(ui.touched);
     MIXIN(ui.held_step);
-    MIXIN(ui.cursor);
+    if (is_fm6()) MIXIN(ui.cursor);
     MIXIN(lock_step() + 1);
     MIXIN(proj.set.palette);
     MIXIN(ui.sel[0]);
@@ -4413,9 +4355,6 @@ static uint32_t knobs_sig(void)
     }
     if (ui.held_step >= 0) {
         const bstep_t *st = &cur_pat()->bass[bidx()].step[ui.held_step];
-        MIXIN(st->note | st->flags << 8);
-    } else if (ui.view == V_SEQ && is_303() && cur_page() == 2) {
-        const bstep_t *st = &cur_pat()->bass[bidx()].step[ui.cursor];
         MIXIN(st->note | st->flags << 8);
     }
 #undef MIXIN
@@ -4439,8 +4378,6 @@ static void knob_tag(char *t)
     if (lock_step() >= 0)
         put_i(put_s(put_s(t, is_drum() ? engine_voice_name(T_909, ui.sel[ui.part])
                                         : PART_N[ui.part]), " P-LOCK STEP "), lock_step() + 1);
-    else if (ui.view == V_SEQ && is_303() && cur_page() == 2)
-        put_i(put_s(put_s(t, PART_N[ui.part]), " CURSOR STEP "), ui.cursor + 1);
     else if (ui.view == V_SEQ && is_303() && ui.held_step >= 0)
         put_i(put_s(put_s(t, PART_N[ui.part]), " STEP "), ui.held_step + 1);
     else if (dm >= 0)
@@ -4492,32 +4429,6 @@ static void draw_knobs(void)
         }
     }
     draw_footer();
-    if (ui.view == V_SEQ && is_303() && ui.held_step < 0 && cur_page() == 2) {
-        static const char *const SN[4] = {"NOTE", "GATE", "ACCENT", "SLIDE"};
-        const bpart_t *bp = &cur_pat()->bass[bidx()];
-        const bstep_t *st = &bp->step[ui.cursor];
-        int len = bp->len ? bp->len : 16, active = ui.cursor < len;
-        for (i = 0; i < 4; i++) {
-            char v[12];
-            int cx = i * 60 + 30;
-            if (i)
-                cv_rect(i * 60, 14, 1, 50, C_LINE);
-            if (i == 0)
-                put_note(v, (active ? held_note_of(bp, ui.cursor) : st->note) + bp->transpose - 24);
-            else if (i == 1 && active && bstep_gate(st) == G_NOTE && bass_slides_on(bp, ui.cursor))
-                put_s(v, "SLIDE");
-            else if (i == 1 && active && bstep_gate(st) == G_NOTE && bass_note_len(bp, ui.cursor) > 1)
-                put_i(put_s(v, "LEN"), bass_note_len(bp, ui.cursor));
-            else if (i == 1)
-                put_s(v, bstep_gate(st) == G_TIE ? "TIE" : bstep_gate(st) == G_NOTE ? "NOTE" : "REST");
-            else
-                put_s(v, (st->flags & (i == 2 ? BS_ACCENT : BS_SLIDE)) ? "ON" : "OFF");
-            text_c(cx, vc(&FONT_XS, 13, 10), &FONT_XS, SN[i], C_GRAY);
-            text_c(cx, vc(&FONT_M, 30, 34), &FONT_M, v, C_WHITE);
-        }
-        cv_commit(3, 0, KNOB_Y);
-        return;
-    }
     if (ui.view == V_SEQ && is_303() && ui.held_step >= 0) {     /* SEQ: the held step's own knobs */
         static const char *const SN[4] = {"NOTE", "GATE", "ACCENT", "SLIDE"};
         static const char *const G[3] = {"REST", "NOTE", "TIE"};
