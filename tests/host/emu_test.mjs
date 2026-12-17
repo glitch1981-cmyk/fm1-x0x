@@ -29,12 +29,18 @@ tapButton(9);                                      // SEQ
 ex.web_enc(2, 5); render(40);                     // EN_PRESET
 if (ex.web_test_cursor() !== 5 || ex.web_test_spage() !== 0)
   throw new Error("SEQ cursor did not move to step 6");
-ex.web_enc(2, 30); render(40);                    // default pattern is 16 steps: clamp at step 16
-if (ex.web_test_cursor() !== 15)
-  throw new Error("SEQ cursor did not clamp to the pattern length");
-tapButton(13);                                    // OCT+: no nonexistent second page on a 16-step pattern
+tapButton(13); tapButton(13); tapButton(13);    // all four 16-step banks remain editable at LEN 16
+if (ex.web_test_spage() !== 3 || ex.web_test_cursor() !== 53)
+  throw new Error("SEQ did not reach the fourth 16-step bank");
+ex.web_enc(2, 20); render(40);                    // the absolute cursor is bounded by 64 stored steps
+if (ex.web_test_cursor() !== 63 || ex.web_test_spage() !== 3)
+  throw new Error("SEQ cursor did not clamp to step 64");
+tapButton(13);                                    // OCT+ cannot leave the fourth bank
+if (ex.web_test_spage() !== 3 || ex.web_test_cursor() !== 63)
+  throw new Error("SEQ page navigation escaped the 64-step pattern");
+tapButton(12); tapButton(12); tapButton(12);      // return to the first bank for the audio fixture
 if (ex.web_test_spage() !== 0 || ex.web_test_cursor() !== 15)
-  throw new Error("SEQ page navigation escaped the active pattern");
+  throw new Error("SEQ did not return to the first bank");
 render(500);
 tapkey(1);
 tapkey(0);
