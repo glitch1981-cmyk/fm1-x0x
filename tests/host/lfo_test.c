@@ -50,6 +50,7 @@ static void test_depth_disable_and_clamp(void)
     assert(x0x_lfo_value(&lfo) == 0);
     x0x_lfo_config(&lfo, 64u, 127u, X0X_LFO_SINE, X0X_LFO_AMP, 1u);
     assert(lfo.destination == X0X_LFO_AMP);
+    assert(x0x_lfo_value_at(&lfo, lfo.phase) == x0x_lfo_value(&lfo));
     lfo.enabled = 1u;
     x0x_lfo_advance(&lfo, 1234u);
     assert(x0x_lfo_value(&lfo) != 0);
