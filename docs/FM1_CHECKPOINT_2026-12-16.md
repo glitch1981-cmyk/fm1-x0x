@@ -113,3 +113,15 @@ No new physical FM-1 installation or listening test has been performed. The prio
 - Package artifact ID `17121378978`, workflow `50065416147`.
 - Important limitation: the new LFO DSP controls are not yet persisted or mapped to the FM-1 UI. Default Depth=0 is a strict no-op, so this build preserves the current sound by default. No physical FM-1 installation/listening has been performed.
 - Next: add four persisted LFO controls (Rate, Depth, Wave, Destination) and queue-safe engine/UI integration; then investigate FM6 sound distortion separately against Felucca reference renders.
+
+
+## 2026-12-17 — FM6 modulation LFO: persistence, queue and UI wiring
+
+- Extended the project sound object with four appended fields: Rate (default 64), Depth (default 0), Wave (Sine), Destination (Pitch). Existing Felucca patch LFO fields and behavior remain separate and unchanged.
+- Added project-load migration for all previous sound payload layouts. Pre-SLOT/OWN projects still migrate their resolved patch into OWN; SLOT/OWN projects preserve their selected slot and OWN patch. Every old layout receives Depth=0 so the new modulation remains disabled after migration. Invalid new values are clamped on load.
+- Added `C_FLFO` to the single-producer/single-consumer audio command queue. Main-loop UI changes no longer call the FM6 DSP setter directly; the audio ISR applies the complete LFO configuration.
+- Added a dedicated `MOD LFO` FM6 sound page with Rate, Depth, Wave (Sine/Triangle/Square), and Destination (Pitch/Timbre). The original Felucca `LFO` page remains intact.
+- Code commits: `99afa1e` (sound fields/API), `cf2d987` (queue command), `9579935` and `fd2d9e3` (storage migration and legacy OWN preservation), `9b862db` and `693d60b` (UI page and getter/setter wiring).
+- Review caught and corrected the legacy migration condition: both pre-EDIT and EDIT-only payloads must preserve the resolved patch as OWN; the current condition uses the boundary before the previous full SLOT/OWN layout.
+- Validation status at this journal entry: source changes are committed on `work`, but no target build, full host regression, emulator workflow or physical-device test has yet been confirmed for these new commits. Do not treat this as a new flashable firmware candidate.
+- Next checks: run the full firmware build and `tests/run_tests.sh`; add/verify round-trip coverage for all four LFO values and old project migration; confirm F1–F8 and OWN recall; inspect target RAM/POOL after the sound object grows; then package only if all checks pass.
