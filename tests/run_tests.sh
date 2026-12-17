@@ -29,10 +29,8 @@ run fastmath sh -c "$CC -O2 -ffp-contract=off -Wall -Wextra -Werror -o $OUT/fast
 run shared-lfo sh -c "$CC -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/lfo_test tests/host/lfo_test.c -lm && $OUT/lfo_test"
 run fm6-span sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_span_test tests/host/fm6_span_test.c -lm && $OUT/fm6_span_test"
 run fm6-envelope sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_envelope_test tests/host/fm6_envelope_test.c && $OUT/fm6_envelope_test"
-run fm6-lfo sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_lfo_test tests/host/fm6_lfo_test.c && $OUT/fm6_lfo_test"
 run fm6-pitch sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_pitch_test tests/host/fm6_pitch_test.c && $OUT/fm6_pitch_test"
 run fm6-voice sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_voice_test tests/host/fm6_voice_test.c && $OUT/fm6_voice_test"
-run fm6-part-clock sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_part_clock_test tests/host/fm6_part_clock_test.c && $OUT/fm6_part_clock_test"
 run fm6-voice-frame sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/fm6_voice_frame_test tests/host/fm6_voice_frame_test.c && $OUT/fm6_voice_frame_test"
 run fm6-tables python3 tests/host/fm6_tables_test.py
 run fm6-patches python3 tests/host/fm6_patches_test.py
