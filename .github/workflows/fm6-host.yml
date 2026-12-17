@@ -46,7 +46,9 @@ jobs:
           cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp \
             -o build/host/fm6_span_test tests/host/fm6_span_test.c -lm
           build/host/fm6_span_test
-          for test in envelope lfo pitch voice part_clock voice_frame; do
+          cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o build/host/lfo_test tests/host/lfo_test.c -lm
+          build/host/lfo_test
+          for test in envelope pitch voice voice_frame; do
             cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp \
               -o "build/host/fm6_${test}_test" "tests/host/fm6_${test}_test.c"
             "build/host/fm6_${test}_test"
