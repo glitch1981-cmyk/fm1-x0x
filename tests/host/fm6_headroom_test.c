@@ -42,6 +42,27 @@ static float render_peak(uint8_t patch[FM6_FP_SIZE], const uint8_t *notes,
             printf(" %d/%ld", fm.voice[0].voice.op[op].level_in,
                    (long)fm.voice[0].frame.op[op].gain_target);
         printf("\n");
+        {
+            fm6_t trace;
+            float block[32];
+            uint32_t frame;
+            fm6_init(&trace);
+            fm6_patch_set(&trace, patch);
+            fm6_note_on(&trace, notes[0], (uint8_t)velocity);
+            for (frame = 0; frame < 128u; ++frame) {
+                float block_peak = 0.0f;
+                uint32_t q;
+                fm6_render(&trace, block, 32u);
+                for (q = 0; q < 32u; ++q)
+                    if (fabsf(block[q]) > block_peak) block_peak = fabsf(block[q]);
+                if (frame < 4u || block_peak > 1.0f)
+                    printf("  frame=%u peak=%.6f fb=%ld,%ld gain=%u/%u\\n",
+                           frame, block_peak, (long)trace.voice[0].voice.fb[0],
+                           (long)trace.voice[0].voice.fb[1],
+                           trace.voice[0].amp_gain, trace.voice[0].amp_left);
+                if (block_peak > 100.0f) break;
+            }
+        }
     }
     fm6_render(&fm, out, 4096u);
     for (i = 0; i < 4096u; ++i) {
