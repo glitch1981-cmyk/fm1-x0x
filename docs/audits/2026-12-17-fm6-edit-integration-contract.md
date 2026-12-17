@@ -81,7 +81,10 @@ Implemented and committed on branch `work`:
 - The FM6 UI exposes them on EDIT / EDIT 2 pages. Signed controls use offset UI ranges but retain their original signed values in project data.
 - Main-loop changes enter the audio ISR through a dedicated `C_FEDIT` command; the DSP applies them to an effective patch, leaving the stored 155-byte patch untouched.
 - Project loading accepts both the previous sound payload size and the extended payload. Older projects default the appended EDIT values to zero; loaded values are clamped to the source-defined ranges.
-- Host FM6 DSP tests pass after the UI/project/queue integration commits. Full target firmware and emulator UI checks are running for the latest branch head.
+- Host FM6 DSP tests and browser-emulator UI build pass at branch head `b464ce2946f43d55fa67b50962ae3ef23ee867d0`.
+- AC79 target firmware build, repository test suite, artifact checksum verification and signed source-provenance verification pass at the same head.
+- Target memory report: image 358,840 B; `.data + .bss` 97,984 / 98,304 B; DSP pool 335,000 / 344,064 B. The 1,024-byte FM6 scratch buffer was moved from the DSP pool to BSS; the FM6 source patch snapshot remains separate for safe publication.
+- Verified package artifact: workflow run `50036385626`, artifact `17107421418`. `x0x.fwsc` SHA-256 `616238734f0c87f926bfa161920ae0671599fa7e9d0f933474291de2f310ac4f`; `x0x-app.bin` SHA-256 `7886a47a1eb478c625637f72ebf7999f8ef4541dea4d9d90756d116af8da9b24`.
 
 Not implemented or not yet parity-verified:
 
