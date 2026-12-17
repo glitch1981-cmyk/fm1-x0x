@@ -22,7 +22,7 @@ Keep the first version deliberately small:
 
 The generic DSP utility must not know about instruments, UI, project storage, sequencer or FX. Each instrument has its own settings/state instance using the same simplified implementation; Rate, Depth, Waveform, Destination and Enable are independently configurable per instrument. Instrument adapters map the bipolar LFO value to valid native parameters and clamp it to safe ranges.
 
-Do not add a modulation matrix, key-sync, delay, tempo sync or additional waveforms in this shared layer. The original Felucca FM6 patch LFO is fully replaced by this simplified LFO. Do not retain it as a second modulation layer or expose its legacy LFO controls.
+Do not add a modulation matrix, key-sync, delay, tempo sync or additional waveforms in this shared layer. The original Felucca FM6 patch LFO is fully replaced by this simplified LFO. Its runtime, timing clock, lookup table and UI controls are removed; legacy bytes remain only to preserve the 155-byte patch ABI and are ignored.
 
 ## Per-instrument ownership
 
@@ -87,7 +87,7 @@ Use the existing X0X interface and the 303 pages as the interaction/layout refer
 
 - Generic reusable LFO primitive exists in `firmware/src/dsp/lfo.h`.
 - FM6 is the only connected consumer at present. Its independent state is embedded in the FM6 engine object and controlled through the audio command queue.
-- FM6 has a separate MOD LFO UI page. The legacy Felucca patch LFO is still present in the current code and has not yet been removed; replacement is the accepted next implementation task.
+- FM6 now exposes one simplified LFO page. The legacy Felucca LFO runtime/clock/header/tests and generated 100-entry delta table have been removed. Legacy LFO bytes remain reserved in the 155-byte patch format. 303 and TR-909 are not yet connected.
 - 303 and TR-909 are **not yet connected** to the shared LFO.
 - The UI has not yet been fully aligned across all instruments to the 303 interaction model.
 - Physical FM-1 audition has not been performed for this shared-LFO integration.
