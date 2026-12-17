@@ -86,9 +86,12 @@ Implemented and committed on branch `work`:
 - Target memory report: image 358,840 B; `.data + .bss` 97,984 / 98,304 B; DSP pool 335,000 / 344,064 B. The 1,024-byte FM6 scratch buffer was moved from the DSP pool to BSS; the FM6 source patch snapshot remains separate for safe publication.
 - Verified package artifact: workflow run `50036385626`, artifact `17107421418`. `x0x.fwsc` SHA-256 `616238734f0c87f926bfa161920ae0671599fa7e9d0f933474291de2f310ac4f`; `x0x-app.bin` SHA-256 `7886a47a1eb478c625637f72ebf7999f8ef4541dea4d9d90756d116af8da9b24`.
 
-Not implemented or not yet parity-verified:
+Implemented in the current work branch:
 
-- SLOT/OWN source selection and its own-patch preservation.
+- SLOT selects F1..F8 or OWN. OWN is stored as a separate 155-byte patch; changing to factory slots never overwrites it, and returning to OWN restores it.
+- Earlier sound objects migrate by treating their previously resolved FM6 patch as OWN. B1..B32 remain hidden/unavailable until bank storage is implemented.
+
+Not implemented or not yet parity-verified:
 - The full Felucca modulation matrix, including CUT/SHP/PIT routing. MLVL currently reaches the modulator-level input, but CUT is not combined with it.
 - Original LFO waveform/key-sync/reset behavior and complete patch-field parity.
 - Golden audio comparison against the pinned upstream FM6 engine, target CPU/RAM/headroom qualification and physical FM-1 testing.
