@@ -25,7 +25,7 @@ static void fm6_bytes_copy(void *dst, const void *src, uint32_t size)
 
 static const fm6_voice_tables_t FM6_TABLES = {
     FM6_EXP2, FM6_DETUNE, FM6_FINE,
-    FM6_FREQ_R, FM6_PENV_UNIT, FM6_AMS_C0, FM6_AMS_K
+    FM6_FREQ_R, FM6_PENV_UNIT
 };
 /* The upstream voice mixer multiplies Q24 operator output by a 0..23999
  * amplitude ramp, then shifts by 26. Keep that ramp per voice in FM6 units. */
@@ -113,9 +113,6 @@ static void fm6_sync_patch(fm6_t *fm)
     }
     fm->edit_dirty = 0;
     fm6_build_effective_patch(fm);
-    /* Preserve the running LFO phase while applying the new rate/delay/wave. */
-    fm6_part_clock_init(&fm->clock, fm->effective_patch, FM6_LFO_DELTA,
-                        FM6_LFO_UNIT, SINE);
 }
 
 static void fm6_begin_voice_frame(fm6_t *fm, fm6_voice_slot_t *slot)
@@ -131,7 +128,6 @@ static void fm6_begin_voice_frame(fm6_t *fm, fm6_voice_slot_t *slot)
     }
     fm6_build_detune(fm, dt);
     fm6_voice_frame_begin(&slot->voice, &slot->frame, fm->effective_patch,
-                          fm->clock.value, fm->clock.delay,
                           fm6_note_logfreq((int32_t)slot->pitch * 16, 0),
                           fm->effective_alg, dt, fm->edit[2] * 24 * 65536,
                           pitch_lfo, timbre_lfo, &FM6_TABLES);
@@ -148,8 +144,6 @@ void fm6_init(fm6_t *fm)
     fm->patch_seen = 0;
     fm->edit_dirty = 0;
     fm6_build_effective_patch(fm);
-    fm6_part_clock_init(&fm->clock, fm->effective_patch, FM6_LFO_DELTA,
-                        FM6_LFO_UNIT, SINE);
     x0x_lfo_init(&fm->mod_lfo, 64u, 0u, X0X_LFO_SINE,
                  X0X_LFO_PITCH, 0u);
     fm->mod_lfo_value = x0x_lfo_value(&fm->mod_lfo);
@@ -281,9 +275,6 @@ void fm6_note_on(fm6_t *fm, uint8_t note, uint8_t velocity)
     }
     slot->age = ++fm->age;
 
-    /* Felucca's LFO key sync is part-wide; unaffected voices keep their own
-     * frame cursor and use this refreshed value at their next frame start. */
-    fm6_part_clock_key(&fm->clock, SINE);
     fm6_begin_voice_frame(fm, slot);
 }
 
@@ -340,8 +331,6 @@ void fm6_render(fm6_t *fm, float *mono, uint32_t samples)
             }
         }
 
-        if (span > fm6_part_clock_remaining(&fm->clock))
-            span = fm6_part_clock_remaining(&fm->clock);
         for (i = 0; i < FM6_POLYPHONY; ++i) {
             fm6_voice_slot_t *slot = &fm->voice[i];
             uint32_t remain;
@@ -381,13 +370,8 @@ void fm6_render(fm6_t *fm, float *mono, uint32_t samples)
                                fm->effective_alg))
                 slot->live = 0;
         }
-        {
-            uint32_t part_remaining = fm6_part_clock_remaining(&fm->clock);
-            x0x_lfo_advance(&fm->mod_lfo, span);
-            fm6_part_clock_advance(&fm->clock, span, SINE);
-            if (span == part_remaining)
-                fm->mod_lfo_value = x0x_lfo_value(&fm->mod_lfo);
-        }
+        x0x_lfo_advance(&fm->mod_lfo, span);
+        fm->mod_lfo_value = x0x_lfo_value(&fm->mod_lfo);
         done += span;
     }
 }
