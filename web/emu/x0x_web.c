@@ -57,6 +57,14 @@ extern uint32_t ui_test_bass_step(void);
 __attribute__((used, visibility("default"))) uint32_t web_test_bass_step(void) { return ui_test_bass_step(); }
 extern uint32_t ui_test_fm6_step(void);
 __attribute__((used, visibility("default"))) uint32_t web_test_fm6_step(void) { return ui_test_fm6_step(); }
+extern uint32_t ui_test_fm6_note(int step, int slot);
+__attribute__((used, visibility("default"))) uint32_t web_test_fm6_note(int step, int slot) { return ui_test_fm6_note(step, slot); }
+extern uint32_t ui_test_fm6_meta(int step);
+__attribute__((used, visibility("default"))) uint32_t web_test_fm6_meta(int step) { return ui_test_fm6_meta(step); }
+extern uint32_t ui_test_fm6_selected_step(void);
+__attribute__((used, visibility("default"))) uint32_t web_test_fm6_selected_step(void) { return ui_test_fm6_selected_step(); }
+extern uint32_t ui_test_fm6_recording(void);
+__attribute__((used, visibility("default"))) uint32_t web_test_fm6_recording(void) { return ui_test_fm6_recording(); }
 extern uint32_t ui_test_fm6_mod_lfo_page(void);
 __attribute__((used, visibility("default"))) uint32_t web_test_fm6_mod_lfo_page(void) { return ui_test_fm6_mod_lfo_page(); }
 
