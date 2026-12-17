@@ -125,8 +125,9 @@ static int load_obj(uint32_t obj, void *dst, uint32_t len)
     return 0;
 }
 
-/* FM6 EDIT was appended to sound_t. Accept the previous sound payload so existing
- * projects keep every 909/303/FM6 patch byte; project_defaults() supplies zero EDIT. */
+/* FM6 EDIT and SLOT/OWN extend the sound object. Accept both earlier payload lengths:
+ * the pre-EDIT layout and the seven-EDIT layout. Existing resolved FM6 patches migrate
+ * to OWN so a project never loses the sound it previously played. */
 static int load_sound(sound_t *dst)
 {
     int n = plat_store_load(OBJ_SOUND, io_buf, sizeof io_buf);
