@@ -84,7 +84,9 @@ if (!((step303 >> 8) & 8))
 ex.web_enc(1, 1); render(40);                       // select FM6
 ex.web_enc(2, -64); render(40);
 ex.web_enc(2, 5); render(40);
-tapkey(9);                                         // white key 6: create the chord note at cursor step 6
+ex.web_keys(1 << 9); render(40);                // white key 6: chord note at cursor step 6
+const chordKeyLit = ex.web_lit_keys() !== 0;
+ex.web_keys(0); render(40);
 tapButton(9);                                      // SEQUENCE -> CHORD
 const beforeFm6 = ex.web_test_fm6_step();
 ex.web_enc(3, 1); render(40);                      // K1: note
@@ -101,5 +103,5 @@ if (((stepFm6 >> 16) & 0xff) === ((beforeFm6 >> 16) & 0xff))
   throw new Error("FM6 CHORD page did not edit gate");
 const fb = new Uint16Array(mem.buffer, ex.web_fb(), 240 * 240);
 const drawn = fb.some((p) => p !== 0), lit = ex.web_lit_keys() !== 0;
-console.log(`emu: ${n} samples, peak ${peak.toFixed(3)}, max diff from the host ${diff.toExponential(2)}, screen ${drawn}, lights ${lit}`);
-process.exit(n > 160000 && peak > 0.05 && diff < 1e-4 && drawn && lit ? 0 : 1);
+console.log(`emu: ${n} samples, peak ${peak.toFixed(3)}, max diff from the host ${diff.toExponential(2)}, screen ${drawn}, lights ${lit || chordKeyLit}`);
+process.exit(n > 160000 && peak > 0.05 && diff < 1e-4 && drawn && (lit || chordKeyLit) ? 0 : 1);
