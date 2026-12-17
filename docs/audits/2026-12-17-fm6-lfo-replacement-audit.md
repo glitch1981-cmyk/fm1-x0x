@@ -22,8 +22,8 @@ The replacement must preserve FM6's six-voice synthesis, algorithms, operator en
 
 ### Synthesis coupling
 
-- `firmware/src/dsp/fm6_voice.h::fm6_voice_prepare()` no longer receives legacy LFO values and no longer calculates legacy pitch or amplitude modulation. Pitch envelope, operator envelopes and operator AMS parameter storage remain intact; only the old LFO-driven AMS contribution is removed.
-- The simplified LFO adapter currently supplies additive pitch or modulator-timbre offsets. That adapter remains the only LFO route after replacement.
+- `firmware/src/dsp/fm6_voice.h::fm6_voice_prepare()` no longer receives legacy LFO values and no longer calculates legacy Felucca pitch/amplitude modulation. Pitch envelope and operator envelopes remain intact. The shared LFO Amp destination reuses the existing operator AMS sensitivity mapping with the shared Depth; old LAMD/LPMD/LPMS controls are not used.
+- The simplified LFO adapter is the only LFO route after replacement. It supports Pitch, modulator Timbre and Amp. Amp uses the existing per-operator AMS sensitivity bytes, so the operator-level AMS control remains functional; the old patch-level LAMD depth is replaced by the shared LFO Depth.
 - Operator amplitude sensitivity (AMS), operator envelopes, pitch envelope, fixed/ratio frequency calculation, algorithm routing, feedback and voice allocation are separate synthesis features and must remain unchanged.
 - The 155-byte DX7/Felucca patch layout in `fm6_pitch.h` includes legacy LFO byte positions (LFS, LFD, LPMD, LAMD, LKS, LFW, LPMS). The external 155-byte patch layout and bytes remain intact for factory/user patch compatibility; these legacy fields are reserved/ignored by the new runtime. The UI now marks them reserved and does not expose them as controls.
 
