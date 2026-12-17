@@ -58,3 +58,13 @@ Architecture decision recorded. This document does not claim that the shared mod
 - Added `tests/host/lfo_test.c` and wired it into `tests/run_tests.sh`.
 - This commit adds and tests the reusable primitive only. FM6 has not yet been connected to it; the existing FM6 patch LFO remains in the audio path until the dedicated FM6 adapter change is implemented and reference-tested.
 - CI validation for commit `be48dc9e16b8a4ff52c9056e2c4e462c9f7f34bd` is pending.
+
+## FM6 integration — 2026-12-17
+
+- FM6 now owns an independent `x0x_lfo_t` modulation instance. The original Felucca patch LFO remains intact and continues to drive its native pitch/amplitude sensitivity, delay, key-sync and six waveform modes.
+- The new LFO is an additive performance-modulation layer, disabled by default. Its configuration API is `fm6_mod_lfo_set()`; it does not mutate the stored FM6 patch.
+- Its phase advances per audio sample and its value is held on the FM6 part's existing 32-sample control boundary. This keeps it independent of host render chunk sizes and individual voice frame offsets.
+- Pitch destination adds a bounded bipolar log-frequency offset (up to ±1 octave at Depth 127). Timbre destination adds the corresponding bipolar log-level offset to FM operators only; carriers are not directly level-modulated by this destination.
+- Depth=0 is tested sample-for-sample against a separate instance with the modulation layer absent. Pitch and Timbre are both tested to change output on an algorithm with active modulators. Chunked and contiguous rendering are compared.
+- Direct low-level voice/frame tests pass explicit zero offsets, preserving their reference assumptions.
+- Host DSP CI passed for commit `fd55dfd3ff623797e12c4fec4c4b4d9c5f591a36`. Emulator and firmware build/regression are still being checked. UI controls and device listening are not yet complete.
