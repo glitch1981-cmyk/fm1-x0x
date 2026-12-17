@@ -1299,8 +1299,14 @@ static int help_lines(int b, const char *l[HELP_LINES])
         L("HOLD + KNOB: ITS DEFAULT");
         break;
     case B_LFO:
-        L("THE MIXER AND THE MASTER"); L("AGAIN: THE NEXT PAGE");
-        if (ui.view == V_MIX) L("HOME + BLACK KEY: MUTE");
+        if (is_fm6()) {
+            L("FM6 MODULATION LFO");
+            L("RATE  DEPTH  WAVE  DEST");
+            L("AGAIN: MIXER");
+        } else {
+            L("THE MIXER AND THE MASTER"); L("AGAIN: THE NEXT PAGE");
+            if (ui.view == V_MIX) L("HOME + BLACK KEY: MUTE");
+        }
         if (is_303()) { L("HOLD + KEY: A SLIDE"); if (kbd) L("HOLD + OCT: A TIE"); }
         break;
     case B_EDIT: L("THE PART'S SOUND"); L("AGAIN: THE NEXT PAGE"); L("HOLD A STEP + KNOB: P-LOCK");
