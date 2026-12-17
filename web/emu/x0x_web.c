@@ -57,6 +57,8 @@ extern uint32_t ui_test_bass_step(void);
 __attribute__((used, visibility("default"))) uint32_t web_test_bass_step(void) { return ui_test_bass_step(); }
 extern uint32_t ui_test_fm6_step(void);
 __attribute__((used, visibility("default"))) uint32_t web_test_fm6_step(void) { return ui_test_fm6_step(); }
+extern uint32_t ui_test_fm6_mod_lfo_page(void);
+__attribute__((used, visibility("default"))) uint32_t web_test_fm6_mod_lfo_page(void) { return ui_test_fm6_mod_lfo_page(); }
 
 /* the screen reader (announce.c): the page hands the device a reader's SysEx (between F0 and F7) and takes
  * what it says back, whole F0..F7 frames, from web_said_buf (web_said_len bytes; web_said_clear when read) */
