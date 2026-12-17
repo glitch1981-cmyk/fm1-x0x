@@ -22,7 +22,7 @@ seq_t seq;
 volatile uint8_t eng_step[NTRACKS];
 volatile uint16_t eng_peak[MIX_PARTS];
 volatile uint8_t eng_hit[NKIT][NDRUM];
-int16_t eng_scope[SCOPE_N];
+int16_t eng_scope[SCOPE_N] POOL; /* diagnostic ring: keep 512 B out of the 96 KiB application RAM */
 volatile uint32_t eng_scope_w;
 
 static drum909_t d909 POOL;
