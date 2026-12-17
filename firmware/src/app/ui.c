@@ -199,7 +199,7 @@ enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRAN
        R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_SBAR, R_SPAT,
        R_SLEN, R_STALLS, R_HDR, R_TAPE, R_MIDICH, R_OUTLOUD, R_SREP, R_BATT, R_USBFULL, R_FREEPLAY, R_CORES, R_CCOUT,
        R_MIXCH, R_FM6_LEN, R_FM6_RATE, R_FM6_DIR, R_FM6_TRANS, R_FM6_NOTE, R_FM6_VEL, R_FM6_GATE,
-       R_FM6_FACTORY, R_FM6_PATCH, R_FM6_EDIT, R_FM6_LFO };   /* FM6: chord step controls and project-owned patch fields */          /* R_HDR: a list's section header (a = its group), never selected */
+       R_FM6_FACTORY, R_FM6_PATCH, R_FM6_EDIT, R_LFO };   /* FM6 controls and per-part shared LFO */          /* R_HDR: a list's section header (a = its group), never selected */
 typedef struct { uint8_t kind, a, b, c; } pref_t;
 #define PR(k, a, b, c) ((pref_t){(k), (a), (b), (c)})
 #define NONE PR(R_NONE, 0, 0, 0)
@@ -228,12 +228,16 @@ static const char *const LIGHTS_N[] = {"OFF", "ON", "KEYS"};   /* ON: the keys, 
 static const x0x_param_t FM6_NOTE_P = {"NOTE", 127, 60, 0};
 static const x0x_param_t FM6_VEL_P = {"VELOCITY", 127, 100, 0};
 static const x0x_param_t FM6_GATE_P = {"GATE", 255, 192, 0};
-static const char *const FM6_MOD_WAVE_N[] = {"SINE", "TRI", "SQUARE"};
-static const char *const FM6_MOD_DEST_N[] = {"PITCH", "TIMBRE", "AMP"};
-static const x0x_param_t FM6_MOD_LFO_P[4] = {
-    {"MOD RATE", 127, 64, 0}, {"MOD DEPTH", 127, 0, 0},
-    {"MOD WAVE", 2, 0, FM6_MOD_WAVE_N}, {"MOD DEST", 2, 0, FM6_MOD_DEST_N}
+static const char *const LFO_WAVE_N[] = {"SINE", "TRI", "SQUARE"};
+static const char *const FM6_LFO_DEST_N[] = {"PITCH", "TIMBRE", "AMP"};
+static const char *const B303_LFO_DEST_N[] = {"PITCH", "FILTER", "AMP"};
+static const char *const D909_LFO_DEST_N[] = {"TUNE", "DRIVE", "AMP"};
+static const x0x_param_t PART_LFO_P[3] = {
+    {"RATE", 127, 64, 0}, {"DEPTH", 127, 0, 0}, {"WAVE", 2, 0, LFO_WAVE_N}
 };
+static const x0x_param_t FM6_LFO_DEST_P = {"DEST", 2, 0, FM6_LFO_DEST_N};
+static const x0x_param_t B303_LFO_DEST_P = {"DEST", 2, 0, B303_LFO_DEST_N};
+static const x0x_param_t D909_LFO_DEST_P = {"DEST", 2, 0, D909_LFO_DEST_N};
 static const char *const FM6_SLOT_N[9] = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "OWN"};
 static const x0x_param_t FM6_FACTORY_P = {"SLOT", 8, 8, FM6_SLOT_N};
 static const x0x_param_t FM6_EDIT_P[7] = {
@@ -313,7 +317,11 @@ static const x0x_param_t *pref_desc(pref_t r)
     case R_FM6_GATE: return &FM6_GATE_P;
     case R_FM6_FACTORY: return &FM6_FACTORY_P;
     case R_FM6_EDIT: return r.c < 7 ? &FM6_EDIT_P[r.c] : 0;
-    case R_FM6_LFO: return r.c < 4 ? &FM6_MOD_LFO_P[r.c] : 0;
+    case R_LFO:
+        if (r.c < 3u) return &PART_LFO_P[r.c];
+        if (r.c != 3u) return 0;
+        return r.a == PART_303 ? &B303_LFO_DEST_P :
+               r.a == PART_909 ? &D909_LFO_DEST_P : &FM6_LFO_DEST_P;
     case R_FM6_PATCH: {
         static x0x_param_t d = {"PATCH", 127, 0, 0};
         static const char *const env_r[4] = {"R1", "R2", "R3", "R4"};
@@ -404,9 +412,15 @@ static int pref_get(pref_t r)
         return r.c < 7 ? (int)proj.sound.fm6_edit[r.c] + offset[r.c] : 0;
     }
     case R_FM6_FACTORY: return proj.sound.fm6_slot;
-    case R_FM6_LFO:
-        return r.c == 0 ? proj.sound.fm6_lfo_rate : r.c == 1 ? proj.sound.fm6_lfo_depth :
-               r.c == 2 ? proj.sound.fm6_lfo_wave : proj.sound.fm6_lfo_dest;
+    case R_LFO:
+        if (r.a == PART_FM6)
+            return r.c == 0 ? proj.sound.fm6_lfo_rate : r.c == 1 ? proj.sound.fm6_lfo_depth :
+                   r.c == 2 ? proj.sound.fm6_lfo_wave : proj.sound.fm6_lfo_dest;
+        if (r.a == PART_303)
+            return r.c == 0 ? proj.sound.b303_lfo_rate : r.c == 1 ? proj.sound.b303_lfo_depth :
+                   r.c == 2 ? proj.sound.b303_lfo_wave : proj.sound.b303_lfo_dest;
+        return r.c == 0 ? proj.sound.d909_lfo_rate : r.c == 1 ? proj.sound.d909_lfo_depth :
+               r.c == 2 ? proj.sound.d909_lfo_wave : proj.sound.d909_lfo_dest;
     case R_GEN: {
         const tb3po_cfg_t *g = &p->bass[r.a].gen;
         switch (r.c) {
@@ -483,13 +497,29 @@ static void pref_set(pref_t r, int v)
     case R_FM6_VEL: p->fm6.step[ui.fm6_step].velocity = (uint8_t)v; ui.step_edited = 1; break;
     case R_FM6_GATE: p->fm6.step[ui.fm6_step].gate = (uint8_t)v; ui.step_edited = 1; break;
     case R_FM6_FACTORY: if (project_fm6_factory(v)) ui.fm6_factory = (uint8_t)v; break;
-    case R_FM6_LFO:
-        if (r.c == 0) proj.sound.fm6_lfo_rate = (uint8_t)v;
-        else if (r.c == 1) proj.sound.fm6_lfo_depth = (uint8_t)v;
-        else if (r.c == 2) proj.sound.fm6_lfo_wave = (uint8_t)v;
-        else proj.sound.fm6_lfo_dest = (uint8_t)v;
-        engine_fm6_lfo_set(proj.sound.fm6_lfo_rate, proj.sound.fm6_lfo_depth,
+    case R_LFO:
+        if (r.a == PART_FM6) {
+            if (r.c == 0) proj.sound.fm6_lfo_rate = (uint8_t)v;
+            else if (r.c == 1) proj.sound.fm6_lfo_depth = (uint8_t)v;
+            else if (r.c == 2) proj.sound.fm6_lfo_wave = (uint8_t)v;
+            else proj.sound.fm6_lfo_dest = (uint8_t)v;
+            engine_lfo_set(PART_FM6, 0, proj.sound.fm6_lfo_rate, proj.sound.fm6_lfo_depth,
                            proj.sound.fm6_lfo_wave, proj.sound.fm6_lfo_dest);
+        } else if (r.a == PART_303) {
+            if (r.c == 0) proj.sound.b303_lfo_rate = (uint8_t)v;
+            else if (r.c == 1) proj.sound.b303_lfo_depth = (uint8_t)v;
+            else if (r.c == 2) proj.sound.b303_lfo_wave = (uint8_t)v;
+            else proj.sound.b303_lfo_dest = (uint8_t)v;
+            engine_lfo_set(PART_303, 0, proj.sound.b303_lfo_rate, proj.sound.b303_lfo_depth,
+                           proj.sound.b303_lfo_wave, proj.sound.b303_lfo_dest);
+        } else {
+            if (r.c == 0) proj.sound.d909_lfo_rate = (uint8_t)v;
+            else if (r.c == 1) proj.sound.d909_lfo_depth = (uint8_t)v;
+            else if (r.c == 2) proj.sound.d909_lfo_wave = (uint8_t)v;
+            else proj.sound.d909_lfo_dest = (uint8_t)v;
+            engine_lfo_set(PART_909, r.b, proj.sound.d909_lfo_rate, proj.sound.d909_lfo_depth,
+                           proj.sound.d909_lfo_wave, proj.sound.d909_lfo_dest);
+        }
         break;
     case R_FM6_PATCH: proj.sound.fm6_patch[r.c] = (uint8_t)v; project_fm6_patch_set(proj.sound.fm6_patch); break;
     case R_FM6_EDIT: {
@@ -906,6 +936,8 @@ static void build_pages(void)
         if (is_drum()) {
             int t = T_909;
             add_track_pages(t, ui.sel[p]);
+            add_page("LFO", PR(R_LFO, PART_909, ui.sel[p], 0), PR(R_LFO, PART_909, ui.sel[p], 1),
+                     PR(R_LFO, PART_909, ui.sel[p], 2), PR(R_LFO, PART_909, ui.sel[p], 3));
             pg_grp = GR_KIT;
             add_page("KIT", PR(R_ENG, T_909, NDRUM, 1), NONE, NONE, NONE);
         } else if (is_303()) {
@@ -918,6 +950,8 @@ static void build_pages(void)
             more(PR(R_ENG, T_303, b, BASS303_VOLUME));
             more(PR(R_ENG, T_303, b, BASS303_DRVTYPE));
             more(PR(R_ENG, T_303, b, BASS303_ACCDEC));
+            add_page("LFO", PR(R_LFO, PART_303, 0, 0), PR(R_LFO, PART_303, 0, 1),
+                     PR(R_LFO, PART_303, 0, 2), PR(R_LFO, PART_303, 0, 3));
         } else if (is_fm6()) {
             int op = ui.fm6_op * FM6_FP_OP;
             pg_grp = GR_SOUND;
@@ -947,8 +981,8 @@ static void build_pages(void)
             more(PR(R_FM6_PATCH, 0, 0, FM6_FP_PL1 + 1));
             more(PR(R_FM6_PATCH, 0, 0, FM6_FP_PL1 + 2));
             more(PR(R_FM6_PATCH, 0, 0, FM6_FP_PL1 + 3));
-            add_page("LFO", PR(R_FM6_LFO, 0, 0, 0), PR(R_FM6_LFO, 0, 0, 1),
-                     PR(R_FM6_LFO, 0, 0, 2), PR(R_FM6_LFO, 0, 0, 3));
+            add_page("LFO", PR(R_LFO, PART_FM6, 0, 0), PR(R_LFO, PART_FM6, 0, 1),
+                     PR(R_LFO, PART_FM6, 0, 2), PR(R_LFO, PART_FM6, 0, 3));
         }
         break;
     case V_GEN:
@@ -1290,7 +1324,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         L("HOLD + KNOB: ITS DEFAULT");
         break;
     case B_LFO:
-        if (is_fm6()) {
+        if (is_fm6() || is_303() || is_drum()) {
             L("TAP: THE MIXER");
             L("HOLD: LFO");
             L("RATE  DEPTH  WAVE  DEST");
@@ -2669,7 +2703,7 @@ static void close_overlay(void)
 
 /* A short LFO press keeps the established MIX shortcut. On FM6 only, a long
  * press opens its dedicated modulation LFO page without stealing the mixer. */
-static void fm6_mod_lfo_open(void)
+static void part_lfo_open(void)
 {
     int k, lfo_page = -1;
     set_view(V_PART);
@@ -2915,8 +2949,9 @@ static void input(void)
             } else if (i == B_REC || i == B_PLAY)             /* transport acts on the press: timing */
                 button_tap((int)i);
         } else if (!(ui.btn_used & m) && i != B_REC && i != B_PLAY) {
-            if (i == B_LFO && is_fm6() && plat_ms() - ui.down_t[i] >= 500u)
-                fm6_mod_lfo_open();
+            if (i == B_LFO && (is_fm6() || is_303() || is_drum()) &&
+                plat_ms() - ui.down_t[i] >= 500u)
+                part_lfo_open();
             else
                 button_tap((int)i);
         }
