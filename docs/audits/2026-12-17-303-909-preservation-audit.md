@@ -61,9 +61,12 @@ Regression test changes were committed in `11a42f166e0ab4ec64c24cc609fe4d4c52486
 - Commit `41433b8c60325dd001ea482d139a1237290d5800` fixed a stale `active` reference left in the restored 303 roll renderer; the target compile had caught it.
 - Commit `508f03e7ea187a752047295292603e3242af1521` corrected the emulator regression test to select parts through the original one-step part encoder.
 - GitHub Actions run `49999401730` (`FM6 DSP host tests`) completed **successfully** for `508f03e`: isolated FM6 host tests passed, browser emulator built, and the expanded emulator UI test passed.
-- Firmware build / full reference test workflow `49999089194` for `41433b8` remains in progress at the pinned AC79 SDK checkout step. It has not yet reached firmware compilation or the full `tests/run_tests.sh` reference suite.
-- The subsequent full-build run for `508f03e` is queued behind that workflow.
+- Firmware workflow `49999402164` completed successfully for `508f03e`: the pinned Linux toolchain and AC79 SDK were fetched, the target firmware build completed, and the repository's `tests/run_tests.sh` command reported `all tests passed`.
+- The package step produced `build/release-assets/x0x.fwsc` (609,682 bytes; FM-1_900 identity) and `build/release-assets/x0x-app.bin` (357,292 bytes). Recorded SHA-256 values: `x0x.fwsc` = `98ead5d25a9bbcbefbef9e0d7930a8fd89b39802836f08fa7e5e3dd68632a156`; `x0x-app.bin` = `383b04ef374bed4803722a0bbe7e69df6559e437853c48123a61d8494a6b19c8`.
+- Verification downloaded the artifact, matched its archive digest, and checked both package checksums successfully. Artifact: `packages`, ID `17090273594`, archive digest `e7f5bb4b2852ea6d36418625eb6f8da39bde022ca021d2c87a1a0d61407c1f48`.
+- The older run `49999089194` also completed successfully. The newer successful run is the validation reference for this code state.
+- These CI results prove a successful target build and repository test command, but do not replace dedicated audio golden-render comparison, detailed 303/909 behavior equivalence, FM6 macro/audio-path/memory/CPU qualification, or a physical FM-1 test.
 
 ## Status
 
-Scoped 303/909 restoration is committed. FM6 host DSP tests and emulator UI regressions pass. The device-target firmware build and full 303/909 golden/reference suite are **not yet validated**. No physical FM-1 test or flashable candidate is claimed.
+Scoped 303/909 restoration is committed. FM6 host DSP tests, emulator UI regressions, target firmware compilation, repository test command, artifact checksums, and build provenance verification pass. Dedicated audio golden-render and instrument-equivalence gates remain open, as do FM6 macro/audio-path/memory/CPU qualification and physical FM-1 testing. The generated package is a CI artifact, not yet an approved flashable candidate.
