@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "fm6.h"
+#include "fm6_tables.h"
 
 static float render_peak(uint8_t patch[FM6_FP_SIZE], const uint8_t *notes,
                          uint32_t count, uint32_t velocity)
@@ -21,8 +22,22 @@ static float render_peak(uint8_t patch[FM6_FP_SIZE], const uint8_t *notes,
     for (k = 0; k < count; ++k)
         fm6_note_on(&fm, notes[k], (uint8_t)velocity);
     if (count == 1u && patch[FM6_FP_NAME] == 'T') {
-        uint32_t op;
-        printf("  alg=%u operator targets:", fm.effective_alg + 1u);
+        fm6_t debug;
+        int32_t raw[32];
+        int32_t raw_peak = 0;
+        uint32_t op, j;
+        fm6_init(&debug);
+        fm6_patch_set(&debug, patch);
+        fm6_note_on(&debug, notes[0], (uint8_t)velocity);
+        (void)fm6_voice_frame_render(&debug.voice[0].voice,
+            &debug.voice[0].frame, debug.effective_alg,
+            fm6_voice_fb_shift(debug.effective_fb), raw, 32u, SINE);
+        for (j = 0; j < 32u; ++j) {
+            int32_t v = raw[j] < 0 ? -raw[j] : raw[j];
+            if (v > raw_peak) raw_peak = v;
+        }
+        printf("  raw first-frame peak=%ld alg=%u operator targets:",
+               (long)raw_peak, fm.effective_alg + 1u);
         for (op = 0; op < 6u; ++op)
             printf(" %d/%ld", fm.voice[0].voice.op[op].level_in,
                    (long)fm.voice[0].frame.op[op].gain_target);
