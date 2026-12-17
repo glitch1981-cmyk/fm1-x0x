@@ -129,9 +129,24 @@ Regression coverage:
 - Target build and full repository tests passed on `d064bc51c77776fa766a60c3bd7cbccc9847f060` (the build job's tested code commit); package identity FM-1_900, 609,682 bytes. Image 357,340 bytes; RAM .data+.bss 96,952 / 98,304 bytes; pool 335,856 / 344,064 bytes. Firmware package SHA-256: `9f1bd3818a3dc36e0a4a1a8daa2cd03622a9dfc4aaceae46074302b179274390`.
 - This is CI/emulator validation only. It is not a physical FM-1 test and does not close the FM6 golden-reference or macro-control gates. Do not issue this package as the next user-installable candidate yet.
 
+### Second interaction slice: 303 cursor step page (2026-12-17)
+
+Implemented in `firmware/src/app/ui.c`:
+- Added a dedicated `STEP` page after `SEQUENCE` and `KEYS` for the 303.
+- The PRESETS encoder selects the step; the four right encoders edit NOTE, GATE, ACCENT and SLIDE directly without holding a step key.
+- Note editing does not leave a preview voice latched; held-step editing retains its original audition behavior.
+- Steps prewritten beyond the current loop length are now drawn dimly in the 303 roll rather than being invisible.
+
+Regression coverage:
+- The emulator test selects the 303, moves to a cursor step, enters the STEP page, and changes note, gate, accent and slide without pressing/holding a step key.
+- Emulator UI job passed: 168,021 audio samples, peak 0.261, max difference from host reference 3.05e-5; screen and LEDs rendered.
+- Host FM6/sequencer workflow passed.
+- Target build and full repository tests passed on `7aa0253f55ddad53881d3fe2239409225619fcc6`. Package identity FM-1_900, 609,682 bytes; image 358,728 B; RAM .data+.bss 96,952 / 98,304 B; pool 335,856 / 344,064 B. Package SHA-256: `84b6fb4226c67c1a9e472aab14c54b1c4ddeb70d8c2e950727282bfcb17300ee`.
+- This remains CI/emulator validation only. No physical FM-1 test has been performed; the package is not an install candidate while FM6 golden-reference and macro-control work remains incomplete.
+
 ### Next sequencer work
-1. Make 303 step detail editing cursor-centric so note, gate, accent and slide can be edited without holding a step key; keep live keyboard recording distinct.
-2. Apply the shared cursor model to FM6 chord entry and its velocity/gate/slot editing.
-3. Improve 909 hit/accent editing and show inactive-but-prewritten steps clearly when they are beyond the current loop length.
+1. Improve the 909 grid's hit/accent editing and show inactive-but-prewritten steps clearly beyond the current loop length.
+2. Audit FM6 chord entry, velocity, gate and slot controls against the shared cursor and make any missing operations direct.
+3. Separate 303 step recording from live keyboard recording and verify note entry/advance behavior.
 4. Finish pattern cue/chain/song workflow and explicit recording/clear safety.
 5. Add emulator and host regressions for every interaction before the next package is offered.
