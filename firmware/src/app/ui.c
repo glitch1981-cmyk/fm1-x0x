@@ -2,7 +2,7 @@
 /* X0X user interface v2 (docs/plans/2026-10-03-ui.md): panel input, screens, the knob strip,
  * lists, questions, the readout, and the key lights.
  *
- * Grammar: ALGORITHM = part, PRESETS = pattern, SELECT = move (page / list row), KNOB 1-4 =
+ * Grammar: ALGORITHM = part, PRESETS = pattern (SEQ: step cursor), SELECT = page / list row, KNOB 1-4 =
  * the four values in the knob strip (on every screen), SEL = open / run / yes, HOME = back.
  *
  * The screen is four bands (header, main top, main bottom, knob strip), each drawn into
@@ -1271,7 +1271,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         L("AGAIN: THE NEXT PAGE");
         break;
     case B_SEQ:
-        L("THE PART'S STEPS: LENGTH, RATE"); L("AGAIN: THE NEXT PAGE"); L("HOLD A STEP + SELECT: ITS CHANCE");
+        L("PRESETS: MOVE STEP CURSOR"); L("AGAIN: THE NEXT PAGE"); L("HOLD A STEP + SELECT: ITS CHANCE");
         L("HOME + SEQ, IN TIME: TAP TEMPO");
         break;
     case B_PLAY: L("START / STOP"); L("HOME + PLAY: REDO"); break;
@@ -2882,8 +2882,6 @@ static void input(void)
             mark_dirty();
         } else if (ui.overlay == O_LIST) {
             list_move(e > 0 ? 1 : -1);
-        } else if (ui.view == V_SEQ && steps_view()) {
-            cursor_move(e);
         } else {
             int p = cur_page() + (e > 0 ? 1 : -1);
             *page_of(ui.view) = (uint8_t)(p < 0 ? 0 : p >= pg.n ? pg.n - 1 : p);
@@ -2909,16 +2907,20 @@ static void input(void)
             }
         }
     }
-    if ((e = enc(EN_PRESET)) != 0) {             /* PRESETS: a part's screen, that part; else all three */
-        int part = part_view() ? ui.part : PART_909, c = seq_cue_of(&seq, part);
-        int p = (c >= 0 ? c : seq.ppat[part]) + (e > 0 ? 1 : -1);
-        p = p < 0 ? 0 : p >= NPAT ? NPAT - 1 : p;
-        seq_chain(&seq, 0, 0);
-        if (part_view())
-            seq_cue_part(&seq, part, p);
-        else
-            seq_cue(&seq, p);
-        ui.pbank = (uint8_t)(p / 16);                 /* HOME shows the bank it is in */
+    if ((e = enc(EN_PRESET)) != 0) {             /* PRESETS: cursor in SEQ, pattern elsewhere */
+        if (ui.view == V_SEQ && steps_view() && ui.overlay == O_NONE) {
+            cursor_move(e);
+        } else {
+            int part = part_view() ? ui.part : PART_909, c = seq_cue_of(&seq, part);
+            int p = (c >= 0 ? c : seq.ppat[part]) + (e > 0 ? 1 : -1);
+            p = p < 0 ? 0 : p >= NPAT ? NPAT - 1 : p;
+            seq_chain(&seq, 0, 0);
+            if (part_view())
+                seq_cue_part(&seq, part, p);
+            else
+                seq_cue(&seq, p);
+            ui.pbank = (uint8_t)(p / 16);             /* HOME shows the bank it is in */
+        }
     }
     for (i = 0; i < 4; i++) {
         if ((e = enc(EN_K1 + (int)i)) == 0)
