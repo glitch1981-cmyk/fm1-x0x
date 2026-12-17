@@ -341,11 +341,7 @@ static const x0x_param_t *pref_desc(pref_t r)
         } else if (r.c == FM6_FP_ALG) { d.name = "ALGORITHM"; d.max = 31; }
         else if (r.c == FM6_FP_FB) { d.name = "FEEDBACK"; d.max = 7; }
         else if (r.c == FM6_FP_OKS) { d.name = "KEY SYNC"; d.max = 1; }
-        else if (r.c == FM6_FP_LFS || r.c == FM6_FP_LFD) { d.name = r.c == FM6_FP_LFS ? "LFO SPEED" : "LFO DELAY"; d.max = 99; }
-        else if (r.c == FM6_FP_LPMD || r.c == FM6_FP_LAMD) { d.name = r.c == FM6_FP_LPMD ? "PITCH MOD" : "AMP MOD"; d.max = 99; }
-        else if (r.c == FM6_FP_LKS) { d.name = "LFO KEY SYNC"; d.max = 1; }
-        else if (r.c == FM6_FP_LFW) { d.name = "LFO WAVE"; d.max = 5; }
-        else if (r.c == FM6_FP_LPMS) { d.name = "PITCH SENS"; d.max = 7; }
+        else if (r.c >= FM6_FP_LFS && r.c <= FM6_FP_LPMS) { d.name = "RESERVED"; d.max = 0; }
         else if (r.c == FM6_FP_TRNSP) { d.name = "TRANSPOSE"; d.max = 48; }
         return &d;
     }
@@ -951,12 +947,7 @@ static void build_pages(void)
             more(PR(R_FM6_PATCH, 0, 0, FM6_FP_PL1 + 1));
             more(PR(R_FM6_PATCH, 0, 0, FM6_FP_PL1 + 2));
             more(PR(R_FM6_PATCH, 0, 0, FM6_FP_PL1 + 3));
-            add_page("LFO", PR(R_FM6_PATCH, 0, 0, FM6_FP_LPMD), PR(R_FM6_PATCH, 0, 0, FM6_FP_LAMD),
-                     PR(R_FM6_PATCH, 0, 0, FM6_FP_LFW), PR(R_FM6_PATCH, 0, 0, FM6_FP_LPMS));
-            more(PR(R_FM6_PATCH, 0, 0, FM6_FP_LFS));
-            more(PR(R_FM6_PATCH, 0, 0, FM6_FP_LFD));
-            more(PR(R_FM6_PATCH, 0, 0, FM6_FP_LKS));
-            add_page("MOD LFO", PR(R_FM6_LFO, 0, 0, 0), PR(R_FM6_LFO, 0, 0, 1),
+            add_page("LFO", PR(R_FM6_LFO, 0, 0, 0), PR(R_FM6_LFO, 0, 0, 1),
                      PR(R_FM6_LFO, 0, 0, 2), PR(R_FM6_LFO, 0, 0, 3));
         }
         break;
@@ -1301,7 +1292,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_LFO:
         if (is_fm6()) {
             L("TAP: THE MIXER");
-            L("HOLD: MODULATION LFO");
+            L("HOLD: LFO");
             L("RATE  DEPTH  WAVE  DEST");
         } else {
             L("THE MIXER AND THE MASTER"); L("AGAIN: THE NEXT PAGE");
@@ -2685,8 +2676,7 @@ static void fm6_mod_lfo_open(void)
     build_pages();
     for (k = 0; k < pg.n; ++k) {
         const char *t = pg.title[k];
-        if (t[0] == 'M' && t[1] == 'O' && t[2] == 'D' && t[3] == ' ' &&
-            t[4] == 'L' && t[5] == 'F' && t[6] == 'O' && t[7] == 0) {
+        if (t[0] == 'L' && t[1] == 'F' && t[2] == 'O' && t[3] == 0) {
             lfo_page = k;
             break;
         }
@@ -5225,8 +5215,7 @@ uint32_t ui_test_fm6_mod_lfo_page(void)
     if (ui.view != V_PART || cur_page() >= pg.n)
         return 0;
     t = pg.title[cur_page()];
-    return t[0] == 'M' && t[1] == 'O' && t[2] == 'D' && t[3] == ' ' &&
-           t[4] == 'L' && t[5] == 'F' && t[6] == 'O' && t[7] == 0;
+    return t[0] == 'L' && t[1] == 'F' && t[2] == 'O' && t[3] == 0;
 }
 #endif
 int ui_dirty(void) { return ui.dirty != 0; }
