@@ -143,3 +143,14 @@ No new physical FM-1 installation or listening test has been performed. The prio
 - Workflow `Build and attest firmware`, run `50077679421`, был отменён до появления jobs. Это не ошибка компиляции, но и не результат сборки. На более позднем документирующем commit `12757c4657a6718070230ae311bead188bce186e` новых запусков нет, поскольку commit менял только документацию вне path-фильтра workflows.
 - Следовательно, интеграция имеет успешную host/UI-эмуляторную проверку, но target build, RAM/POOL измерения, упаковка нового `.fwsc` и аппаратная проверка ещё не подтверждены. Старый `.fwsc` не считать артефактом этой интеграции.
 - Следующий обязательный этап: повторно запустить workflow сборки и attest на актуальном HEAD `work`, затем проверить размеры RAM/POOL и проектную миграцию на реальном target build.
+
+
+## 2026-12-17 — full target build passed and package verified
+
+- Commit: `7a5bf07ecc3d0b0e80d7271470f70224fc5a8dcc`.
+- Actions run `50079642837` (`FM6 DSP host tests`): both `host` and `emulator-ui` passed.
+- Actions run `50079643646` (`Build and attest firmware`): prepare, firmware/build and verify jobs passed; repository tests ended with `all tests passed`.
+- Target identity: `FM-1_900`. App image 360,472 B; package `x0x.fwsc` 609,682 B.
+- Memory: `.data + .bss = 97,792 / 98,304 B` (512 B free); DSP POOL = 335,692 / 344,064 B (8,372 B free). RAM margin is tight; avoid further static allocations.
+- Downloaded the workflow artifact and independently verified both package hashes against `SHA256SUMS`: `x0x.fwsc` SHA-256 `2fc5ecea890dcf7885ccadcd97cc9db521df3c5f9d1c2ae2494f30b9ececc813`; `x0x-app.bin` SHA-256 `63382e04a4b1ca6ca769eae62fa1e4fbabb64a34d3fd20754c2b1b4d32605568`.
+- The package is a successful target build for the current branch. It has not yet been installed or auditioned on a physical FM-1; that remains the final hardware validation step.
