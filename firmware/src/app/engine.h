@@ -43,6 +43,8 @@ typedef struct {
     uint8_t fm6_lfo_depth;                /* 0..127; zero is an exact DSP no-op */
     uint8_t fm6_lfo_wave;                 /* 0 sine, 1 triangle, 2 square */
     uint8_t fm6_lfo_dest;                 /* 0 pitch, 1 timbre, 2 amp */
+    uint8_t b303_lfo_rate, b303_lfo_depth, b303_lfo_wave, b303_lfo_dest;
+    uint8_t d909_lfo_rate, d909_lfo_depth, d909_lfo_wave, d909_lfo_dest;
 } sound_t;
 
 extern seq_t seq;                      /* the sequencer (its pattern pointer is the project's) */
@@ -93,6 +95,8 @@ int engine_fm6_factory(int index); /* main loop: publish one of the eight factor
 void engine_fm6_patch_set(const uint8_t patch[155]);
 void engine_fm6_edit_set(int index, int value);
 void engine_fm6_lfo_set(uint8_t rate, uint8_t depth, uint8_t waveform, uint8_t destination);
+void engine_lfo_set(int part, int voice, uint8_t rate, uint8_t depth,
+                    uint8_t waveform, uint8_t destination);
 void engine_fm6_patch_copy(uint8_t patch[155]);
 int engine_fm6_factory_patch(int index, uint8_t patch[155]);
 /* motion (seq/motion.h): lanes play into the engine, never into the sound_t mirror */
