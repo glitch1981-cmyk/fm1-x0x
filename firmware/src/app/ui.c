@@ -38,6 +38,7 @@ typedef struct {
     uint8_t sel[NKIT];
     uint8_t page[NVIEWS][NPARTS];
     uint8_t spage;                     /* the 16 steps the white keys show: 0 = 1-16 .. 3 = 49-64 */
+    uint8_t cursor;                     /* persistent edit cursor, independent of the sequencer playhead */
     uint8_t fm6_step, fm6_slot, fm6_op, fm6_factory, fm6_preview_note; /* selected FM6 chord step, note slot and last factory choice */
     uint8_t pbank;                     /* the 16 patterns HOME's white keys choose: 0 = 1-16, 1 = 17-32 */
     uint8_t mixsel;                    /* MIX's PARTS: the part the knobs set (black keys 1-3) */
@@ -122,6 +123,23 @@ static int is_303(void) { return ui.part == PART_303; }
 static int is_fm6(void) { return ui.part == PART_FM6; }
 static int is_drum(void) { return ui.part == PART_909; }
 static int bidx(void) { return 0; }
+static int cursor_len(void)
+{
+    if (is_drum()) return cur_pat()->drum[ui.part].len;
+    if (is_303()) return cur_pat()->bass[bidx()].len;
+    return cur_pat()->fm6.len;
+}
+static void cursor_move(int delta)
+{
+    int len = cursor_len(), next;
+    if (len < 1) return;
+    next = (int)ui.cursor + delta;
+    if (next < 0) next = 0;
+    if (next >= len) next = len - 1;
+    ui.cursor = (uint8_t)next;
+    ui.spage = (uint8_t)(next / 16);
+    if (is_fm6()) ui.fm6_step = (uint8_t)next;
+}
 static int kbd_on(void) { return is_303() && (ui.rec || ui.freeplay[bidx()]); }   /* the keys a keyboard */
 static uint8_t kbd_held_note[NBASS];
 static int held_note_of(const bpart_t *bp, int s);
@@ -2029,6 +2047,7 @@ static void drum_step(int white, int down)
     uint32_t *bits = d->hit[ui.sel[k]];
     if (s >= NSTEPS)
         return;
+    if (down) ui.cursor = (uint8_t)s;
     if (!down) {
         if (ui.hold_step == s) {
             if (!ui.hold_created && !ui.hold_used && key_tap_ms < STEP_TAP_MS) {
@@ -2278,6 +2297,7 @@ static void bass_step_key(int white, int down)
         return;
     }
     if (down) {                                       /* an empty step is on at once: hold it to edit it */
+        ui.cursor = (uint8_t)s;
         ui.held_step = (int8_t)s;
         ui.step_edited = 0;
         ui.step_created = bstep_gate(&bp->step[s]) == G_REST;
@@ -2313,6 +2333,7 @@ static void fm6_step_key(int white, int down)
         return;
     st = &cur_pat()->fm6.step[step];
     if (down) {
+        ui.cursor = (uint8_t)step;
         ui.fm6_step = (uint8_t)step;
         ui.held_step = (int8_t)step;
         ui.step_edited = 0;
@@ -2744,7 +2765,12 @@ static void button_tap(int b)
         } else {
             char t[20];
             int pg_ = ui.spage + (up ? 1 : -1);
+            int len = cursor_len(), next;
             ui.spage = (uint8_t)(pg_ < 0 ? 0 : pg_ > NSTEPS / 16 - 1 ? NSTEPS / 16 - 1 : pg_);
+            next = ui.spage * 16 + (ui.cursor % 16);
+            if (len > 0 && next >= len) next = len - 1;
+            ui.cursor = (uint8_t)next;
+            if (is_fm6()) ui.fm6_step = ui.cursor;
             put_i(put_s(put_i(put_s(t, "STEPS "), ui.spage * 16 + 1), "-"), ui.spage * 16 + 16);
             say(t, 0);
         }
@@ -2841,7 +2867,7 @@ static void input(void)
             enc((int)i);
         return;
     }
-    if ((e = enc(EN_SELECT)) != 0) {             /* SELECT: move; with HOME held: tempo */
+    if ((e = enc(EN_SELECT)) != 0) {             /* SELECT: cursor in step views, page/list elsewhere; HOME: tempo */
         if (held_any_step() >= 0 && !(ui.btn & (1u << B_HOME))) {
             prob_turn(e);                             /* a step held: its chance */
         } else if (ui.btn & (1u << B_HOME)) {
@@ -2853,6 +2879,8 @@ static void input(void)
             mark_dirty();
         } else if (ui.overlay == O_LIST) {
             list_move(e > 0 ? 1 : -1);
+        } else if (ui.view == V_SEQ && steps_view()) {
+            cursor_move(e);
         } else {
             int p = cur_page() + (e > 0 ? 1 : -1);
             *page_of(ui.view) = (uint8_t)(p < 0 ? 0 : p >= pg.n ? pg.n - 1 : p);
@@ -3411,6 +3439,10 @@ static void draw_drum(int band)
                 cv_rect(x + 8, y + 1, 3, 3, C_BLACK);
         }
     }
+    if (ui.cursor / 16u == ui.spage) {
+        int x = col_x(ui.cursor % 16u);
+        frame(x - 1, 0, 14, BAND_H - 1, C_WHITE);
+    }
 }
 
 #define ROLL_TOP 4                                 /* the 303's line: from here (both bands) ... */
@@ -3480,6 +3512,10 @@ static void draw_303(int band, int gen)
         }
         rbox(x + 1, 101 - o, 10, 4, 2, g && (st->flags & BS_ACCENT) ? C_WHITE : C_LINE);   /* its accent, its slide */
         rbox(x + 1, 113 - o, 10, 4, 2, g && (st->flags & BS_SLIDE) ? col : C_LINE);
+    }
+    if (ui.cursor / 16u == ui.spage) {
+        int x = col_x(ui.cursor % 16u);
+        frame(x - 1, ROLL_TOP - 5 - o, 14, ROLL_BOT - ROLL_TOP + 12, C_WHITE);
     }
     cv_text(3, vc(&FONT_XS, 99, 8) - o, &FONT_XS, "AC", C_GRAY);
     cv_text(3, vc(&FONT_XS, 111, 8) - o, &FONT_XS, "SL", C_GRAY);
@@ -3572,10 +3608,12 @@ static void draw_fm6(int band)
                 cv_rect(x + 4, 10, 4, 3, C_LINE);
                 continue;
             }
-            if (step == ui.fm6_step)
+            if (step == ui.cursor)
                 box(x, 3, 12, 24, col);
             else
                 box(x, 3, 12, 24, step == ph ? C_DIM : C_LINE);
+            if (step == ui.cursor)
+                frame(x - 1, 2, 14, 26, C_WHITE);
             if (n) {
                 q = put_i(q, root);
                 *q = 0;
@@ -4990,6 +5028,8 @@ void ui_init(void)
     ui.part = PART_909;
     ui.held_step = -1;
     ui.hold_step = -1;
+    ui.cursor = 0;
+    ui.fm6_step = 0;
     ui.chain_first = -1;
     ui.touched = -1;
     ui.overlay = O_NONE;
