@@ -135,3 +135,11 @@ No new physical FM-1 installation or listening test has been performed. The prio
 - Updated `docs/architecture/shared-lfo.md` to supersede its earlier pre-integration status and describe the current UI/storage state.
 - Validation remains pending: the available GitHub connection can read and commit source but has not returned an Actions run for the latest `work` commits. No local checkout/build environment is mounted in this session, so the test script and target compiler have not actually been run here. Do not claim the latest changes pass compilation or regression yet.
 - Next: run `tests/run_tests.sh` and the target `./build.sh` from a full checkout with the Felucca SDK/reference sources; inspect any compile/test failures, then measure `.data + .bss` and DSP POOL. Add emulator persistence coverage for Rate/Depth/Wave/Destination and F1–F8/OWN recall before producing a new `.fwsc`.
+
+## 2026-12-17 — результат host/emulator CI для FM6 MOD LFO
+
+- Проверен commit `693d60b226d7feac4627ec1f90ae47d469695561`, содержащий исправленную маршрутизацию getter/setter для четырёх параметров MOD LFO.
+- GitHub Actions workflow `FM6 DSP host tests`, run `50077678690`: оба job завершились успешно — `host` и `emulator-ui`. Host job включает компиляцию и запуск `fm6_engine_wiring_test.py`; emulator job собирает host reference и FM-1 browser emulator и выполняет `emu_test.mjs`.
+- Workflow `Build and attest firmware`, run `50077679421`, был отменён до появления jobs. Это не ошибка компиляции, но и не результат сборки. На более позднем документирующем commit `12757c4657a6718070230ae311bead188bce186e` новых запусков нет, поскольку commit менял только документацию вне path-фильтра workflows.
+- Следовательно, интеграция имеет успешную host/UI-эмуляторную проверку, но target build, RAM/POOL измерения, упаковка нового `.fwsc` и аппаратная проверка ещё не подтверждены. Старый `.fwsc` не считать артефактом этой интеграции.
+- Следующий обязательный этап: повторно запустить workflow сборки и attest на актуальном HEAD `work`, затем проверить размеры RAM/POOL и проектную миграцию на реальном target build.
