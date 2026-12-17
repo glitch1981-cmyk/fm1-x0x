@@ -403,14 +403,6 @@ static int pref_get(pref_t r)
     case R_FM6_VEL: return p->fm6.step[ui.fm6_step].velocity;
     case R_FM6_GATE: return p->fm6.step[ui.fm6_step].gate;
     case R_FM6_PATCH: return proj.sound.fm6_patch[r.c];
-    case R_FM6_LFO:
-        if (r.c == 0) proj.sound.fm6_lfo_rate = (uint8_t)v;
-        else if (r.c == 1) proj.sound.fm6_lfo_depth = (uint8_t)v;
-        else if (r.c == 2) proj.sound.fm6_lfo_wave = (uint8_t)v;
-        else proj.sound.fm6_lfo_dest = (uint8_t)v;
-        engine_fm6_lfo_set(proj.sound.fm6_lfo_rate, proj.sound.fm6_lfo_depth,
-                           proj.sound.fm6_lfo_wave, proj.sound.fm6_lfo_dest);
-        break;
     case R_FM6_EDIT: {
         static const int8_t offset[7] = {0, 7, 64, 16, 64, 7, 0};
         return r.c < 7 ? (int)proj.sound.fm6_edit[r.c] + offset[r.c] : 0;
@@ -495,6 +487,14 @@ static void pref_set(pref_t r, int v)
     case R_FM6_VEL: p->fm6.step[ui.fm6_step].velocity = (uint8_t)v; ui.step_edited = 1; break;
     case R_FM6_GATE: p->fm6.step[ui.fm6_step].gate = (uint8_t)v; ui.step_edited = 1; break;
     case R_FM6_FACTORY: if (project_fm6_factory(v)) ui.fm6_factory = (uint8_t)v; break;
+    case R_FM6_LFO:
+        if (r.c == 0) proj.sound.fm6_lfo_rate = (uint8_t)v;
+        else if (r.c == 1) proj.sound.fm6_lfo_depth = (uint8_t)v;
+        else if (r.c == 2) proj.sound.fm6_lfo_wave = (uint8_t)v;
+        else proj.sound.fm6_lfo_dest = (uint8_t)v;
+        engine_fm6_lfo_set(proj.sound.fm6_lfo_rate, proj.sound.fm6_lfo_depth,
+                           proj.sound.fm6_lfo_wave, proj.sound.fm6_lfo_dest);
+        break;
     case R_FM6_PATCH: proj.sound.fm6_patch[r.c] = (uint8_t)v; project_fm6_patch_set(proj.sound.fm6_patch); break;
     case R_FM6_EDIT: {
         static const int8_t offset[7] = {0, 7, 64, 16, 64, 7, 0};
