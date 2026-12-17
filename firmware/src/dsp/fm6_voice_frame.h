@@ -71,7 +71,7 @@ static inline void fm6_voice_frame_begin(fm6_voice_t *voice,
 
 /* Render at most the remaining samples in this voice's current 32-sample
  * control frame. out must address count writable Q24 samples. The caller
- * owns output clearing/mixing and the part-level LFO clock. Returns samples
+ * owns output clearing/mixing and advances the shared LFO. Returns samples
  * consumed; zero means the frame is inactive or count is zero. */
 static inline uint32_t fm6_voice_frame_render(fm6_voice_t *voice,
                                                fm6_voice_frame_t *frame,
