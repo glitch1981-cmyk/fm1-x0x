@@ -97,6 +97,7 @@ static inline uint32_t fm6_voice_frame_render(fm6_voice_t *voice,
     {
         const uint8_t *route = fm6_span_alg[alg & 31u];
         int32_t max_gain = 0;
+        static uint32_t debug_count;
         for (k = 0; k < 6u; ++k) {
             if ((route[k] & 0xc0u) == 0xc0u) {
                 int32_t g = frame->op[k].gain_start > frame->op[k].gain_target
@@ -114,7 +115,6 @@ static inline uint32_t fm6_voice_frame_render(fm6_voice_t *voice,
             }
         }
         if (max_gain) {
-            static uint32_t debug_count;
             if (debug_count < 12u) {
                 printf("FM6_FB_DEBUG alg=%lu max=%ld fb=%ld,%ld dc=%ld",
                        (unsigned long)alg, (long)max_gain,
