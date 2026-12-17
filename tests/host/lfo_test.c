@@ -48,6 +48,8 @@ static void test_depth_disable_and_clamp(void)
     lfo.depth = 127u;
     lfo.enabled = 0u;
     assert(x0x_lfo_value(&lfo) == 0);
+    x0x_lfo_config(&lfo, 64u, 127u, X0X_LFO_SINE, X0X_LFO_AMP, 1u);
+    assert(lfo.destination == X0X_LFO_AMP);
     lfo.enabled = 1u;
     x0x_lfo_advance(&lfo, 1234u);
     assert(x0x_lfo_value(&lfo) != 0);
