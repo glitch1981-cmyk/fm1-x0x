@@ -44,9 +44,19 @@ The X0X adapter calls `fm6_voice_frame_begin()` with a fixed zero detune array a
 
 Felucca registers FM6 as a six-voice engine inside its shared voice framework. Its render path receives the common voice amplitude ramp, voice mode and modulation state, and applies the engine's unison scaling. The X0X adapter has six dedicated FM6 slots and its own allocator/amp ramp. This is a deliberate integration adaptation, but it has not yet been proven equivalent for retrigger, unison/voice modes, stealing, release tails, or interactions with the other parts under CPU pressure.
 
-### 4. The original LFO / patch behavior needs a field-by-field parity pass
+### 4. LFO: deliberately simplified target behavior
 
-The 155-byte patch contains LFO speed, delay, pitch modulation, amp modulation, key sync, waveform and pitch sensitivity. The current adapter initializes its part clock with a fixed `SINE` source and must be checked field-by-field against the original LFO implementation and the actual use of those patch bytes. No parity claim is made yet.
+The user has approved simplifying the LFO; a full reproduction of Felucca's more involved LFO/matrix behavior is not a project requirement.
+
+Target FM6 LFO should stay small and practical:
+- Rate (speed).
+- Depth (amount).
+- Waveform: Sine / Triangle / Square.
+- One simple destination choice, limited to Pitch or Timbre.
+
+Do not add a complex modulation matrix, multiple routing pages, key-sync modes, delay controls, or extra LFO variants unless a later listening test demonstrates a clear need. Preserve the core FM6 patch and synthesis behavior; simplify only the LFO control/routing layer. Keep the default sound stable when LFO depth is zero.
+
+The current adapter still initializes its part clock with a fixed `SINE` source. Implementation and tests for the simplified LFO remain outstanding; no parity or completion claim is made yet.
 
 ## Audio-path investigation
 
@@ -64,7 +74,7 @@ The FM6 adapter currently has its own per-voice amp ramp, DC blocker and `FM6_OU
 
 1. Add a field-by-field table mapping all 155 patch bytes and all eight Felucca EDIT controls to the X0X representation.
 2. Implement the effective-patch layer and FM6-only EDIT parameter routing, preserving the original ranges, defaults, clamping and SLOT/OWN semantics where storage allows.
-3. Reconnect the original FM6 modulation destinations (FLT/CUT, SHP, PIT) and LFO behavior, with tests for each route.
+3. Implement the approved simple FM6 LFO (Rate, Depth, Sine/Triangle/Square, Pitch/Timbre destination). Do not port the full Felucca modulation matrix solely for parity; retain only modulation routes required by the simplified controls and prove that depth zero leaves the patch sound unchanged.
 4. Compare the X0X renderer against pinned Felucca reference renders at identical patch, note, velocity, sample rate and event timing. Include one voice, six-voice chords, retrigger, release, algorithm/feedback extremes, fixed/ratio operators and LFO variants.
 5. Measure target CPU, RAM and clipping/peak headroom with FM6 alone and with 303 + 909 playing.
 6. Keep the 303 and TR-909 paths frozen. Any shared integration changes must be guarded and covered by existing regression suites.
