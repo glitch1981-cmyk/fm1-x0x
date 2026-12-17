@@ -1,0 +1,17 @@
+# FM6 six-note chord: autosave and reload must preserve every note slot and metadata.
+wait 300
+turn ALGO 2
+expect part 2
+tap REC
+tapkey w0
+tapkey w1
+tapkey w2
+tapkey w3
+tapkey w4
+tapkey w5
+tap REC
+snapproj
+wait 5000
+expect store_writes 6
+reboot
+expect projsame 1
