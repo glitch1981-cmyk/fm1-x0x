@@ -125,9 +125,7 @@ static int is_drum(void) { return ui.part == PART_909; }
 static int bidx(void) { return 0; }
 static int cursor_len(void)
 {
-    if (is_drum()) return cur_pat()->drum[ui.part].len;
-    if (is_303()) return cur_pat()->bass[bidx()].len;
-    return cur_pat()->fm6.len;
+    return NSTEPS;                                  /* edit all 64 stored steps, even beyond the loop length */
 }
 static void cursor_move(int delta)
 {
