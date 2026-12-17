@@ -5,7 +5,7 @@
 # MIT-licensed Felucca-Engines generator at 9a304aac5b2c29b14f38b8c7777f2dea5531bb92.
 """Generate the standalone fixed-point lookup tables needed by FM6.
 
-No Felucca-Engines submodule is required: only the FM6 SINE, Exp2, LFO,
+No Felucca-Engines submodule is required: only the FM6 SINE, Exp2,
 detune and fine-pitch tables are emitted. The target performs no float math.
 """
 import math
