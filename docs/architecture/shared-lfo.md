@@ -17,7 +17,7 @@ Keep the first version deliberately small:
 - Rate: 0..127
 - Depth: 0..127
 - Waveform: Sine, Triangle, Square
-- Destination: instrument-specific Pitch or Timbre adapter
+- Destination: instrument-specific adapter (FM6 Pitch, Timbre or Amp; 303/909 destinations are audited against their DSP parameters)
 - Enable/disable
 
 The generic DSP utility must not know about instruments, UI, project storage, sequencer or FX. Each instrument has its own settings/state instance using the same simplified implementation; Rate, Depth, Waveform, Destination and Enable are independently configurable per instrument. Instrument adapters map the bipolar LFO value to valid native parameters and clamp it to safe ranges.
@@ -26,7 +26,7 @@ Do not add a modulation matrix, key-sync, delay, tempo sync or additional wavefo
 
 ## Per-instrument ownership
 
-- FM6: one independent instance of the simplified shared LFO. Audit every original Felucca LFO code path and patch field; remove the legacy LFO implementation and route FM6 modulation through the shared LFO adapter. Preserve all non-LFO FM6 patch, operator, algorithm, envelope and voice behavior. Do not silently reinterpret legacy LFO fields as unrelated controls.
+- FM6: one independent instance of the simplified shared LFO. The adapter supports Pitch, Timbre (modulator level) and Amp (using each operator's existing AMS sensitivity). The old Felucca LFO generator/clock and patch-level LFO controls are removed. Preserve all non-LFO FM6 patch, operator, algorithm, envelope and voice behavior. Legacy LFO bytes are reserved and ignored.
 - 303: independent LFO state for the 303 part. Its destination mapping must be derived from the existing 303 parameter/DSP contract; do not invent a parameter or alter the 303 oscillator/filter behavior when depth is zero.
 - TR-909: independent LFO state for the 909 part. Destination mapping must be audited against the actual per-voice parameter/DSP contract. Do not broadcast modulation to every drum voice unless the UI explicitly selects that voice or the design audit proves a part-wide target is musically and technically correct.
 
