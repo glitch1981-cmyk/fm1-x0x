@@ -1,0 +1,91 @@
+# FM6 X0X UI and shared-LFO implementation plan
+
+Date: 2026-12-17
+Repository: `glitch1981-cmyk/fm1-x0x`
+Branch: `work`
+Base: `0ccd90e2150c2645a8e5ac0e3ab873099bdf264d`
+
+## User-approved scope
+
+1. FM6 sound engine remains FM6; preserve original patch behavior, all supported algorithms/operators/parameters and six-voice polyphony. Do not claim sonic parity until compared against the pinned Felucca source.
+2. FM6 uses the existing X0X sequencer transport/pattern workflow and the 303 screen/interaction grammar as its UI reference. FM6 keeps six simultaneous notes per step and its own length/rate/direction/transpose semantics. Do not copy 303 NOTE/TIE/REST, accent or slide semantics.
+3. FM6's visible controls and pages should feel native to X0X: same navigation grammar, labels, four encoder cells, prompts and screen hierarchy as the 303. Operator/algorithm/feedback/patch controls remain FM6-native.
+4. One reusable simplified LFO module is to be available to FM6, the remaining 303 and TR-909. Each instrument owns independent settings and phase. The shared module is not a global modulation signal.
+5. Preserve the original FM6 patch LFO. The shared LFO is an additional performance modulation layer.
+6. Do not change the 303 or TR-909 sound when their shared LFO is disabled or at depth zero.
+7. Do not remove or reduce existing instrument features. 808, BREAK and the second 303 remain removed.
+
+## Current verified baseline
+
+- Branch head at plan creation: `0ccd90e2150c2645a8e5ac0e3ab873099bdf264d`.
+- Existing generic LFO primitive: `firmware/src/dsp/lfo.h`.
+- Existing shared-LFO consumer: FM6 only.
+- Existing FM6 UI has a separate MOD LFO page; the original Felucca LFO page remains distinct.
+- Existing FM6 chord-step model stores six notes and shared velocity/gate.
+- Recent CI passed FM6 host/emulator tests, persistence scenario and target firmware build on the previous code baseline.
+- Last target RAM report: 97,792 / 98,304 bytes, 512 bytes free. DSP pool: 335,692 / 344,064 bytes.
+- No physical FM-1 test has been performed.
+
+## Work packages
+
+### A. Finish FM6 sequencer interaction using the 303 as the model
+
+- Match the 303's step-entry grammar: tap/hold/select/preview and clear behavior, adapted to six FM6 chord slots.
+- Make selected step and selected chord slot authoritative and predictable.
+- Test adding, selecting, editing and removing one note without damaging the other five.
+- Keep shared per-step velocity and gate semantics explicit.
+- Retain keyboard chord recording and live recording at the FM6 playhead.
+- Reuse X0X transport, pattern selection, length, rate, direction and transpose where compatible; keep FM6-specific semantics and data layout.
+- Render a clear FM6 chord/step roll in the 303 visual language, showing chord occupancy, selected note, velocity/gate, cursor and playhead.
+
+### B. Align FM6 sound UI with the X0X/303 interface
+
+- Audit the current physical FM-1 key/encoder map before changing assignments.
+- Use the existing X0X page structure and four right encoders.
+- Group FM6 controls into useful shallow pages: algorithm/feedback, operator level/ratio/envelopes, voice/pitch, native LFO, shared MOD LFO, patch selection and part mix.
+- Show clear labels, values and context hints for every encoder.
+- Keep the master-volume control dedicated to master volume.
+- Do not invent hardware inputs or hide essential operations behind undocumented button chords.
+- Keep SAVE/clear/reset actions distinct and non-destructive to sound settings.
+
+### C. Extend the shared LFO to the 303 and TR-909
+
+- Audit the real 303 and 909 DSP parameter paths before choosing destination mappings.
+- Reuse `x0x_lfo_t`; do not fork a separate oscillator implementation per instrument.
+- Keep independent state/configuration per instrument.
+- Define only supported native destinations. For 909, explicitly decide whether the target is the selected voice or a documented part-wide control; never silently modulate every voice.
+- Route UI changes through the existing audio command queue/update boundary.
+- Persist per-instrument settings with backward-compatible project defaults.
+- Test exact no-op behavior at disabled/Depth=0 and unchanged golden renders.
+- Measure target RAM, DSP pool and CPU before proceeding. The 512-byte RAM headroom is a hard constraint.
+
+### D. Verification and acceptance
+
+- Run all host tests and golden/reference suites.
+- Run browser emulator UI tests for FM6, 303 and 909 navigation/parameter behavior.
+- Run project save/load and legacy migration tests.
+- Build the AC79 firmware and inspect RAM/POOL/CPU reports.
+- Compare FM6 output against the pinned upstream Felucca implementation using matched patch, note events, velocity, sample rate and render length.
+- Do not publish a flash package until the reference and target gates pass.
+- Physical FM-1 listening, controls and installation remain a separate user acceptance test.
+
+## Execution order
+
+1. Complete FM6 single-note chord-slot edit/delete tests and fix only proven defects.
+2. Audit 303/909 DSP destinations and memory ownership.
+3. Implement and test the 303 shared-LFO adapter.
+4. Implement and test the TR-909 shared-LFO adapter with explicit voice targeting.
+5. Add persistence/migration for 303 and 909 LFO settings.
+6. Align the LFO UI pattern and FM6 pages with the 303/X0X interaction grammar.
+7. Complete FM6 reference audio comparison and full target/emulator regression.
+8. Prepare a flashable package only after all automated gates pass; physical device acceptance is still required.
+
+## Guardrails
+
+- No DSP simplification to make UI work easier.
+- No changes to the original FM6 patch LFO.
+- No changes to 303/909 default audio or behavior.
+- No global shared LFO phase.
+- No unmeasured static memory growth.
+- No unverified claims of physical-device testing.
+- Record every completed change, test and memory result in Git before moving to the next package.
