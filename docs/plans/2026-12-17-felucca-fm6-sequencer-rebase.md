@@ -150,3 +150,35 @@ Regression coverage:
 3. Separate 303 step recording from live keyboard recording and verify note entry/advance behavior.
 4. Finish pattern cue/chain/song workflow and explicit recording/clear safety.
 5. Add emulator and host regressions for every interaction before the next package is offered.
+
+
+### Validation refresh: FM6 LFO access and current target build (2026-12-17)
+
+Code head: `6ee1e2ee4f15e7609d36d1183db72bf7e79d27f6` on `work`.
+
+- FM6 LFO panel access is now a long-press action on the physical LFO key (600 ms in the emulator regression); a short press retains the existing MIX shortcut. A short press from the MOD LFO page returns to MIX. This avoids breaking the existing MIX interaction.
+- Host FM6 DSP tests passed in workflow `50107984764`.
+- FM-1 browser emulator UI regression passed in workflow `50107984764`.
+- AC79 target build and repository tests passed in workflow `50107986138`; artifact checksum and build-provenance verification also passed.
+- Target package identity: `FM-1_900`, `x0x.fwsc` 609,682 B. Image 360,748 B; RAM `.data + .bss` 97,792 / 98,304 B (512 B remaining); DSP pool 335,692 / 344,064 B. The small BSS margin is a constraint: any further static allocation requires a fresh target memory report.
+- `x0x.fwsc` SHA-256: `98eb0b89ceb35021fd1dc571de6b21a9e6611dca1a69b92ee77ea05894de3f08`.
+- `x0x-app.bin` SHA-256: `4b13ef03b218e099731dec626de82561bac06ac59ec6f3af3a89d30728b3e128`.
+- Artifact `packages`: [workflow run 50107986138](https://github.com/glitch1981-cmyk/fm1-x0x/actions/runs/50107986138), artifact ID `17142225709`; ZIP SHA-256: `e8ecd32097895ee7ad79d45e6631f5b7c4e25b40a8cc906cfa1d77d98a4aa86f`.
+
+This is a successful CI build, not a release/flash approval. The FM6 upstream golden-render comparison and remaining feature-parity gates are still open, and no physical FM-1 test has been performed. Do not offer this package as the next install candidate until those gates are closed.
+
+### FM6 sequencer coverage audit
+
+Already covered by host tests:
+- Six simultaneous chord notes on one step, shared velocity, gate timing and note-off for every note.
+- Replacement by the next step's chord and release on transport Stop.
+- FM6 mute isolation and independent part mute bit.
+- FM6 part cueing alongside the other parts and external-clock alignment with the 909 transport.
+
+Still requiring direct regression coverage:
+- FM6 keyboard recording of multiple notes into one step, including duplicate-note handling and slot wrap/selection.
+- Editing an existing chord slot versus adding/removing a note through the shared cursor; preview and release behavior.
+- Pattern save/load round-trip for all six note slots, velocity, gate, length, rate, direction and transpose.
+- FM6-specific gate behavior under tempo changes, swing, cue/chain/song transitions and stop/continue.
+
+The existing sequencer scheduler already supplies a common sample-timed transport to the 909, 303 and FM6. Keep that scheduler and FM6's six-note chord representation; the required work is to complete and verify FM6's recording/editing workflow, not to replace its polyphonic steps with monophonic 303 NOTE/TIE/REST semantics.
