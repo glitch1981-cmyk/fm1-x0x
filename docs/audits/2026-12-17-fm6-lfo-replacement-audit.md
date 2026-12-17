@@ -75,3 +75,8 @@ No physical FM-1 test has been performed. The upstream Felucca FM6 golden-render
 ## Audit conclusion
 
 The old FM6 native LFO runtime, part clock, lookup table, UI page and dedicated host tests have been removed. The simplified shared LFO is now the sole FM6 LFO, with Pitch, Timbre and Amp destinations; Amp retains operator AMS sensitivity. The original 155-byte patch ABI is retained, with legacy patch-level LFO byte positions reserved and ignored. Host tests, emulator checks, full firmware test suite, AC79 build and package attestation pass. Verified savings: 1,620 bytes firmware image, 36 bytes DSP pool/FM6 state, plus the 400-byte generated table removal. Static `.data + .bss` is unchanged. Physical FM-1 acceptance and upstream FM6 reference audio comparison remain open.
+
+
+## Follow-up signal-path correction (2026-12-17)
+
+The FM6 feedback gain-ramp signedness defect discovered during the post-integration headroom sweep has been fixed in `fm6_span_gain_delta()`. The old expression promoted negative decay differences to unsigned because the frame rounding constant was unsigned. The corrected signed rounding term prevents the feedback operator from jumping to a huge positive gain at a frame boundary. The new headroom regression checks all eight factory patches at velocity 127; worst single-note pre-master peak is 0.686698 against the Felucca-derived 1.464844 ceiling. See `docs/audits/2026-12-17-fm6-upstream-core-comparison.md` for measurements and test evidence. The AC79 build after this DSP fix remains pending, and physical FM-1 listening is still required.
