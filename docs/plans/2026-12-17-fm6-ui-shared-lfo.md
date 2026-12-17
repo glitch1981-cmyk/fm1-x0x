@@ -10,8 +10,8 @@ Base: `0ccd90e2150c2645a8e5ac0e3ab873099bdf264d`
 1. FM6 sound engine remains FM6; preserve original patch behavior, all supported algorithms/operators/parameters and six-voice polyphony. Do not claim sonic parity until compared against the pinned Felucca source.
 2. FM6 uses the existing X0X sequencer transport/pattern workflow and the 303 screen/interaction grammar as its UI reference. FM6 keeps six simultaneous notes per step and its own length/rate/direction/transpose semantics. Do not copy 303 NOTE/TIE/REST, accent or slide semantics.
 3. FM6's visible controls and pages should feel native to X0X: same navigation grammar, labels, four encoder cells, prompts and screen hierarchy as the 303. Operator/algorithm/feedback/patch controls remain FM6-native.
-4. One reusable simplified LFO module is to be available to FM6, the remaining 303 and TR-909. Each instrument owns independent settings and phase. The shared module is not a global modulation signal.
-5. Preserve the original FM6 patch LFO. The shared LFO is an additional performance modulation layer.
+4. One reusable simplified LFO implementation serves FM6, the remaining 303 and TR-909. Each instrument has its own independently configurable settings/state (Rate, Depth, Waveform, Destination, Enable). The implementation is common; settings and modulation state are per instrument, not one global signal.
+5. Fully replace and remove the original FM6 patch LFO. The simplified shared LFO is FM6’s only LFO; do not preserve the old one as an additional layer. Audit and remove its code paths, UI controls and obsolete patch fields safely, while preserving all non-LFO FM6 synthesis features and patch data.
 6. Do not change the 303 or TR-909 sound when their shared LFO is disabled or at depth zero.
 7. Do not remove or reduce existing instrument features. 808, BREAK and the second 303 remain removed.
 
@@ -42,7 +42,7 @@ Base: `0ccd90e2150c2645a8e5ac0e3ab873099bdf264d`
 
 - Audit the current physical FM-1 key/encoder map before changing assignments.
 - Use the existing X0X page structure and four right encoders.
-- Group FM6 controls into useful shallow pages: algorithm/feedback, operator level/ratio/envelopes, voice/pitch, native LFO, shared MOD LFO, patch selection and part mix.
+- Group FM6 controls into useful shallow pages: algorithm/feedback, operator level/ratio/envelopes, voice/pitch, one simplified shared LFO page, patch selection and part mix. Do not retain a separate native/legacy LFO page.
 - Show clear labels, values and context hints for every encoder.
 - Keep the master-volume control dedicated to master volume.
 - Do not invent hardware inputs or hide essential operations behind undocumented button chords.
@@ -83,9 +83,9 @@ Base: `0ccd90e2150c2645a8e5ac0e3ab873099bdf264d`
 ## Guardrails
 
 - No DSP simplification to make UI work easier.
-- No changes to the original FM6 patch LFO.
+- Remove the original FM6 patch LFO completely after auditing references and backward-compatible patch/project handling.
 - No changes to 303/909 default audio or behavior.
-- No global shared LFO phase.
+- Common LFO implementation with independent per-instrument settings and state; no single global phase or settings bundle.
 - No unmeasured static memory growth.
 - No unverified claims of physical-device testing.
 - Record every completed change, test and memory result in Git before moving to the next package.
