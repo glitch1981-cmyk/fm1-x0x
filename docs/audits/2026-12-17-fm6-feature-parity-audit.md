@@ -11,7 +11,7 @@ The target firmware now builds and the current host/emulator/reference suites pa
 
 ## Confirmed differences
 
-### 1. Seven EDIT macros are integrated; SLOT/OWN remains outstanding
+### 1. Seven sound EDIT macros and SLOT/OWN source selection are integrated
 
 Felucca's `eng_fm6.c` defines eight engine EDIT controls (`P_E0..P_E7`) and applies them in `fm6_sync()` to a cached effective patch. The current X0X adapter has an effective-patch layer for seven controls (ALG, FB, MLVL, MRAT, MEG, VMOD, DTUN), routed through `fm6_edit_set()` and `fm6_build_effective_patch()`. SLOT/OWN is not implemented yet. The original controls are:
 
@@ -24,9 +24,9 @@ Felucca's `eng_fm6.c` defines eight engine EDIT controls (`P_E0..P_E7`) and appl
 - **DTUN** — spreads carrier pitches.
 - **SLOT** — selects F1..F8, OWN, and (in the pinned source) B1..B32 bank voices; OWN is preserved when browsing factory/bank patches.
 
-The seven sound-shaping controls are now applied to a separate effective patch; tests verify their ranges, clamping, patch immutability, and that MLVL/DTUN affect rendered audio. `SLOT` is still missing: factory slots, OWN preservation, and B1..B32 bank-voice selection are not yet represented by the adapter/project storage. The current edit API intentionally exposes seven values, not the complete original eight.
+The seven sound-shaping controls are applied to a separate effective patch. SLOT is implemented as project-owned source selection: F1..F8 load the eight built-in factory voices, OWN restores a separately stored 155-byte user patch, and editing while OWN is selected updates that OWN copy. The resolved active patch is still serialized with the project, so playback does not depend on external bank files. B1..B32 are intentionally unavailable because this target has no FM6 bank storage. The seven DSP macros remain separate from the source selector.
 
-**Impact:** most sound-shaping EDIT behavior is present, but patch-source selection and ownership semantics remain a confirmed feature gap.
+**Impact:** the core source-selection ownership behavior is now implemented. Bank-voice selection remains unavailable by design until bank storage exists.
 
 ### 2. Felucca's modulation-matrix integration is absent from the FM6 adapter
 
@@ -72,8 +72,7 @@ The FM6 adapter currently has its own per-voice amp ramp, DC blocker and `FM6_OU
 
 ## Required next work
 
-1. Complete the 155-byte patch mapping and implement Felucca SLOT/OWN behavior, including storage and factory/bank selection semantics.
-2. Implement the approved shared LFO utility with independent per-instrument state; connect FM6 first (Rate, Depth, Sine/Triangle/Square, Pitch/Timbre). Do not port the full modulation matrix solely for parity; prove disabled/Depth=0 leaves the patch sound unchanged.
+1. Complete verification of the 155-byte patch mapping and implement the approved shared LFO utility with independent per-instrument state; connect FM6 first (Rate, Depth, Sine/Triangle/Square, Pitch/Timbre). Do not port the full modulation matrix solely for parity; prove disabled/Depth=0 leaves the patch sound unchanged.
 3. Compare the X0X renderer against pinned Felucca reference renders at identical patch, note, velocity, sample rate and event timing. Include one voice, six-voice chords, retrigger, release, algorithm/feedback extremes, fixed/ratio operators and LFO variants.
 4. Measure target CPU, RAM and clipping/peak headroom with FM6 alone and with 303 + 909 playing.
 5. Keep the 303 and TR-909 paths frozen. Any shared integration changes must be guarded and covered by existing regression suites.
@@ -83,6 +82,7 @@ The FM6 adapter currently has its own per-voice amp ramp, DC blocker and `FM6_OU
 - Host FM6 tests and emulator UI regressions: pass.
 - Target AC79 firmware build and repository test command: pass.
 - 303/TR-909 DSP golden renders and pinned reference comparisons: pass.
+- FM6 SLOT/OWN source selection: implemented; host integration test pending CI.
 - FM6 Felucca feature parity and golden-render comparison: **not yet passed**.
 - Physical FM-1 testing: **not performed**.
 
