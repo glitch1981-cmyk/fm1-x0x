@@ -84,7 +84,7 @@ if (!((step303 >> 8) & 8))
 ex.web_enc(1, 1); render(40);                       // select FM6
 ex.web_enc(2, -64); render(40);
 ex.web_enc(2, 5); render(40);
-tapkey(5);                                         // create the chord note at cursor step 6
+tapkey(9);                                         // white key 6: create the chord note at cursor step 6
 tapButton(9);                                      // SEQUENCE -> CHORD
 const beforeFm6 = ex.web_test_fm6_step();
 ex.web_enc(3, 1); render(40);                      // K1: note
