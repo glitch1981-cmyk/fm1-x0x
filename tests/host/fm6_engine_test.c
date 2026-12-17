@@ -252,20 +252,23 @@ static void test_felucca_edit_macro_layer(void)
 
 static void test_mod_lfo_zero_depth_is_exact_noop(void)
 {
-    fm6_t base, zero;
-    float a[512], b[512];
-    uint32_t i;
-    fm6_init(&base);
-    fm6_init(&zero);
-    assert(fm6_patch_factory(&base, 0));
-    assert(fm6_patch_factory(&zero, 0));
-    fm6_mod_lfo_set(&zero, 91, 0, X0X_LFO_SQUARE, X0X_LFO_PITCH, 1);
-    fm6_note_on(&base, 60, 110);
-    fm6_note_on(&zero, 60, 110);
-    fm6_render(&base, a, 512);
-    render_chunks(&zero, b, 512);
-    for (i = 0; i < 512; ++i)
-        assert(a[i] == b[i]);
+    unsigned destination;
+    for (destination = X0X_LFO_PITCH; destination <= X0X_LFO_AMP; ++destination) {
+        fm6_t base, zero;
+        float a[512], b[512];
+        uint32_t i;
+        fm6_init(&base);
+        fm6_init(&zero);
+        assert(fm6_patch_factory(&base, 0));
+        assert(fm6_patch_factory(&zero, 0));
+        fm6_mod_lfo_set(&zero, 91, 0, X0X_LFO_SQUARE, (uint8_t)destination, 1);
+        fm6_note_on(&base, 60, 110);
+        fm6_note_on(&zero, 60, 110);
+        fm6_render(&base, a, 512);
+        render_chunks(&zero, b, 512);
+        for (i = 0; i < 512; ++i)
+            assert(a[i] == b[i]);
+    }
 }
 
 static void test_mod_lfo_pitch_timbre_and_chunking(void)
