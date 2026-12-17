@@ -288,6 +288,11 @@ int main(void)
     uint32_t i;
     for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i)
         check_ramp(cases[i][0], cases[i][1]);
+    /* A negative ramp must stay negative; unsigned promotion here used to
+     * turn -39 into 134217689 and explode FM6 feedback on the next frame. */
+    assert(fm6_span_gain_delta(741455, 740201) == -39);
+    assert(fm6_span_gain_delta(32767, 65535) > 0);
+    assert(fm6_span_gain_delta(65535, 32767) < 0);
     test_operator_partition();
     test_feedback_partition();
     test_algorithm_partition();
