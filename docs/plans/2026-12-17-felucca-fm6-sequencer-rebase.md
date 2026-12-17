@@ -199,3 +199,16 @@ Code head: `82d540ed4aa0c1e4ac0d8d0636f6c9f174845a15` on `work`.
 - RAM margin is only 512 B. Avoid new static allocations; any change to memory layout must be followed by a fresh target memory report.
 
 Next direct FM6 sequencer regressions: live recording while transport is running, editing/removing an individual chord slot, and pattern save/load round-trip for all six notes plus velocity/gate and part timing settings.
+
+### Live FM6 recording while playing: regression and target build (2026-12-17)
+
+Code head: `dc268af1bc7c4621039951be686b4d5a156282aa` on `work`.
+
+- Added a test-only FM6 playhead accessor; no target runtime state or static storage was added.
+- Emulator regression starts transport, enables REC during playback, finds a free chord slot on the current FM6 playhead, records a note and verifies it is written to that playing step rather than the independent edit cursor. The edit cursor is checked to remain unchanged.
+- Host FM6 DSP and emulator UI workflow `50124557035` passed. Emulator: 168,021 samples, peak 0.261, maximum difference from host 3.05e-5; screen and LEDs rendered.
+- AC79 target build, full repository tests and signed provenance/checksum verification passed in workflow `50124557805`.
+- Package remains `FM-1_900`, `x0x.fwsc` 609,682 B; image 360,748 B; RAM `.data + .bss` 97,792 / 98,304 B (512 B free); DSP pool 335,692 / 344,064 B.
+- Firmware SHA-256 remains `98eb0b89ceb35021fd1dc571de6b21a9e6611dca1a69b92ee77ea05894de3f08`; app binary SHA-256 remains `4b13ef03b218e099731dec626de82561bac06ac59ec6f3af3a89d30728b3e128`.
+- Artifact `packages`: [workflow run 50124557805](https://github.com/glitch1981-cmyk/fm1-x0x/actions/runs/50124557805), artifact ID `17149248878`; ZIP SHA-256: `19cc0e0b302c9ca6d141bd1f8b1eeec04b11010ede5dfd6cf4957f3fc739f7da`.
+- This is still CI/emulator validation only, not physical FM-1 acceptance or release approval. Upstream golden-render and remaining feature-parity gates remain open.
