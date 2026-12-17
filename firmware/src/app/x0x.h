@@ -17,7 +17,7 @@
 #define PROJ_MAGIC 0x50305830u           /* "0X0P" */
 #define PROJ_FORMAT 3u
 #define PROJ_STEREO 2u
-#define PROJ_SND_REV 9u                  /* clean 909 + 303 + FM6 sound layout; no 808 or BREAK */
+#define PROJ_SND_REV 10u                  /* clean 909 + 303 + FM6 sound layout; no 808 or BREAK */
 
 typedef struct {
     uint32_t magic, format;
