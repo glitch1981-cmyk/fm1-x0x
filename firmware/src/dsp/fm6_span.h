@@ -15,7 +15,7 @@
 
 static inline int32_t fm6_span_gain_delta(int32_t start, int32_t target)
 {
-    return (target - start + (FM6_SPAN_FRAME >> 1)) >> FM6_SPAN_SHIFT;
+    return (target - start + (int32_t)(FM6_SPAN_FRAME >> 1)) >> FM6_SPAN_SHIFT;
 }
 
 static inline int32_t fm6_span_gain_seek(int32_t start, int32_t delta, uint32_t offset)
