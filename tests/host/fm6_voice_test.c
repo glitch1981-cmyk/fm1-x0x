@@ -23,8 +23,6 @@ static void test_voice_init_and_frame_targets(void)
     tables.fine = fine;
     tables.freq_rate_scale = 24932282u;
     tables.penv_unit = 1000u;
-    tables.ams_c0 = 204682035;
-    tables.ams_k = 400000;
 
     /* One simple all-carrier patch: every operator has a valid four-stage envelope. */
     for (k = 0; k < 6; ++k) {
