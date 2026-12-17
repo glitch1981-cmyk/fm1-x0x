@@ -228,7 +228,8 @@ static const char *const LIGHTS_N[] = {"OFF", "ON", "KEYS"};   /* ON: the keys, 
 static const x0x_param_t FM6_NOTE_P = {"NOTE", 127, 60, 0};
 static const x0x_param_t FM6_VEL_P = {"VELOCITY", 127, 100, 0};
 static const x0x_param_t FM6_GATE_P = {"GATE", 255, 192, 0};
-static const x0x_param_t FM6_FACTORY_P = {"SLOT", 8, 8, 0};
+static const char *const FM6_SLOT_N[9] = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "OWN"};
+static const x0x_param_t FM6_FACTORY_P = {"SLOT", 8, 8, FM6_SLOT_N};
 static const x0x_param_t FM6_EDIT_P[7] = {
     {"ALG", 32, 0, 0}, {"FB", 14, 7, 0}, {"MLVL", 127, 64, 0},
     {"MRAT", 32, 16, 0}, {"MEG", 127, 64, 0}, {"VMOD", 14, 7, 0},
