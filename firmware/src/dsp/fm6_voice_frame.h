@@ -10,6 +10,7 @@
 #include <stdint.h>
 #ifdef FM6_SPAN_DEBUG
 #include <assert.h>
+#include <stdio.h>
 #endif
 #include "fm6_voice.h"
 
@@ -107,6 +108,13 @@ static inline uint32_t fm6_voice_frame_render(fm6_voice_t *voice,
             }
         }
         if (max_gain) {
+            static uint32_t debug_count;
+            if (debug_count < 12u) {
+                printf("FM6_FB_DEBUG alg=%lu max=%ld fb=%ld,%ld dc=%ld\\n",
+                       (unsigned long)alg, (long)max_gain,
+                       (long)voice->fb[0], (long)voice->fb[1], (long)voice->dc);
+                ++debug_count;
+            }
             assert(voice->fb[0] <= max_gain && voice->fb[0] >= -max_gain);
             assert(voice->fb[1] <= max_gain && voice->fb[1] >= -max_gain);
         }
