@@ -44,6 +44,7 @@
 #pragma once
 #include <stdint.h>
 #include "x0x_param.h"
+#include "lfo.h"
 
 #ifndef BASS303_OS
 #define BASS303_OS 2                    /* oversampling factor: 1, 2 or 4 */
@@ -96,6 +97,7 @@ typedef struct { float x1, y1; } bass303_ap_t;                         /* halfba
 
 typedef struct bass303 {
     uint8_t pot[BASS303_NPARAMS];
+    x0x_lfo_t mod_lfo;                  /* the 303 part owns its independent shared-LFO state */
 
     /* derived from the pots (bass303_set) */
     float cutoff;            /* nominal cutoff, Hz */
@@ -187,6 +189,8 @@ void bass303_set_lite(bass303_t *b, int on);
 int bass303_nparams(void);
 const x0x_param_t *bass303_param(int i);
 void bass303_set(bass303_t *b, int i, int value);
+void bass303_mod_lfo_set(bass303_t *b, uint8_t rate, uint8_t depth,
+                         uint8_t waveform, uint8_t destination, uint8_t enabled);
 int bass303_get(const bass303_t *b, int i);
 /* Set *new_drive and *new_volume to the Drive and Volume that sound as (type, volume, drive) did
  * before the drive was rescaled (a project saved before sound revision 7). */
