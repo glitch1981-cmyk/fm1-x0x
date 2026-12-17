@@ -104,3 +104,12 @@ No new physical FM-1 installation or listening test has been performed. The prio
 - Updated direct low-level voice/frame tests to pass zero modulation offsets, preserving their isolated baseline.
 - Host DSP workflow passed for `fd55dfd3ff623797e12c4fec4c4b4d9c5f591a36`. Emulator UI and firmware build/regression were still in progress at journal update time.
 - Not yet wired to user-facing UI, not yet measured on the FM-1 target, and not device-listened. Do not publish as a flash candidate until full firmware CI and target RAM/pool checks pass.
+## 2026-12-17 — FM6 LFO integration verification
+
+- Full target build and full repository regression passed; host DSP tests and FM-1 browser emulator passed.
+- Source tested: `fd55dfd3ff623797e12c4fec4c4b4d9c5f591a36`. Documentation-only follow-up commits record this result.
+- Memory: `.data + .bss` 97,788 / 98,304 B (516 B free); DSP pool 335,688 / 344,064 B (8,376 B free). The new FM6 state adds 20 B to the pool versus the preceding build; all limits remain satisfied.
+- App image 359,428 B. Package 609,682 B, identity `FM-1_900`, SHA-256 `171a5499c8a5ab5f34d1b3d59275ed309083ef48db36256a43507336d0e52e86`.
+- Package artifact ID `17121378978`, workflow `50065416147`.
+- Important limitation: the new LFO DSP controls are not yet persisted or mapped to the FM-1 UI. Default Depth=0 is a strict no-op, so this build preserves the current sound by default. No physical FM-1 installation/listening has been performed.
+- Next: add four persisted LFO controls (Rate, Depth, Wave, Destination) and queue-safe engine/UI integration; then investigate FM6 sound distortion separately against Felucca reference renders.
