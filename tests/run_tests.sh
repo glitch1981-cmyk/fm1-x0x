@@ -51,6 +51,7 @@ seq_test() {
 }
 run sequencer seq_test
 run encoder sh -c "$CC -O2 -w -Ifirmware/hal -o $OUT/encoder_test tests/host/encoder_test.c && $OUT/encoder_test"
+run bass303_lfo sh -c "$CC -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Werror -Ifirmware/src/dsp -Ifirmware/src -o $OUT/bass303_lfo_test tests/host/bass303_lfo_test.c firmware/src/dsp/bass303.c -lm && $OUT/bass303_lfo_test"
 run bass303_lite sh -c "$CC -std=c99 -O2 -ffp-contract=off -w -Ifirmware/src/dsp -Ifirmware/src -o $OUT/bass303_lite_test tests/host/bass303_lite_test.c firmware/src/dsp/bass303.c -lm && $OUT/bass303_lite_test"
 run bass303_drive sh -c "$CC -std=c99 -O2 -ffp-contract=off -w -Ifirmware/src/dsp -Ifirmware/src -o $OUT/bass303_drive_test tests/host/bass303_drive_test.c firmware/src/dsp/bass303.c -lm && $OUT/bass303_drive_test"
 # Drive, Volume and the drive type turned while a note sounds: no zipper or click (the slew)
