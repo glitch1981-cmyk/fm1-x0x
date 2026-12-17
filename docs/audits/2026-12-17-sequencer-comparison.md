@@ -75,3 +75,14 @@ Changes:
 - Firmware package: 609,682 bytes, identity `FM-1_900`; SHA-256 `9f1bd3818a3dc36e0a4a1a8daa2cd03622a9dfc4aaceae46074302b179274390`.
 - Memory: image 357,340 B; RAM .data + .bss 96,952 / 98,304 B; pool 335,856 / 344,064 B.
 - No physical FM-1 test has been performed. The package is not being offered as an install candidate while FM6 golden-reference comparison and the remaining cursor-centric step-edit workflow are outstanding.
+
+## Second interaction slice: 303 cursor STEP page
+
+- Added a dedicated `STEP` page to the 303 SEQ view, after `SEQUENCE` and `KEYS`.
+- PRESETS chooses the cursor step; K1 edits its note, K2 its gate/length/tie, K3 accent, K4 slide. This path works without holding the physical step key.
+- The held-step gesture remains available for audition and the existing direct edit behavior.
+- Cursor step edits do not trigger a preview note that could remain sounding after the encoder is released.
+- The 303 roll now draws prewritten notes beyond the active loop length in a dimmed style, so users can see content before extending LEN.
+- The emulator regression verifies the 303 part, cursor selection, STEP page, and all four encoder edits without a held key.
+- Target build/full repository tests passed on `7aa0253f55ddad53881d3fe2239409225619fcc6`; package SHA-256 `84b6fb4226c67c1a9e472aab14c54b1c4ddeb70d8c2e950727282bfcb17300ee`. Memory: image 358,728 B; RAM 96,952 / 98,304 B; pool 335,856 / 344,064 B.
+- Emulator audio comparison remains at 3.05e-5 maximum difference; screen and LEDs render. This is not physical FM-1 verification.
