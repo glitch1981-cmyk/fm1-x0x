@@ -151,7 +151,7 @@ static int load_sound(sound_t *dst)
             if (dst->fm6_edit[i] > hi[i]) dst->fm6_edit[i] = hi[i];
         }
     }
-    if (payload < edit_len) {
+    if (payload < legacy_full_len) {
         /* Before SLOT/OWN existed, fm6_patch was the only resolved source. Preserve
          * exactly what the project played as OWN rather than guessing its origin. */
         for (i = 0; i < sizeof dst->fm6_own_patch; ++i)
