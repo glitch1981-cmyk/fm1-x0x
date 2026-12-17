@@ -44,8 +44,6 @@ static inline void fm6_voice_frame_cut(fm6_voice_t *voice,
 static inline void fm6_voice_frame_begin(fm6_voice_t *voice,
                                          fm6_voice_frame_t *frame,
                                          const uint8_t *patch,
-                                         int32_t lfo_value,
-                                         int32_t lfo_delay,
                                          int32_t logfreq,
                                          uint32_t alg,
                                          const int32_t dt[6],
@@ -56,8 +54,8 @@ static inline void fm6_voice_frame_begin(fm6_voice_t *voice,
 {
     uint32_t k;
     fm6_voice_frame_cut(voice, frame);
-    fm6_voice_prepare(voice, patch, lfo_value, lfo_delay, logfreq,
-                      alg, dt, modlvl, lfo_pitch, lfo_timbre, tables);
+    fm6_voice_prepare(voice, patch, logfreq, alg, dt, modlvl,
+                      lfo_pitch, lfo_timbre, tables);
     for (k = 0; k < 6u; ++k) {
         fm6_voice_operator_t *src = &voice->op[k];
         fm6_span_operator_t *dst = &frame->op[k];
