@@ -3652,6 +3652,8 @@ static void draw_fm6(int band)
             int active = step < fp->len;
             if (!active && !n) {
                 cv_rect(x + 4, 10, 4, 3, C_LINE);
+                if (step == ui.cursor)
+                    frame(x - 1, 2, 14, 26, C_WHITE);
                 continue;
             }
             if (step == ui.cursor)
