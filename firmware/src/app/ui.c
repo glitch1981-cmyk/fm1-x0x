@@ -3500,7 +3500,7 @@ static void draw_303(int band, int gen)
                 cv_rect(x + 5, y - 3, 2, 2, C_WHITE);
             if (g == G_TIE && c > 0)                 /* a tie: one brick with the note it holds */
                 cv_rect(col_x(c - 1) + 6, y, x - col_x(c - 1), 5, fc);
-            if ((st->flags & BS_SLIDE) && c < 15 && active) {
+            if ((st->flags & BS_SLIDE) && c < 15) {
                 int nx = s + 1 < bp->len ? s + 1 : 0, ny = note_y(bp->step[nx].note, lo, hi) - o;
                 cv_line(x + 11, y + 2, x + 14, ny + 2, C_WHITE);
             }
