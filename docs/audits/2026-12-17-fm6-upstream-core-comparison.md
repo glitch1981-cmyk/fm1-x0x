@@ -39,3 +39,14 @@ This is a core-kernel comparison, not a full end-to-end Felucca engine golden re
 - FM6 part gain, stereo mix, sends, master processing and final codec scaling.
 
 Those checks remain open. The user's earlier report of dirty/distorted FM6 audio must not be dismissed based on this kernel test. Full signal-path/headroom analysis and a physical FM-1 listening test are still required.
+
+
+## Feedback gain-ramp regression found and fixed (2026-12-17)
+
+The original randomized kernel comparison covered positive gain ramps but did not include a negative gain ramp across successive voice frames. The FM6 headroom sweep exposed a signedness defect in `fm6_span_gain_delta()`: adding the unsigned `FM6_SPAN_FRAME >> 1` rounding term converted a negative signed difference to unsigned before the right shift. For a representative decay from 741455 to 740201, the result was +134217689 instead of -39. This caused the feedback operator gain to jump upward on the next 32-sample frame and produced severe pre-master overload.
+
+Fix: cast the rounding term to `int32_t` before addition. Added explicit sign/rounding regression checks and a factory-patch headroom test. No algorithm table, factory patch, envelope curve, feedback coefficient or output-scale constant was changed.
+
+Post-fix host sweep (velocity 127, 4096 samples per case): all 8 factory patches pass the Felucca single-voice ceiling of 2*VOICE_FS (1.464844 in normalized float units). Worst single-note peak: 0.686698. Worst six-note chord peak: 3.033005. Before the fix, measured peaks reached 23.43 for one voice and 115.67 for six voices.
+
+The FM6 host job passed on commit `ca789359331dd693811ebb97961e53e7137f3c04`, run `50152980319`. The matching full AC79 build/test workflow is queued as run `50152981353`; its completion is still required before calling this firmware candidate build-verified. Physical FM-1 listening remains open.
