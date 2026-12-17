@@ -23,23 +23,15 @@ typedef struct {
 } fm6_voice_slot_t;
 
 typedef struct {
-    /* Main-loop patch publication; the audio side copies the published
-     * immutable slot into patch[] at a render boundary. */
+    /* Main-loop patch publication; EDIT writes arrive through the audio ISR queue. */
     uint8_t patch_buf[2][FM6_FP_SIZE];
-    uint8_t patch[FM6_FP_SIZE];
     volatile uint8_t patch_pub;
     uint8_t patch_seen;
-    uint8_t edit_buf_pub;
-    uint8_t edit_seen;
-    uint8_t rsv;
-    int16_t edit_buf[2][7];
-    int16_t edit[7];
+    int8_t edit[7];
+    uint8_t edit_dirty;
     uint8_t effective_patch[FM6_FP_SIZE];
     uint8_t effective_alg;
     uint8_t effective_fb;
-    uint8_t rsv_eff;
-    int32_t effective_dt[6];
-    int32_t effective_modlvl;
     fm6_part_clock_t clock;
     fm6_voice_slot_t voice[FM6_POLYPHONY];
     uint16_t age;
