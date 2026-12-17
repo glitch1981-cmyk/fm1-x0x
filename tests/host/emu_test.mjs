@@ -37,54 +37,53 @@ const host = new Int16Array(wav.buffer, wav.byteOffset + 44, (wav.length - 44) >
 const n = Math.min(host.length, out.length);
 let diff = 0, peak = 0;
 for (let i = 0; i < n; i++) { diff = Math.max(diff, Math.abs(host[i] / 32767 - out[i])); peak = Math.max(peak, Math.abs(out[i])); }
-// Felucca-style cursor: PRESETS moves the edit cursor, independently of the playhead.
+// 303 and TR-909 keep their original PRESETS behavior: it selects patterns, not steps.
 tapButton(10);                                    // stop the audio fixture before UI-only checks
 tapButton(9);                                     // SEQ
-ex.web_enc(2, -64); render(40);                   // reset the edit cursor to step 1
-ex.web_enc(2, 5); render(40);                     // EN_PRESET
+const drumCursor = ex.web_test_cursor();
+ex.web_enc(2, 5); render(40);                     // PRESETS: cue a pattern on the 909
+if (ex.web_test_cursor() !== drumCursor)
+  throw new Error("TR-909 PRESETS unexpectedly moved the FM6 edit cursor");
+tapButton(13); tapButton(13); tapButton(13);     // 909 bank navigation remains independent of FM6 cursor
+if (ex.web_test_spage() !== 3 || ex.web_test_cursor() !== drumCursor)
+  throw new Error("TR-909 bank navigation changed the FM6 edit cursor");
+tapButton(12); tapButton(12); tapButton(12);
+if (ex.web_test_spage() !== 0 || ex.web_test_cursor() !== drumCursor)
+  throw new Error("TR-909 bank return changed the FM6 edit cursor");
+
+// The persistent cursor belongs to FM6 only and remains independent of its playhead.
+ex.web_enc(1, 2); render(40);                     // select FM6
+ex.web_enc(2, -64); render(40);                   // reset FM6 cursor to step 1
+ex.web_enc(2, 5); render(40);                     // PRESETS moves the FM6 edit cursor
 if (ex.web_test_cursor() !== 5 || ex.web_test_spage() !== 0)
-  throw new Error("SEQ cursor did not move to step 6");
-tapButton(13); tapButton(13); tapButton(13);      // all four 16-step banks remain editable at LEN 16
+  throw new Error("FM6 cursor did not move to step 6");
+tapButton(13); tapButton(13); tapButton(13);     // all four 16-step banks remain editable at LEN 16
 if (ex.web_test_spage() !== 3 || ex.web_test_cursor() !== 53)
-  throw new Error("SEQ did not reach the fourth 16-step bank");
+  throw new Error("FM6 did not reach the fourth 16-step bank");
 ex.web_enc(2, 20); render(40);                    // the absolute cursor is bounded by 64 stored steps
 if (ex.web_test_cursor() !== 63 || ex.web_test_spage() !== 3)
-  throw new Error("SEQ cursor did not clamp to step 64");
+  throw new Error("FM6 cursor did not clamp to step 64");
 tapButton(13);                                    // OCT+ cannot leave the fourth bank
 if (ex.web_test_spage() !== 3 || ex.web_test_cursor() !== 63)
-  throw new Error("SEQ page navigation escaped the 64-step pattern");
-tapButton(12); tapButton(12); tapButton(12);      // return to the first bank
+  throw new Error("FM6 bank navigation escaped the 64-step pattern");
+tapButton(12); tapButton(12); tapButton(12);     // return to the first bank
 if (ex.web_test_spage() !== 0 || ex.web_test_cursor() !== 15)
-  throw new Error("SEQ did not return to the first bank");
+  throw new Error("FM6 did not return to the first bank");
 tapButton(10); render(600);                       // PLAY advances the playhead without moving the edit cursor
 if (ex.web_test_cursor() !== 15 || ex.web_test_playhead() === 0)
-  throw new Error("SEQ playhead moved the edit cursor or did not advance");
+  throw new Error("FM6 playhead moved the edit cursor or did not advance");
 tapButton(10);                                    // stop after the cursor/playhead check
-ex.web_enc(1, 1); render(40);                       // select the 303 part
-ex.web_enc(2, -64); render(40);
-ex.web_enc(2, 5); render(40);                       // select step 6 without holding its key
-tapButton(9); tapButton(9);                         // SEQUENCE -> KEYS -> STEP
-const before303 = ex.web_test_bass_step();
-ex.web_enc(3, 1); render(40);                       // K1: note
-let step303 = ex.web_test_bass_step();
-if ((step303 & 0xff) === (before303 & 0xff))
-  throw new Error("303 STEP page did not edit the cursor note");
-ex.web_enc(4, 1); render(40);                       // K2: gate
-step303 = ex.web_test_bass_step();
-if (((step303 >> 8) & 3) === 0)
-  throw new Error("303 STEP page did not create a note gate");
-ex.web_enc(5, 1); render(40);                       // K3: accent
-step303 = ex.web_test_bass_step();
-if (!((step303 >> 8) & 4))
-  throw new Error("303 STEP page did not set accent");
-ex.web_enc(6, 1); render(40);                       // K4: slide
-step303 = ex.web_test_bass_step();
-if (!((step303 >> 8) & 8))
-  throw new Error("303 STEP page did not set slide");
-ex.web_enc(1, 1); render(40);                       // select FM6
+
+// Selecting 303 must not turn PRESETS into a step cursor.
+ex.web_enc(1, -1); render(40);                    // select the 303
+const bassCursor = ex.web_test_cursor();
+ex.web_enc(2, 4); render(40);                     // PRESETS retains pattern-cue behavior
+if (ex.web_test_cursor() !== bassCursor)
+  throw new Error("303 PRESETS unexpectedly moved the FM6 edit cursor");
+ex.web_enc(1, 1); render(40);                     // return to FM6
 ex.web_enc(2, -64); render(40);
 ex.web_enc(2, 5); render(40);
-ex.web_keys(1 << 9); render(40);                // white key 6: chord note at cursor step 6
+ex.web_keys(1 << 9); render(40);                  // white key 6: chord note at cursor step 6
 const chordKeyLit = ex.web_lit_keys() !== 0;
 ex.web_keys(0); render(40);
 tapButton(9);                                      // SEQUENCE -> CHORD
