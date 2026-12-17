@@ -25,7 +25,7 @@ static void fm6_bytes_copy(void *dst, const void *src, uint32_t size)
 
 static const fm6_voice_tables_t FM6_TABLES = {
     FM6_EXP2, FM6_DETUNE, FM6_FINE,
-    FM6_FREQ_R, FM6_PENV_UNIT
+    FM6_FREQ_R, FM6_PENV_UNIT, FM6_AMS_C0, FM6_AMS_K
 };
 /* The upstream voice mixer multiplies Q24 operator output by a 0..23999
  * amplitude ramp, then shifts by 26. Keep that ramp per voice in FM6 units. */
@@ -118,19 +118,27 @@ static void fm6_sync_patch(fm6_t *fm)
 static void fm6_begin_voice_frame(fm6_t *fm, fm6_voice_slot_t *slot)
 {
     int32_t dt[6], pitch_lfo = 0, timbre_lfo = 0;
+    uint32_t amp_lfo = 0;
     if (fm->mod_lfo.enabled) {
         int32_t offset = (int32_t)(((int64_t)fm->mod_lfo_value *
                                     (1 << 24)) / 32767);
         if (fm->mod_lfo.destination == X0X_LFO_PITCH)
             pitch_lfo = offset;
-        else
+        else if (fm->mod_lfo.destination == X0X_LFO_TIMBRE)
             timbre_lfo = offset;
+        else {
+            int32_t wave = fm->mod_lfo_value;
+            uint32_t depth = (uint32_t)fm->mod_lfo.depth * 2u;
+            if (wave < -32768) wave = -32768;
+            if (wave > 32767) wave = 32767;
+            amp_lfo = (depth * (uint32_t)(32767 - wave)) / 65534u;
+        }
     }
     fm6_build_detune(fm, dt);
     fm6_voice_frame_begin(&slot->voice, &slot->frame, fm->effective_patch,
                           fm6_note_logfreq((int32_t)slot->pitch * 16, 0),
                           fm->effective_alg, dt, fm->edit[2] * 24 * 65536,
-                          pitch_lfo, timbre_lfo, &FM6_TABLES);
+                          pitch_lfo, timbre_lfo, amp_lfo, &FM6_TABLES);
 }
 
 void fm6_init(fm6_t *fm)
