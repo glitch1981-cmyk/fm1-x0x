@@ -23,8 +23,8 @@ Base: `0ccd90e2150c2645a8e5ac0e3ab873099bdf264d`
 - FM6 now has one shared LFO page; the old Felucca LFO runtime, clock and UI page have been removed. The 155-byte patch ABI remains unchanged with legacy LFO bytes reserved.
 - Existing FM6 chord-step model stores six notes and shared velocity/gate.
 - Recent CI passed FM6 host/emulator tests, persistence scenario and target firmware build on the previous code baseline.
-- Last target RAM report: 97,792 / 98,304 bytes, 512 bytes free. DSP pool: 335,692 / 344,064 bytes.
-- No physical FM-1 test has been performed.
+- Latest verified AC79 report after native FM6 LFO removal: static RAM 97,792 / 98,304 bytes (unchanged); DSP pool 335,656 / 344,064 bytes (-36 bytes); firmware image 359,128 bytes (-1,620 bytes). Host `sizeof(fm6_t)` fell from 3,140 to 3,104 bytes.
+- Host/full-suite tests, emulator checks, AC79 firmware build and package attestation pass for the FM6 native-LFO replacement. No physical FM-1 test has been performed; upstream FM6 golden-render comparison remains open.
 
 ## Work packages
 
@@ -42,7 +42,7 @@ Base: `0ccd90e2150c2645a8e5ac0e3ab873099bdf264d`
 
 - Audit the current physical FM-1 key/encoder map before changing assignments.
 - Use the existing X0X page structure and four right encoders.
-- Group FM6 controls into useful shallow pages: algorithm/feedback, operator level/ratio/envelopes, voice/pitch, one simplified shared LFO page, patch selection and part mix. Do not retain a separate native/legacy LFO page.
+- Group FM6 controls into useful shallow pages: algorithm/feedback, operator level/ratio/envelopes, voice/pitch, one simplified shared LFO page (Pitch/Timbre/Amp), patch selection and part mix. Do not retain a separate native/legacy LFO page.
 - Show clear labels, values and context hints for every encoder.
 - Keep the master-volume control dedicated to master volume.
 - Do not invent hardware inputs or hide essential operations behind undocumented button chords.
