@@ -96,7 +96,7 @@ static float mix_pl[MIX_PARTS] = {1, 1, 1}, mix_pr[MIX_PARTS] = {1, 1, 1};
 /* ------------------------------------------------------- command queue --- */
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR):
  * type:4 | a:8 | b:8 | c:12 */
-enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_FON, C_FOFF, C_NOP, C_FEDIT };
+enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_FON, C_FOFF, C_NOP, C_FEDIT, C_FLFO };
 #define CQ 1024u
 static uint32_t cq[CQ];
 static volatile uint32_t cq_w, cq_r;
@@ -251,6 +251,10 @@ void engine_sound_defaults(sound_t *s)
     fm6_default_patch_copy(s->fm6_patch);
     fm6_default_patch_copy(s->fm6_own_patch);
     s->fm6_slot = 8u; /* power-on source is OWN */
+    s->fm6_lfo_rate = 64u;
+    s->fm6_lfo_depth = 0u;
+    s->fm6_lfo_wave = 0u;
+    s->fm6_lfo_dest = 0u;
     s->v[T_MIX][PART_909][MX_LEVEL] = 75;            /* 9W9's kit is hot (it drives its own glue): -5 dB */
     s->v[T_909][DR_BD][3] = 61;                      /* its kick under the line, its clap and hats over */
     s->v[T_909][DR_BD][2] = 80;                      /* the kick: a little shorter, and driven. Its Attack */
@@ -301,6 +305,7 @@ void engine_apply_sound(const sound_t *s)
     fm6_patch_set(&fm6, s->fm6_patch);
     for (i = 0; i < 7; ++i)
         engine_fm6_edit_set(i, s->fm6_edit[i]);
+    engine_fm6_lfo_set(s->fm6_lfo_rate, s->fm6_lfo_depth, s->fm6_lfo_wave, s->fm6_lfo_dest);
     engine_set(T_MST, 0, MST_COMP1, s->v[T_MST][0][MST_COMP1]);   /* the macros first: the pots they set */
     engine_set(T_MST, 0, MST_DJF, s->v[T_MST][0][MST_DJF]);       /* follow as saved (a project's own sound) */
     for (t = 0; t < NTARGETS; t++)
@@ -342,6 +347,12 @@ void engine_fm6_edit_set(int index, int value)
 {
     if (index >= 0 && index < 7 && value >= -64 && value <= 127)
         cq_put(C_FEDIT, (uint32_t)index, 0, (uint32_t)(value + 128));
+}
+void engine_fm6_lfo_set(uint8_t rate, uint8_t depth, uint8_t waveform, uint8_t destination)
+{
+    if (waveform > 2u) waveform = 0u;
+    if (destination > 1u) destination = 0u;
+    cq_put(C_FLFO, rate, depth, (uint32_t)waveform | ((uint32_t)destination << 2));
 }
 void engine_fm6_patch_copy(uint8_t patch[155]) { fm6_patch_copy(&fm6, patch); }
 int engine_fm6_factory_patch(int index, uint8_t patch[155])
@@ -753,6 +764,8 @@ static void drain(void)
         }
         else if (type == C_FEDIT && a < 7u)
             fm6_edit_set(&fm6, a, (int32_t)v - 128);
+        else if (type == C_FLFO)
+            fm6_mod_lfo_set(&fm6, (uint8_t)a, (uint8_t)b, (uint8_t)(v & 3u), (uint8_t)((v >> 2) & 1u), b != 0u);
     }
     cq_r = r;
     while (guard-- && plat_midi_in(&pkt))
