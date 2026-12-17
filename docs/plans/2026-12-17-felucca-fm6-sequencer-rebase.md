@@ -212,3 +212,15 @@ Code head: `dc268af1bc7c4621039951be686b4d5a156282aa` on `work`.
 - Firmware SHA-256 remains `98eb0b89ceb35021fd1dc571de6b21a9e6611dca1a69b92ee77ea05894de3f08`; app binary SHA-256 remains `4b13ef03b218e099731dec626de82561bac06ac59ec6f3af3a89d30728b3e128`.
 - Artifact `packages`: [workflow run 50124557805](https://github.com/glitch1981-cmyk/fm1-x0x/actions/runs/50124557805), artifact ID `17149248878`; ZIP SHA-256: `19cc0e0b302c9ca6d141bd1f8b1eeec04b11010ede5dfd6cf4957f3fc739f7da`.
 - This is still CI/emulator validation only, not physical FM-1 acceptance or release approval. Upstream golden-render and remaining feature-parity gates remain open.
+
+
+### FM6 feedback gain-ramp signedness fix and headroom regression (2026-12-17)
+
+- Root cause: `fm6_span_gain_delta()` added the unsigned expression `FM6_SPAN_FRAME >> 1` to a signed negative gain difference. A normal decay from 741455 to 740201 therefore produced +134217689 instead of -39. The feedback operator gain jumped on the following 32-sample frame, causing the observed FM6 digital overload.
+- Fix: cast the rounding term to `int32_t` before addition. No FM6 algorithms, factory patch bytes, envelope curves, feedback coefficient, LFO settings or output scale were changed.
+- Regression coverage: explicit positive/negative gain-step checks; a pinned Felucca core differential test for all 32 algorithms and full/segmented blocks; and a pre-master headroom sweep of all eight factory patches at velocity 127.
+- Post-fix host result: all eight factory patches pass the Felucca-derived single-voice ceiling 1.464844. Worst single-note peak 0.686698; worst six-note chord peak 3.033005. The prior broken build reached 23.43 single-voice and 115.67 six-voice peaks.
+- Host + emulator workflow `50152980319` passed on commit `ca789359331dd693811ebb97961e53e7137f3c04`; host tests include the negative-ramp and headroom regressions. FM6 core differential test also passed.
+- AC79 build and full repository test workflow `50152876194` passed on the actual signed-ramp fix commit `534d5bdff8cd60de003af4ecb0d509f37a0b8dad`. Build metrics: image 371368 B; RAM `.data + .bss` 97816 / 98304 B (488 B free); DSP pool 335700 / 344064 B; package 609682 B, identity `FM-1_900`. Package SHA-256: `22f1cf8ef9c557a26c683ec7ec22ec594c9106b06ecb4ca2c3cba768d31f39e8`; app binary SHA-256: `f418f4976c375f69327e9f943dfe1684a560575074f5cc1ec2fcafa845f2de55`. Build artifact ID `17162607164`, ZIP SHA-256 `f6c2521858f4d50cf2c09611d0c627f8ac199987d9f47e6221301333f26742eb`.
+- A second full target build/test run `50152981353` is in progress on the later test-integrated commit `ca789359331dd693811ebb97961e53e7137f3c04`, to rerun the complete repository suite with the new regressions included.
+- Physical FM-1 listening/controls test remains open. The package is a candidate for on-device validation, not a release approval. The full end-to-end Felucca engine golden render remains open beyond the verified core-kernel comparison.
