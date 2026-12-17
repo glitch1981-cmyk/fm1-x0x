@@ -2764,9 +2764,10 @@ static void button_tap(int b)
             say(up ? "PATTERNS 17-32" : "PATTERNS 1-16", 0);
         } else {
             char t[20];
-            int pg_ = ui.spage + (up ? 1 : -1);
-            int len = cursor_len(), next;
-            ui.spage = (uint8_t)(pg_ < 0 ? 0 : pg_ > NSTEPS / 16 - 1 ? NSTEPS / 16 - 1 : pg_);
+            int len = cursor_len(), pages = (len + 15) / 16;
+            int pg_ = (int)ui.spage + (up ? 1 : -1), next;
+            if (pages < 1) pages = 1;
+            ui.spage = (uint8_t)(pg_ < 0 ? 0 : pg_ >= pages ? pages - 1 : pg_);
             next = ui.spage * 16 + (ui.cursor % 16);
             if (len > 0 && next >= len) next = len - 1;
             ui.cursor = (uint8_t)next;
