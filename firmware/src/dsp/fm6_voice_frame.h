@@ -50,12 +50,14 @@ static inline void fm6_voice_frame_begin(fm6_voice_t *voice,
                                          uint32_t alg,
                                          const int32_t dt[6],
                                          int32_t modlvl,
+                                         int32_t lfo_pitch,
+                                         int32_t lfo_timbre,
                                          const fm6_voice_tables_t *tables)
 {
     uint32_t k;
     fm6_voice_frame_cut(voice, frame);
     fm6_voice_prepare(voice, patch, lfo_value, lfo_delay, logfreq,
-                      alg, dt, modlvl, tables);
+                      alg, dt, modlvl, lfo_pitch, lfo_timbre, tables);
     for (k = 0; k < 6u; ++k) {
         fm6_voice_operator_t *src = &voice->op[k];
         fm6_span_operator_t *dst = &frame->op[k];
