@@ -36,6 +36,7 @@ enum { MX_LEVEL, MX_REV, MX_DLY, MX_PAN, MX_NPARAMS };
 typedef struct {
     uint8_t v[NTARGETS][NVOICES_MAX][NPARAMS_MAX];
     uint8_t fm6_patch[155];             /* the project-owned six-operator voice */
+    int8_t fm6_edit[7];                 /* Felucca EDIT macros: ALG..DTUN; SLOT is a patch source */
 } sound_t;
 
 extern seq_t seq;                      /* the sequencer (its pattern pointer is the project's) */
@@ -84,6 +85,7 @@ void engine_fm6_all_notes_off(void);
 void engine_fm6_midi_channel(int channel); /* 0-15, 0xFF disables live MIDI input */
 int engine_fm6_factory(int index); /* main loop: publish one of the eight factory patches */
 void engine_fm6_patch_set(const uint8_t patch[155]);
+void engine_fm6_edit_set(int index, int value);
 void engine_fm6_patch_copy(uint8_t patch[155]);
 int engine_fm6_factory_patch(int index, uint8_t patch[155]);
 /* motion (seq/motion.h): lanes play into the engine, never into the sound_t mirror */
