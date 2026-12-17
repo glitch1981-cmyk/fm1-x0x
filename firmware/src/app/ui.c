@@ -1331,8 +1331,16 @@ static int help_lines(int b, const char *l[HELP_LINES])
         L("AGAIN: THE NEXT PAGE");
         break;
     case B_SEQ:
-        L(is_fm6() ? "PRESETS: MOVE STEP CURSOR" : "PRESETS: PATTERN"); L("AGAIN: THE NEXT PAGE"); L("HOLD A STEP + SELECT: ITS CHANCE");
-        L("HOME + SEQ, IN TIME: TAP TEMPO");
+        L(is_fm6() ? "PRESETS: MOVE STEP CURSOR" : "PRESETS: PATTERN");
+        L("AGAIN: THE NEXT PAGE");
+        if (is_fm6()) {
+            L("WHITE: STEP  BLACK: CHORD SLOT");
+            L("HOLD: PREVIEW  TAP: ADD / REMOVE");
+            L("REC + KEYS: WRITE CHORD NOTES");
+        } else {
+            L("HOLD A STEP + SELECT: ITS CHANCE");
+            L("HOME + SEQ, IN TIME: TAP TEMPO");
+        }
         break;
     case B_PLAY: L("START / STOP"); L("HOME + PLAY: REDO"); break;
     case B_REC:
