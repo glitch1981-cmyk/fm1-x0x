@@ -125,3 +125,13 @@ No new physical FM-1 installation or listening test has been performed. The prio
 - Review caught and corrected the legacy migration condition: both pre-EDIT and EDIT-only payloads must preserve the resolved patch as OWN; the current condition uses the boundary before the previous full SLOT/OWN layout.
 - Validation status at this journal entry: source changes are committed on `work`, but no target build, full host regression, emulator workflow or physical-device test has yet been confirmed for these new commits. Do not treat this as a new flashable firmware candidate.
 - Next checks: run the full firmware build and `tests/run_tests.sh`; add/verify round-trip coverage for all four LFO values and old project migration; confirm F1–F8 and OWN recall; inspect target RAM/POOL after the sound object grows; then package only if all checks pass.
+
+
+## 2026-12-17 — static integration review and regression guard
+
+- Re-reviewed the FM6 UI route: `pref_desc()` exposes all four `R_FM6_LFO` controls; `pref_get()` reads the persisted sound fields; `pref_set()` updates the mirror and publishes the full configuration to the engine queue. The `MOD LFO` page is added within the FM6 sound group. `MAXPAGES=14` is sufficient for the current FM6 sound page count.
+- Confirmed `engine_sound_defaults()` explicitly initializes Rate=64, Depth=0, Sine, Pitch, so a first boot with no stored sound has deterministic defaults.
+- Added static regression guards to `tests/host/fm6_engine_wiring_test.py` for the queue consumer, engine API, four persisted fields, UI descriptor/get/set/page and legacy LFO defaults/migration.
+- Updated `docs/architecture/shared-lfo.md` to supersede its earlier pre-integration status and describe the current UI/storage state.
+- Validation remains pending: the available GitHub connection can read and commit source but has not returned an Actions run for the latest `work` commits. No local checkout/build environment is mounted in this session, so the test script and target compiler have not actually been run here. Do not claim the latest changes pass compilation or regression yet.
+- Next: run `tests/run_tests.sh` and the target `./build.sh` from a full checkout with the Felucca SDK/reference sources; inspect any compile/test failures, then measure `.data + .bss` and DSP POOL. Add emulator persistence coverage for Rate/Depth/Wave/Destination and F1–F8/OWN recall before producing a new `.fwsc`.
