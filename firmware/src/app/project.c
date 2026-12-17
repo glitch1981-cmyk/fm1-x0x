@@ -131,11 +131,12 @@ static int load_sound(sound_t *dst)
 {
     int n = plat_store_load(OBJ_SOUND, io_buf, sizeof io_buf);
     const uint32_t old_len = __builtin_offsetof(sound_t, fm6_edit);
+    const uint32_t edit_len = old_len + sizeof dst->fm6_edit;
     uint32_t payload, i;
     if (n < 4 || get32(io_buf) != PROJ_FORMAT)
         return -1;
     payload = (uint32_t)n - 4u;
-    if (payload != old_len && payload != sizeof *dst)
+    if (payload != old_len && payload != edit_len && payload != sizeof *dst)
         return -1;
     for (i = 0; i < payload; ++i)
         ((uint8_t *)dst)[i] = io_buf[4u + i];
@@ -147,11 +148,18 @@ static int load_sound(sound_t *dst)
             if (dst->fm6_edit[i] > hi[i]) dst->fm6_edit[i] = hi[i];
         }
     }
-    if (payload == sizeof *dst) {
+    if (payload < sizeof *dst) {
+        /* Before SLOT/OWN existed, fm6_patch was the only resolved source. Preserve
+         * exactly what the project played as OWN rather than guessing its origin. */
+        for (i = 0; i < sizeof dst->fm6_own_patch; ++i)
+            dst->fm6_own_patch[i] = dst->fm6_patch[i];
+        dst->fm6_slot = 8u;
+        stored_known[OBJ_SOUND] = 0; /* migrate the shorter object on next save */
+    } else {
+        if (dst->fm6_slot > 8u)
+            dst->fm6_slot = 8u;
         stored_known[OBJ_SOUND] = 1;
         stored_hash[OBJ_SOUND] = hash_of(io_buf, (uint32_t)n);
-    } else {
-        stored_known[OBJ_SOUND] = 0; /* migrate the shorter object on next save */
     }
     return 0;
 }
@@ -399,9 +407,18 @@ void project_apply_cc(void)
 
 int project_fm6_factory(int index)
 {
-    if (!engine_fm6_factory_patch(index, proj.sound.fm6_patch))
-        return 0;
-    engine_fm6_patch_set(proj.sound.fm6_patch);
+    if (index == 8) {
+        uint32_t i;
+        for (i = 0; i < sizeof proj.sound.fm6_patch; ++i)
+            proj.sound.fm6_patch[i] = proj.sound.fm6_own_patch[i];
+    } else if (index >= 0 && index < 8) {
+        if (!engine_fm6_factory_patch(index, proj.sound.fm6_patch))
+            return 0;
+    } else {
+        return 0; /* B1..B32 are intentionally unavailable without bank storage */
+    }
+    proj.sound.fm6_slot = (uint8_t)index;
+    project_fm6_patch_set(proj.sound.fm6_patch);
     return 1;
 }
 
@@ -416,6 +433,9 @@ void project_fm6_patch_set(const uint8_t patch[155])
         copy[i] = patch[i];
     for (i = 0; i < sizeof copy; ++i)
         proj.sound.fm6_patch[i] = copy[i];
+    if (proj.sound.fm6_slot == 8u)
+        for (i = 0; i < sizeof copy; ++i)
+            proj.sound.fm6_own_patch[i] = copy[i];
     engine_fm6_patch_set(proj.sound.fm6_patch);
     engine_fm6_patch_copy(proj.sound.fm6_patch);  /* retain the sanitized audio snapshot */
 }
