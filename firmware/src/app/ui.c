@@ -229,10 +229,10 @@ static const x0x_param_t FM6_NOTE_P = {"NOTE", 127, 60, 0};
 static const x0x_param_t FM6_VEL_P = {"VELOCITY", 127, 100, 0};
 static const x0x_param_t FM6_GATE_P = {"GATE", 255, 192, 0};
 static const char *const FM6_MOD_WAVE_N[] = {"SINE", "TRI", "SQUARE"};
-static const char *const FM6_MOD_DEST_N[] = {"PITCH", "TIMBRE"};
+static const char *const FM6_MOD_DEST_N[] = {"PITCH", "TIMBRE", "AMP"};
 static const x0x_param_t FM6_MOD_LFO_P[4] = {
     {"MOD RATE", 127, 64, 0}, {"MOD DEPTH", 127, 0, 0},
-    {"MOD WAVE", 2, 0, FM6_MOD_WAVE_N}, {"MOD DEST", 1, 0, FM6_MOD_DEST_N}
+    {"MOD WAVE", 2, 0, FM6_MOD_WAVE_N}, {"MOD DEST", 2, 0, FM6_MOD_DEST_N}
 };
 static const char *const FM6_SLOT_N[9] = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "OWN"};
 static const x0x_param_t FM6_FACTORY_P = {"SLOT", 8, 8, FM6_SLOT_N};
