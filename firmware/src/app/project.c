@@ -139,6 +139,14 @@ static int load_sound(sound_t *dst)
         return -1;
     for (i = 0; i < payload; ++i)
         ((uint8_t *)dst)[i] = io_buf[4u + i];
+    {
+        static const int8_t lo[7] = {0, -7, -64, -16, -64, -7, 0};
+        static const int8_t hi[7] = {32, 7, 63, 16, 63, 7, 127};
+        for (i = 0; i < 7u; ++i) {
+            if (dst->fm6_edit[i] < lo[i]) dst->fm6_edit[i] = lo[i];
+            if (dst->fm6_edit[i] > hi[i]) dst->fm6_edit[i] = hi[i];
+        }
+    }
     if (payload == sizeof *dst) {
         stored_known[OBJ_SOUND] = 1;
         stored_hash[OBJ_SOUND] = hash_of(io_buf, (uint32_t)n);
