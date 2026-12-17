@@ -50,3 +50,17 @@ Fix: cast the rounding term to `int32_t` before addition. Added explicit sign/ro
 Post-fix host sweep (velocity 127, 4096 samples per case): all 8 factory patches pass the Felucca single-voice ceiling of 2*VOICE_FS (1.464844 in normalized float units). Worst single-note peak: 0.686698. Worst six-note chord peak: 3.033005. Before the fix, measured peaks reached 23.43 for one voice and 115.67 for six voices.
 
 The FM6 host job passed on commit `ca789359331dd693811ebb97961e53e7137f3c04`, run `50152980319`. The matching full AC79 build/test workflow is queued as run `50152981353`; its completion is still required before calling this firmware candidate build-verified. Physical FM-1 listening remains open.
+
+
+## Final target-build confirmation (2026-12-17)
+
+The full AC79 build, repository test suite, checksum generation and signed build-provenance attestation all passed on commit `ca789359331dd693811ebb97961e53e7137f3c04`, workflow run `50152981353`. This run includes the negative-ramp assertion and eight-patch headroom regression in `tests/run_tests.sh`.
+
+- FM-1 package: 609682 B, identity `FM-1_900`; application image: 371368 B; loader: 6526 B.
+- Static RAM: 97816 / 98304 B (488 B free); DSP pool: 335700 / 344064 B.
+- `x0x.fwsc` SHA-256: `22f1cf8ef9c557a26c683ec7ec22ec594c9106b06ecb4ca2c3cba768d31f39e8`.
+- `x0x-app.bin` SHA-256: `f418f4976c375f69327e9f943dfe1684a560575074f5cc1ec2fcafa845f2de55`.
+- Artifact ID `17161484471`; artifact ZIP SHA-256: `203779c0a0729a70e8e8d72c47ab0480ecf76a610d2fc857220a1cb2db6531ca`.
+- Host + emulator workflow `50152980319` also passed, including all 8 factory patch headroom checks.
+
+This is a CI-verified FM-1_900 build suitable for the next physical-device validation step. It is not a release approval: physical FM-1 audio/control acceptance and full end-to-end Felucca engine golden-render comparison remain open.
