@@ -68,53 +68,47 @@ static int32_t fm6_clamp(int32_t value, int32_t lo, int32_t hi)
 
 static void fm6_build_effective_patch(fm6_t *fm)
 {
-    static const int8_t spread[6] = {0, 1, -1, 2, -2, 3};
-    uint32_t alg, carriers, k, j, n = 0;
-    int32_t meg, step;
-    fm6_bytes_copy(fm->effective_patch, fm->patch, FM6_FP_SIZE);
+    const uint8_t *base = fm->patch_buf[fm->patch_seen & 1u];
+    uint32_t alg, carriers, k, j;
+    int32_t meg;
+    fm6_bytes_copy(fm->effective_patch, base, FM6_FP_SIZE);
     alg = fm->edit[0] >= 1 && fm->edit[0] <= 32
-        ? (uint32_t)fm->edit[0] - 1u : fm->patch[FM6_FP_ALG] & 31u;
+        ? (uint32_t)fm->edit[0] - 1u : base[FM6_FP_ALG] & 31u;
     fm->effective_alg = (uint8_t)alg;
-    fm->effective_fb = (uint8_t)fm6_clamp(
-        (int32_t)fm->patch[FM6_FP_FB] + fm->edit[1], 0, 7);
+    fm->effective_fb = (uint8_t)fm6_clamp((int32_t)base[FM6_FP_FB] + fm->edit[1], 0, 7);
     carriers = fm6_voice_carriers(alg);
     meg = fm6_clamp(fm->edit[4], -64, 63) * 40 / 64;
-    step = fm->edit[6] * (12 * 13981) / 127;
     for (k = 0; k < 6u; ++k) {
         uint32_t ki = 5u - k;
         uint8_t *op = fm->effective_patch + ki * FM6_FP_OP;
-        fm->effective_dt[ki] = 0;
-        if ((carriers >> ki) & 1u) {
-            fm->effective_dt[ki] = (int32_t)spread[n++] * step;
+        if ((carriers >> ki) & 1u)
             continue;
-        }
         if (!op[FM6_FP_MODE])
-            op[FM6_FP_FC] = (uint8_t)fm6_clamp(
-                (int32_t)op[FM6_FP_FC] + fm->edit[3], 0, 31);
+            op[FM6_FP_FC] = (uint8_t)fm6_clamp((int32_t)op[FM6_FP_FC] + fm->edit[3], 0, 31);
         for (j = 0; j < 4u; ++j)
-            op[FM6_FP_R1 + j] = (uint8_t)fm6_clamp(
-                (int32_t)op[FM6_FP_R1 + j] - meg, 0, 99);
-        op[FM6_FP_KVS] = (uint8_t)fm6_clamp(
-            (int32_t)op[FM6_FP_KVS] + fm->edit[5], 0, 7);
+            op[FM6_FP_R1 + j] = (uint8_t)fm6_clamp((int32_t)op[FM6_FP_R1 + j] - meg, 0, 99);
+        op[FM6_FP_KVS] = (uint8_t)fm6_clamp((int32_t)op[FM6_FP_KVS] + fm->edit[5], 0, 7);
     }
-    fm->effective_modlvl = fm->edit[2] * 24 * 65536;
+}
+
+static void fm6_build_detune(const fm6_t *fm, int32_t dt[6])
+{
+    static const int8_t spread[6] = {0, 1, -1, 2, -2, 3};
+    uint32_t carriers = fm6_voice_carriers(fm->effective_alg), k, n = 0;
+    int32_t step = fm->edit[6] * (12 * 13981) / 127;
+    for (k = 0; k < 6u; ++k) {
+        uint32_t ki = 5u - k;
+        dt[ki] = ((carriers >> ki) & 1u) ? (int32_t)spread[n++] * step : 0;
+    }
 }
 
 static void fm6_sync_patch(fm6_t *fm)
 {
     uint8_t published = fm->patch_pub & 1u;
-    uint8_t edit_published = fm->edit_buf_pub & 1u;
-    if (published == fm->patch_seen && edit_published == fm->edit_seen)
+    if (published == fm->patch_seen && !fm->edit_dirty)
         return;
-    if (published != fm->patch_seen) {
-        fm6_bytes_copy(fm->patch, fm->patch_buf[published], FM6_FP_SIZE);
-        fm->patch_seen = published;
-    }
-    if (edit_published != fm->edit_seen) {
-        fm6_bytes_copy(fm->edit, fm->edit_buf[edit_published],
-                       (uint32_t)sizeof(fm->edit));
-        fm->edit_seen = edit_published;
-    }
+    fm->patch_seen = published;
+    fm->edit_dirty = 0;
     fm6_build_effective_patch(fm);
     /* Preserve the running LFO phase while applying the new rate/delay/wave. */
     fm6_part_clock_init(&fm->clock, fm->effective_patch, FM6_LFO_DELTA,
@@ -123,24 +117,24 @@ static void fm6_sync_patch(fm6_t *fm)
 
 static void fm6_begin_voice_frame(fm6_t *fm, fm6_voice_slot_t *slot)
 {
+    int32_t dt[6];
+    fm6_build_detune(fm, dt);
     fm6_voice_frame_begin(&slot->voice, &slot->frame, fm->effective_patch,
                           fm->clock.value, fm->clock.delay,
                           fm6_note_logfreq((int32_t)slot->pitch * 16, 0),
-                          fm->effective_alg, fm->effective_dt,
-                          fm->effective_modlvl, &FM6_TABLES);
+                          fm->effective_alg, dt, fm->edit[2] * 24 * 65536,
+                          &FM6_TABLES);
 }
 
 void fm6_init(fm6_t *fm)
 {
     uint32_t i;
     fm6_bytes_zero(fm, sizeof(*fm));
-    fm6_bytes_copy(fm->patch, FM6_INIT_VOICE, FM6_FP_SIZE);
     fm6_bytes_copy(fm->patch_buf[0], FM6_INIT_VOICE, FM6_FP_SIZE);
     fm6_bytes_copy(fm->patch_buf[1], FM6_INIT_VOICE, FM6_FP_SIZE);
     fm->patch_pub = 0;
     fm->patch_seen = 0;
-    fm->edit_buf_pub = 0;
-    fm->edit_seen = 0;
+    fm->edit_dirty = 0;
     fm6_build_effective_patch(fm);
     fm6_part_clock_init(&fm->clock, fm->effective_patch, FM6_LFO_DELTA,
                         FM6_LFO_UNIT, SINE);
@@ -152,15 +146,10 @@ void fm6_edit_set(fm6_t *fm, uint32_t index, int32_t value)
 {
     static const int16_t lo[7] = {0, -7, -64, -16, -64, -7, 0};
     static const int16_t hi[7] = {32, 7, 63, 16, 63, 7, 127};
-    uint8_t next;
     if (index >= 7u)
         return;
-    next = (uint8_t)((fm->edit_buf_pub ^ 1u) & 1u);
-    fm6_bytes_copy(fm->edit_buf[next], fm->edit_buf[fm->edit_buf_pub & 1u],
-                   (uint32_t)sizeof(fm->edit));
-    fm->edit_buf[next][index] = (int16_t)fm6_clamp(value, lo[index], hi[index]);
-    __asm__ volatile("" ::: "memory");
-    fm->edit_buf_pub = next;
+    fm->edit[index] = (int8_t)fm6_clamp(value, lo[index], hi[index]);
+    fm->edit_dirty = 1;
 }
 
 void fm6_patch_set(fm6_t *fm, const uint8_t patch[FM6_FP_SIZE])
@@ -253,7 +242,7 @@ void fm6_note_on(fm6_t *fm, uint8_t note, uint8_t velocity)
     /* Commit samples before the event. A sounding voice is retriggered in
      * place: Felucca preserves oscillator/feedback/DC state and amp0. */
     fm6_voice_frame_cut(&slot->voice, &slot->frame);
-    pitch = (int32_t)note + fm->patch[FM6_FP_TRNSP] - 24;
+    pitch = (int32_t)note + fm->effective_patch[FM6_FP_TRNSP] - 24;
     pitch = pitch < 0 ? 0 : pitch > 127 ? 127 : pitch;
     fm6_voice_init(&slot->voice, fm->effective_patch, pitch, velocity,
                    was_live ? 0 : 1, &FM6_TABLES);
