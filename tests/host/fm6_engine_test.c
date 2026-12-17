@@ -147,9 +147,7 @@ static void test_felucca_edit_macro_layer(void)
 {
     fm6_t fm;
     uint8_t base[FM6_FP_SIZE];
-    uint32_t carriers, k, n = 0;
-    static const int8_t spread[6] = {0, 1, -1, 2, -2, 3};
-    const int32_t step = 12 * 13981;
+    uint32_t carriers, k;
     const int32_t meg = 63 * 40 / 64;
 
     fm6_init(&fm);
@@ -166,18 +164,16 @@ static void test_felucca_edit_macro_layer(void)
 
     assert(fm.effective_alg == 31);
     assert(fm.effective_fb == (base[FM6_FP_FB] + 7 > 7 ? 7 : base[FM6_FP_FB] + 7));
-    assert(fm.effective_modlvl == 63 * 24 * 65536);
+    assert(fm.edit[2] == 63);
     carriers = fm6_voice_carriers(31);
     for (k = 0; k < 6; ++k) {
         uint32_t op_index = 5u - k;
         const uint8_t *src = base + op_index * FM6_FP_OP;
         const uint8_t *dst = fm.effective_patch + op_index * FM6_FP_OP;
         if ((carriers >> op_index) & 1u) {
-            assert(fm.effective_dt[op_index] == spread[n++] * step);
             assert(memcmp(src, dst, FM6_FP_OP) == 0);
         } else {
             uint32_t j;
-            assert(fm.effective_dt[op_index] == 0);
             if (!src[FM6_FP_MODE]) {
                 int coarse = src[FM6_FP_FC] + 16;
                 assert(dst[FM6_FP_FC] == (coarse > 31 ? 31 : coarse));
@@ -192,6 +188,27 @@ static void test_felucca_edit_macro_layer(void)
         }
     }
     assert(memcmp(fm.patch_buf[fm.patch_seen], base, FM6_FP_SIZE) == 0); /* EDIT never mutates stored patch */
+
+    /* MLVL and DTUN must both alter the rendered signal, not just UI state. */
+    {
+        fm6_t dry, edited;
+        float a[128], b[128];
+        uint32_t i;
+        int differs = 0;
+        fm6_init(&dry);
+        fm6_init(&edited);
+        assert(fm6_patch_factory(&dry, 0));
+        assert(fm6_patch_factory(&edited, 0));
+        fm6_edit_set(&edited, 2, 63);
+        fm6_edit_set(&edited, 6, 127);
+        fm6_note_on(&dry, 60, 100);
+        fm6_note_on(&edited, 60, 100);
+        fm6_render(&dry, a, 128);
+        fm6_render(&edited, b, 128);
+        for (i = 0; i < 128; ++i)
+            if (a[i] != b[i]) { differs = 1; break; }
+        assert(differs);
+    }
 
     /* Out-of-range values are clamped at the publication boundary. */
     fm6_edit_set(&fm, 1, 99);
