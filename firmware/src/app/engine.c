@@ -765,7 +765,7 @@ static void drain(void)
         else if (type == C_FEDIT && a < 7u)
             fm6_edit_set(&fm6, a, (int32_t)v - 128);
         else if (type == C_FLFO)
-            fm6_mod_lfo_set(&fm6, (uint8_t)a, (uint8_t)b, (uint8_t)(v & 3u), (uint8_t)((v >> 2) & 1u), b != 0u);
+            fm6_mod_lfo_set(&fm6, (uint8_t)a, (uint8_t)b, (uint8_t)(v & 3u), (uint8_t)((v >> 2) & 3u), b != 0u);
     }
     cq_r = r;
     while (guard-- && plat_midi_in(&pkt))
