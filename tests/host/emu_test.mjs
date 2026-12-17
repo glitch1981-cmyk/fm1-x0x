@@ -146,6 +146,43 @@ tapButton(11);                                    // REC off
 if (ex.web_test_fm6_recording())
   throw new Error("FM6 REC did not turn off");
 
+// Live FM6 REC must write to the running part playhead, not the independent edit cursor.
+const editCursor = ex.web_test_cursor();
+tapButton(10);                                    // PLAY
+tapButton(11);                                    // REC while transport is running
+let liveStep = -1, liveKey = -1;
+for (let tries = 0; tries < 200 && liveKey < 0; tries++) {
+  const s = ex.web_test_fm6_playhead();
+  for (let k = 0; k < 16; k++) {
+    const pitch = 41 + k;
+    let found = false, empty = false;
+    for (let slot = 0; slot < 6; slot++) {
+      const v = ex.web_test_fm6_note(s, slot);
+      found ||= v === pitch;
+      empty ||= v === 0xff;
+    }
+    if (empty && !found) { liveStep = s; liveKey = k; break; }
+  }
+  if (liveKey < 0) render(10);
+}
+if (liveKey < 0)
+  throw new Error("FM6 live REC fixture found no free chord slot on the running playhead");
+if (liveStep === editCursor)
+  throw new Error("FM6 live REC fixture did not separate playhead from edit cursor");
+ex.web_keys(1 << liveKey); render(20);
+ex.web_keys(0); render(10);
+if (ex.web_test_fm6_playhead() !== liveStep)
+  throw new Error("FM6 live REC test crossed a step boundary while recording");
+let liveRecorded = false;
+for (let slot = 0; slot < 6; slot++)
+  liveRecorded ||= ex.web_test_fm6_note(liveStep, slot) === 41 + liveKey;
+if (!liveRecorded)
+  throw new Error("FM6 live REC wrote to the edit cursor instead of the running playhead");
+if (ex.web_test_cursor() !== editCursor)
+  throw new Error("FM6 live REC moved the independent edit cursor");
+tapButton(11);                                    // REC off, transport continues
+tapButton(10);                                    // STOP
+
 const fb = new Uint16Array(mem.buffer, ex.web_fb(), 240 * 240);
 const drawn = fb.some((p) => p !== 0), lit = ex.web_lit_keys() !== 0;
 console.log(`emu: ${n} samples, peak ${peak.toFixed(3)}, max diff from the host ${diff.toExponential(2)}, screen ${drawn}, lights ${lit || chordKeyLit}`);
