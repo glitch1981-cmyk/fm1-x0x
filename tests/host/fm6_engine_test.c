@@ -142,6 +142,64 @@ static void test_patch_publication(void)
     assert(fm.patch[FM6_FP_NAME] == 'T');
 }
 
+
+static void test_felucca_edit_macro_layer(void)
+{
+    fm6_t fm;
+    uint8_t base[FM6_FP_SIZE];
+    uint32_t carriers, k, n = 0;
+    static const int8_t spread[6] = {0, 1, -1, 2, -2, 3};
+    const int32_t step = 12 * 13981;
+    const int32_t meg = 63 * 40 / 64;
+
+    fm6_init(&fm);
+    assert(fm6_patch_factory(&fm, 0));
+    fm6_patch_copy(&fm, base);
+    fm6_edit_set(&fm, 0, 32);   /* algorithm 32 -> index 31 */
+    fm6_edit_set(&fm, 1, 7);    /* feedback offset */
+    fm6_edit_set(&fm, 2, 63);   /* modulator level */
+    fm6_edit_set(&fm, 3, 16);   /* ratio coarse */
+    fm6_edit_set(&fm, 4, 63);   /* slower modulator envelopes */
+    fm6_edit_set(&fm, 5, 7);    /* velocity sensitivity */
+    fm6_edit_set(&fm, 6, 127);  /* maximum carrier spread */
+    fm6_note_on(&fm, 60, 100);  /* consumes the published EDIT state */
+
+    assert(fm.effective_alg == 31);
+    assert(fm.effective_fb == (base[FM6_FP_FB] + 7 > 7 ? 7 : base[FM6_FP_FB] + 7));
+    assert(fm.effective_modlvl == 63 * 24 * 65536);
+    carriers = fm6_voice_carriers(31);
+    for (k = 0; k < 6; ++k) {
+        uint32_t op_index = 5u - k;
+        const uint8_t *src = base + op_index * FM6_FP_OP;
+        const uint8_t *dst = fm.effective_patch + op_index * FM6_FP_OP;
+        if ((carriers >> op_index) & 1u) {
+            assert(fm.effective_dt[op_index] == spread[n++] * step);
+            assert(memcmp(src, dst, FM6_FP_OP) == 0);
+        } else {
+            uint32_t j;
+            assert(fm.effective_dt[op_index] == 0);
+            if (!src[FM6_FP_MODE]) {
+                int coarse = src[FM6_FP_FC] + 16;
+                assert(dst[FM6_FP_FC] == (coarse > 31 ? 31 : coarse));
+            } else {
+                assert(dst[FM6_FP_FC] == src[FM6_FP_FC]);
+            }
+            for (j = 0; j < 4; ++j) {
+                int rate = (int)src[FM6_FP_R1 + j] - meg;
+                assert(dst[FM6_FP_R1 + j] == (rate < 0 ? 0 : rate));
+            }
+            assert(dst[FM6_FP_KVS] == 7);
+        }
+    }
+    assert(memcmp(fm.patch, base, FM6_FP_SIZE) == 0); /* EDIT never mutates stored patch */
+
+    /* Out-of-range values are clamped at the publication boundary. */
+    fm6_edit_set(&fm, 1, 99);
+    fm6_note_on(&fm, 61, 100);
+    assert(fm.edit[1] == 7);
+    assert(fm.effective_fb == 7);
+}
+
 int main(void)
 {
     printf("FM6 host state: part=%lu bytes, voice=%lu bytes, slot=%lu bytes\n",
@@ -152,6 +210,7 @@ int main(void)
     test_upstream_voice_attack_ramp();
     test_retrigger_preserves_voice_state();
     test_patch_publication();
+    test_felucca_edit_macro_layer();
     puts("FM6 six-voice part, factory patch, note events and partitioning: ok");
     return 0;
 }
