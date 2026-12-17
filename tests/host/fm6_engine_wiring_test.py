@@ -55,7 +55,7 @@ for token in (
     "uint8_t b303_lfo_rate, b303_lfo_depth, b303_lfo_wave, b303_lfo_dest;",
     "uint8_t d909_lfo_rate, d909_lfo_depth, d909_lfo_wave, d909_lfo_dest;",
     "void engine_fm6_edit_set(int index, int value);",
-    "void engine_lfo_set(int part, int voice, uint8_t rate, uint8_t depth,");
+    "void engine_lfo_set(int part, int voice, uint8_t rate, uint8_t depth,",
     "void engine_fm6_lfo_set(uint8_t rate, uint8_t depth, uint8_t waveform, uint8_t destination);",
 ):
     assert token in header, f"engine API/profiler declaration missing: {token}"
