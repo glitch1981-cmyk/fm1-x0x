@@ -53,6 +53,8 @@ __attribute__((used, visibility("default"))) uint32_t web_test_cursor(void) { re
 __attribute__((used, visibility("default"))) uint32_t web_test_spage(void) { return ui_test_spage(); }
 extern uint32_t ui_test_playhead(void);
 __attribute__((used, visibility("default"))) uint32_t web_test_playhead(void) { return ui_test_playhead(); }
+extern uint32_t ui_test_bass_step(void);
+__attribute__((used, visibility("default"))) uint32_t web_test_bass_step(void) { return ui_test_bass_step(); }
 
 /* the screen reader (announce.c): the page hands the device a reader's SysEx (between F0 and F7) and takes
  * what it says back, whole F0..F7 frames, from web_said_buf (web_said_len bytes; web_said_clear when read) */
