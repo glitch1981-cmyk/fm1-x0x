@@ -52,7 +52,8 @@ if (ex.web_test_spage() !== 0 || ex.web_test_cursor() !== drumCursor)
   throw new Error("TR-909 bank return changed the FM6 edit cursor");
 
 // The persistent cursor belongs to FM6 only and remains independent of its playhead.
-ex.web_enc(1, 2); render(40);                     // select FM6
+ex.web_enc(1, 1); render(40);                     // 909 -> 303
+ex.web_enc(1, 1); render(40);                     // 303 -> FM6
 ex.web_enc(2, -64); render(40);                   // reset FM6 cursor to step 1
 ex.web_enc(2, 5); render(40);                     // PRESETS moves the FM6 edit cursor
 if (ex.web_test_cursor() !== 5 || ex.web_test_spage() !== 0)
