@@ -2711,8 +2711,8 @@ static void close_overlay(void)
     ui.overlay = O_NONE;
 }
 
-/* A short LFO press keeps the established MIX shortcut. On FM6 only, a long
- * press opens its dedicated modulation LFO page without stealing the mixer. */
+/* A short LFO press keeps the established MIX shortcut. A long press opens
+ * the selected part's modulation LFO page without stealing the mixer. */
 static void part_lfo_open(void)
 {
     int k, lfo_page = -1;
