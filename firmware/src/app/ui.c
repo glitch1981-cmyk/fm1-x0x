@@ -5192,6 +5192,7 @@ void ui_input_only(void) { input(); }
 uint32_t ui_test_cursor(void) { return ui.cursor; }
 uint32_t ui_test_spage(void) { return ui.spage; }
 uint32_t ui_test_playhead(void) { return eng_step[TRK_DRUM]; }
+uint32_t ui_test_fm6_playhead(void) { return eng_step[TRK_FM6]; }
 uint32_t ui_test_bass_step(void)
 {
     const bstep_t *st = &cur_pat()->bass[bidx()].step[ui.cursor];
