@@ -75,13 +75,14 @@ assert "case R_FM6_FACTORY: return proj.sound.fm6_slot;" in ui
 assert "static int load_sound(sound_t *dst)" in project, "sound load must accept prior FM6 payloads"
 assert "__builtin_offsetof(sound_t, fm6_edit)" in project, "sound migration boundary must precede appended EDIT state"
 assert "__builtin_offsetof(sound_t, fm6_lfo_rate)" in project, "sound migration boundary must precede appended LFO state"
-for token in ("dst->fm6_lfo_rate = 64u", "dst->fm6_lfo_depth = 0u", "dst->fm6_lfo_wave = 0u", "dst->fm6_lfo_dest = 0u", "stored_known[OBJ_SOUND] = 0"):
+for token in ("dst->fm6_lfo_rate = 64u", "dst->fm6_lfo_depth = 0u", "dst->fm6_lfo_wave = 0u", "dst->fm6_lfo_dest = 0u", "fm6_lfo_dest > 2u", "stored_known[OBJ_SOUND] = 0"):
     assert token in project, f"legacy project LFO migration missing: {token}"
 for token in ("R_FM6_LFO", "FM6_MOD_LFO_P", 'add_page("LFO", PR(R_FM6_LFO', "engine_fm6_lfo_set(proj.sound.fm6_lfo_rate"):
     assert token in ui, f"FM6 modulation LFO UI missing: {token}"
 assert "if (is_fm6()) {" in ui and "set_view(V_MIX);" in ui and "lfo_page = k;" in ui, \
     "FM-1 LFO key must open the single FM6 LFO page directly and retain a path to MIX"
 assert '"MOD LFO"' not in ui and '"LFO SPEED"' not in ui, "legacy FM6 LFO UI must be removed"
+assert '"PITCH", "TIMBRE", "AMP"' in ui, "FM6 shared LFO must retain pitch, timbre and amplitude destinations"
 assert "case R_FM6_LFO: return r.c < 4 ? &FM6_MOD_LFO_P[r.c] : 0;" in ui
 for token in ('R_FM6_EDIT', '"EDIT"', '"EDIT 2"', 'engine_fm6_edit_set(r.c, raw)'):
     assert token in ui, f"FM6 EDIT UI integration missing: {token}"
