@@ -9,7 +9,7 @@
 #define X0X_LFO_SAMPLE_RATE 44100u
 
 enum { X0X_LFO_SINE, X0X_LFO_TRIANGLE, X0X_LFO_SQUARE };
-enum { X0X_LFO_PITCH, X0X_LFO_TIMBRE };
+enum { X0X_LFO_PITCH, X0X_LFO_TIMBRE, X0X_LFO_AMP };
 
 typedef struct {
     uint32_t phase;
@@ -41,7 +41,7 @@ static inline void x0x_lfo_config(x0x_lfo_t *lfo, uint8_t rate,
     if (rate > 127u) rate = 127u;
     if (depth > 127u) depth = 127u;
     if (waveform > X0X_LFO_SQUARE) waveform = X0X_LFO_SINE;
-    if (destination > X0X_LFO_TIMBRE) destination = X0X_LFO_PITCH;
+    if (destination > X0X_LFO_AMP) destination = X0X_LFO_PITCH;
     lfo->rate = rate;
     lfo->depth = depth;
     lfo->waveform = waveform;
