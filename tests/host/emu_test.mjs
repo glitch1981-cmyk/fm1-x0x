@@ -60,6 +60,27 @@ tapButton(10); render(600);                       // PLAY advances the playhead 
 if (ex.web_test_cursor() !== 15 || ex.web_test_playhead() === 0)
   throw new Error("SEQ playhead moved the edit cursor or did not advance");
 tapButton(10);                                    // stop after the cursor/playhead check
+ex.web_enc(1, 1); render(40);                       // select the 303 part
+ex.web_enc(2, -64); render(40);
+ex.web_enc(2, 5); render(40);                       // select step 6 without holding its key
+tapButton(9); tapButton(9);                         // SEQUENCE -> KEYS -> STEP
+const before303 = ex.web_test_bass_step();
+ex.web_enc(3, 1); render(40);                       // K1: note
+let step303 = ex.web_test_bass_step();
+if ((step303 & 0xff) === (before303 & 0xff))
+  throw new Error("303 STEP page did not edit the cursor note");
+ex.web_enc(4, 1); render(40);                       // K2: gate
+step303 = ex.web_test_bass_step();
+if (((step303 >> 8) & 3) === 0)
+  throw new Error("303 STEP page did not create a note gate");
+ex.web_enc(5, 1); render(40);                       // K3: accent
+step303 = ex.web_test_bass_step();
+if (!((step303 >> 8) & 4))
+  throw new Error("303 STEP page did not set accent");
+ex.web_enc(6, 1); render(40);                       // K4: slide
+step303 = ex.web_test_bass_step();
+if (!((step303 >> 8) & 8))
+  throw new Error("303 STEP page did not set slide");
 const fb = new Uint16Array(mem.buffer, ex.web_fb(), 240 * 240);
 const drawn = fb.some((p) => p !== 0), lit = ex.web_lit_keys() !== 0;
 console.log(`emu: ${n} samples, peak ${peak.toFixed(3)}, max diff from the host ${diff.toExponential(2)}, screen ${drawn}, lights ${lit}`);
