@@ -47,6 +47,10 @@ __attribute__((used, visibility("default"))) void web_render(uint32_t n)
 }
 
 __attribute__((used, visibility("default"))) void web_boot(void) { boot(); }
+extern uint32_t ui_test_cursor(void);
+extern uint32_t ui_test_spage(void);
+__attribute__((used, visibility("default"))) uint32_t web_test_cursor(void) { return ui_test_cursor(); }
+__attribute__((used, visibility("default"))) uint32_t web_test_spage(void) { return ui_test_spage(); }
 
 /* the screen reader (announce.c): the page hands the device a reader's SysEx (between F0 and F7) and takes
  * what it says back, whole F0..F7 frames, from web_said_buf (web_said_len bytes; web_said_clear when read) */
