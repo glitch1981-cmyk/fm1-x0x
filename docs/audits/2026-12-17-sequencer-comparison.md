@@ -65,3 +65,13 @@ Changes:
 5. Make FM6 step/chord entry use the same cursor model and reduce hidden gestures.
 6. Audit pattern/song workflow, undo/clear safety and project persistence; add tests for each behavior.
 7. Validate the complete interaction on the real FM-1 after a tested package is available.
+
+## Validation results (2026-12-17)
+
+- FM6/sequencer host workflow: success.
+- Dedicated FM-1 browser emulator UI regression: success. The test verified cursor movement, access to all four 16-step banks at LEN 16, clamping at step 64, returning to bank 1, and playhead movement without cursor movement.
+- Emulator audio reference: 168,021 samples, peak 0.261, max difference 3.05e-5; screen and LEDs rendered.
+- Target firmware build and full repository tests: success on code commit `d064bc51c77776fa766a60c3bd7cbccc9847f060`.
+- Firmware package: 609,682 bytes, identity `FM-1_900`; SHA-256 `9f1bd3818a3dc36e0a4a1a8daa2cd03622a9dfc4aaceae46074302b179274390`.
+- Memory: image 357,340 B; RAM .data + .bss 96,952 / 98,304 B; pool 335,856 / 344,064 B.
+- No physical FM-1 test has been performed. The package is not being offered as an install candidate while FM6 golden-reference comparison and the remaining cursor-centric step-edit workflow are outstanding.
