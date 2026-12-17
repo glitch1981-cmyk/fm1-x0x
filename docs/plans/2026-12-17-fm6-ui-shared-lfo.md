@@ -20,7 +20,7 @@ Base: `0ccd90e2150c2645a8e5ac0e3ab873099bdf264d`
 - Branch head at plan creation: `0ccd90e2150c2645a8e5ac0e3ab873099bdf264d`.
 - Existing generic LFO primitive: `firmware/src/dsp/lfo.h`.
 - Existing shared-LFO consumer: FM6 only.
-- Existing FM6 UI has a separate MOD LFO page; the original Felucca LFO page remains distinct.
+- FM6 now has one shared LFO page; the old Felucca LFO runtime, clock and UI page have been removed. The 155-byte patch ABI remains unchanged with legacy LFO bytes reserved.
 - Existing FM6 chord-step model stores six notes and shared velocity/gate.
 - Recent CI passed FM6 host/emulator tests, persistence scenario and target firmware build on the previous code baseline.
 - Last target RAM report: 97,792 / 98,304 bytes, 512 bytes free. DSP pool: 335,692 / 344,064 bytes.
