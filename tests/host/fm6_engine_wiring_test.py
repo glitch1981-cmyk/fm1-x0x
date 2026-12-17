@@ -26,6 +26,9 @@ for token in (
     "fm6_all_notes_off(&fm6);",
     "fm6_default_patch_copy(s->fm6_patch);",
     "fm6_patch_set(&fm6, s->fm6_patch);",
+    "engine_fm6_edit_set(i, s->fm6_edit[i]);",
+    "type == C_FEDIT && a < 7u",
+    "fm6_edit_set(&fm6, a, (int32_t)v - 128);",
 ):
     assert token in engine, f"engine integration missing: {token}"
 
@@ -39,6 +42,8 @@ for token in (
     "PR_FM6",
     "#define MIX_PARTS NPARTS",
     "uint8_t fm6_patch[155];",
+    "int8_t fm6_edit[7];",
+    "void engine_fm6_edit_set(int index, int value);",
 ):
     assert token in header, f"engine API/profiler declaration missing: {token}"
 
@@ -53,6 +58,10 @@ for token in ("fire_fm6", "fm6_release", "gate falls"):
     assert token in seq_source, f"sequencer FM6 behavior missing: {token}"
 assert "sound_obj_fits" in project, "project sound object must fit the persistent object limit"
 assert "project_fm6_factory" in project and "project_fm6_patch_set" in project
+assert "static int load_sound(sound_t *dst)" in project, "sound load must accept prior FM6 payloads"
+assert "__builtin_offsetof(sound_t, fm6_edit)" in project, "sound migration boundary must precede appended EDIT state"
+for token in ('R_FM6_EDIT', '"EDIT"', '"EDIT 2"', 'engine_fm6_edit_set(r.c, raw)'):
+    assert token in ui, f"FM6 EDIT UI integration missing: {token}"
 assert '"FM6"' in ui, "PERF page must label the FM6 render stage"
 assert "PART_N[MIX_PARTS]" in ui and "bl < MIX_PARTS" in ui, "MIX page must expose the FM6 strip"
 for token in ("draw_fm6", "R_FM6_NOTE", "R_FM6_FACTORY", "fm6_step_key", "fm6_kbd"):
