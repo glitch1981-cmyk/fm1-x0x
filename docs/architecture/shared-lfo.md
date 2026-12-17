@@ -47,3 +47,14 @@ No shared/global LFO signal, no automatic connection to every instrument, no com
 ## Status
 
 Architecture decision recorded. This document does not claim that the shared module has been implemented or that FM6 LFO behavior is complete.
+
+## Implementation progress — 2026-12-17
+
+- Added the instrument-agnostic DSP utility in `firmware/src/dsp/lfo.h`.
+- Each consumer owns its own phase, rate, depth, waveform, destination and enable state. The module itself has no instrument, UI, sequencer or FX dependency.
+- The rate range is 0.05..12.75 Hz; phase is advanced per sample so arbitrary render chunking does not change the result.
+- Sine uses the existing bounded fast-math implementation; Triangle and Square are fixed-point. Output is bipolar Q15.
+- Disabled and Depth=0 return exact zero. Configuration changes preserve phase; initialization resets it.
+- Added `tests/host/lfo_test.c` and wired it into `tests/run_tests.sh`.
+- This commit adds and tests the reusable primitive only. FM6 has not yet been connected to it; the existing FM6 patch LFO remains in the audio path until the dedicated FM6 adapter change is implemented and reference-tested.
+- CI validation for commit `be48dc9e16b8a4ff52c9056e2c4e462c9f7f34bd` is pending.
