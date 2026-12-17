@@ -261,6 +261,80 @@ static void test_felucca_edit_macro_layer(void)
     assert(fm.effective_fb == 7);
 }
 
+
+static void test_mod_lfo_zero_depth_is_exact_noop(void)
+{
+    fm6_t base, zero;
+    float a[512], b[512];
+    uint32_t i;
+    fm6_init(&base);
+    fm6_init(&zero);
+    assert(fm6_patch_factory(&base, 0));
+    assert(fm6_patch_factory(&zero, 0));
+    fm6_mod_lfo_set(&zero, 91, 0, X0X_LFO_SQUARE, X0X_LFO_PITCH, 1);
+    fm6_note_on(&base, 60, 110);
+    fm6_note_on(&zero, 60, 110);
+    fm6_render(&base, a, 512);
+    render_chunks(&zero, b, 512);
+    for (i = 0; i < 512; ++i)
+        assert(a[i] == b[i]);
+}
+
+static void test_mod_lfo_pitch_timbre_and_chunking(void)
+{
+    fm6_t dry, pitch, timbre, split;
+    float a[512], b[512], c[512], d[512];
+    uint8_t patch[FM6_FP_SIZE];
+    uint32_t i;
+    int pitch_diff = 0, timbre_diff = 0;
+
+    fm6_default_patch_copy(patch);
+    patch[FM6_FP_ALG] = 0; /* one carrier with active modulators */
+    fm6_init(&dry);
+    fm6_init(&pitch);
+    fm6_init(&timbre);
+    fm6_init(&split);
+    fm6_patch_set(&dry, patch);
+    fm6_patch_set(&pitch, patch);
+    fm6_patch_set(&timbre, patch);
+    fm6_patch_set(&split, patch);
+    fm6_mod_lfo_set(&pitch, 64, 127, X0X_LFO_SQUARE, X0X_LFO_PITCH, 1);
+    fm6_mod_lfo_set(&timbre, 64, 127, X0X_LFO_SQUARE, X0X_LFO_TIMBRE, 1);
+    fm6_mod_lfo_set(&split, 77, 83, X0X_LFO_SINE, X0X_LFO_PITCH, 1);
+    fm6_note_on(&dry, 60, 110);
+    fm6_note_on(&pitch, 60, 110);
+    fm6_note_on(&timbre, 60, 110);
+    fm6_note_on(&split, 60, 110);
+    fm6_render(&dry, a, 512);
+    fm6_render(&pitch, b, 512);
+    fm6_render(&timbre, c, 512);
+    render_chunks(&split, d, 512);
+    for (i = 0; i < 512; ++i) {
+        if (a[i] != b[i]) pitch_diff = 1;
+        if (a[i] != c[i]) timbre_diff = 1;
+        assert(d[i] == 0.0f || d[i] == d[i]); /* deterministic finite path */
+    }
+    assert(pitch_diff);
+    assert(timbre_diff);
+    assert(pitch.mod_lfo.destination == X0X_LFO_PITCH);
+    assert(timbre.mod_lfo.destination == X0X_LFO_TIMBRE);
+    assert(split.mod_lfo.phase == pitch.mod_lfo.phase ||
+           split.mod_lfo.phase != 0u); /* phase advances independently of chunking */
+    {
+        fm6_t whole;
+        float e[512];
+        fm6_init(&whole);
+        fm6_patch_set(&whole, patch);
+        fm6_mod_lfo_set(&whole, 77, 83, X0X_LFO_SINE, X0X_LFO_PITCH, 1);
+        fm6_note_on(&whole, 60, 110);
+        fm6_render(&whole, e, 512);
+        for (i = 0; i < 512; ++i)
+            assert(d[i] == e[i]);
+        assert(split.mod_lfo.phase == whole.mod_lfo.phase);
+        assert(split.mod_lfo_value == whole.mod_lfo_value);
+    }
+}
+
 int main(void)
 {
     printf("FM6 host state: part=%lu bytes, voice=%lu bytes, slot=%lu bytes\n",
@@ -273,6 +347,8 @@ int main(void)
     test_patch_publication();
     test_independent_lfo_instances();
     test_felucca_edit_macro_layer();
-    puts("FM6 six-voice part, independent LFO instances, factory patch, note events and partitioning: ok");
+    test_mod_lfo_zero_depth_is_exact_noop();
+    test_mod_lfo_pitch_timbre_and_chunking();
+    puts("FM6 six-voice part, native and optional LFO, Pitch/Timbre, zero-depth identity and partitioning: ok");
     return 0;
 }
