@@ -44,8 +44,8 @@ Commits:
 Changes:
 - Added one absolute 0..63 edit cursor shared by the selected 909, 303 or FM6 part.
 - In SEQ view, the SELECT encoder now moves the edit cursor; the existing SEQ button still cycles the parameter pages, and SELECT still navigates lists when a list is open.
-- Cursor movement automatically follows the relevant 16-step bank and is clamped to the active pattern length.
-- OCT +/- bank changes preserve the cursor's position within the 16-step page and clamp the final page to the active pattern length.
+- Cursor movement automatically follows the relevant 16-step bank and is clamped to the physical 0..63 range. All four banks remain editable even when the loop length is shorter, so users can enter steps before extending LEN.
+- OCT +/- bank changes preserve the cursor's position within the 16-step page and clamp only at the four physical banks, not at the current loop length.
 - Editing a step with a white key places the persistent cursor on that step.
 - Added a visible cursor frame/highlight to the drum grid and 303 roll; FM6's selected step follows the same cursor.
 - The sequencer playhead remains separate and continues to be rendered from the audio scheduler.
@@ -58,7 +58,7 @@ Changes:
 - Do not release a flashable package from this first cursor change. Host/target builds and interaction tests must pass first; physical FM-1 verification remains with the user.
 
 ## Remaining work
-1. Add a proper UI/emulator regression test for cursor movement, cursor/playhead separation, bank changes and end-of-pattern clamping.
+1. Add a proper UI/emulator regression test for cursor movement, cursor/playhead separation, bank changes and the 64-step storage boundary.
 2. Make step editing cursor-centric so the user does not need to hold a step key merely to edit its fields.
 3. Rework the 909 grid workflow: selected lane, hit/accent editing, cursor and playhead feedback.
 4. Rework 303 entry to match Felucca's distinct step-entry/live-recording modes while retaining this fork's 303 sound engine and TB-3PO data.
