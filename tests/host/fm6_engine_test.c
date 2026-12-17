@@ -143,6 +143,48 @@ static void test_patch_publication(void)
 }
 
 
+static void test_independent_lfo_instances(void)
+{
+    fm6_t a, b;
+    uint8_t patch_a[FM6_FP_SIZE], patch_b[FM6_FP_SIZE];
+    float out[64];
+    uint32_t phase_a, phase_b;
+
+    fm6_init(&a);
+    fm6_init(&b);
+    fm6_default_patch_copy(patch_a);
+    fm6_default_patch_copy(patch_b);
+
+    /* Different patch rates/waves belong to each FM6 part instance. */
+    patch_a[137] = 0;   /* LFS */
+    patch_a[138] = 99;  /* LFD: no delay */
+    patch_a[141] = 1;   /* LKS */
+    patch_a[142] = 4;   /* LFW: sine */
+    patch_b[137] = 99;
+    patch_b[138] = 99;
+    patch_b[141] = 1;
+    patch_b[142] = 5;   /* LFW: sample/hold */
+    fm6_patch_set(&a, patch_a);
+    fm6_patch_set(&b, patch_b);
+
+    fm6_note_on(&a, 60, 100);
+    fm6_note_on(&b, 48, 100);
+    assert(a.clock.lfo.delta != b.clock.lfo.delta);
+    assert(a.clock.lfo.wave == 4u);
+    assert(b.clock.lfo.wave == 5u);
+
+    phase_a = a.clock.lfo.phase;
+    phase_b = b.clock.lfo.phase;
+    fm6_render(&a, out, 64);
+    assert(a.clock.lfo.phase != phase_a);
+    assert(b.clock.lfo.phase == phase_b); /* rendering A cannot advance B */
+
+    phase_a = a.clock.lfo.phase;
+    fm6_note_on(&b, 55, 100); /* B's key sync cannot reset A */
+    assert(a.clock.lfo.phase == phase_a);
+    assert(b.clock.lfo.phase != phase_b);
+}
+
 static void test_felucca_edit_macro_layer(void)
 {
     fm6_t fm;
@@ -227,7 +269,8 @@ int main(void)
     test_upstream_voice_attack_ramp();
     test_retrigger_preserves_voice_state();
     test_patch_publication();
+    test_independent_lfo_instances();
     test_felucca_edit_macro_layer();
-    puts("FM6 six-voice part, factory patch, note events and partitioning: ok");
+    puts("FM6 six-voice part, independent LFO instances, factory patch, note events and partitioning: ok");
     return 0;
 }
