@@ -85,3 +85,12 @@
 ### Device status
 No new physical FM-1 installation or listening test has been performed. The prior user acceptance issue with FM6 sound and workflow remains open; automated success is not hardware acceptance.
 
+## 2026-12-17 — reusable LFO primitive
+
+- Added `firmware/src/dsp/lfo.h`: generic per-instrument LFO state/configuration, 0.05..12.75 Hz rate range, bipolar Q15 output, Sine/Triangle/Square, Pitch/Timbre destination metadata.
+- The module is independent of FM6/303/909 and the FX bus. Disabled and Depth=0 produce exact zero; phase advances per sample and is preserved across configuration updates.
+- Added `tests/host/lfo_test.c` for rate/phase, waveform range, zero-depth/disabled behavior, clamping, independent instances and render-chunk invariance. Added the test to `tests/run_tests.sh`.
+- Commits: `599d618` (utility), `ceb9776` (unit tests), `be48dc9` (test runner), `326439c` (architecture journal).
+- Validation: isolated FM6 host job succeeded; emulator UI job was still running; firmware build/attestation workflow was queued when this entry was written. The full regression result is not yet known.
+- Integration status: the generic utility is not yet connected to FM6. Do not treat this as completed FM6 LFO behavior or a firmware candidate. Next: complete CI, then connect the module to FM6 with Pitch/Timbre adapters and prove Depth=0 is sample-identical to the no-modulation baseline.
+- 303 and TR-909 remain untouched.
