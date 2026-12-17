@@ -238,6 +238,30 @@ void drum909_set(drum909_t *d, int voice, int i, int value)
     d9_apply(d, voice, s->field, d9_pot_value(s, value));
 }
 
+static void d9_lfo_restore_filter(drum909_t *d, int voice)
+{
+    if (voice == DR_RS) d9_rim_retune(&d->rim);
+    else if (voice == DR_CP) d9_clap_retune(&d->clap);
+}
+
+void drum909_mod_lfo_set(drum909_t *d, int voice, uint8_t rate, uint8_t depth,
+                         uint8_t waveform, uint8_t destination, uint8_t enabled)
+{
+    const int old_voice = d->mod_lfo_voice;
+    const int old_pitch_filter = d->mod_lfo.enabled && d->mod_lfo.depth &&
+                                 d->mod_lfo.destination == X0X_LFO_PITCH &&
+                                 (old_voice == DR_RS || old_voice == DR_CP);
+    if (voice < 0 || voice >= DR_NUM)
+        return;
+    if (old_pitch_filter &&
+        (old_voice != voice || !enabled || !depth || destination != X0X_LFO_PITCH))
+        d9_lfo_restore_filter(d, old_voice);
+    if (waveform > X0X_LFO_SQUARE) waveform = X0X_LFO_SINE;
+    if (destination > X0X_LFO_AMP) destination = X0X_LFO_PITCH;
+    d->mod_lfo_voice = (uint8_t)voice;
+    x0x_lfo_config(&d->mod_lfo, rate, depth, waveform, destination, enabled);
+}
+
 /* ===================================================================== */
 /* Init (er99_engine_init)                                                */
 /* ===================================================================== */
@@ -261,6 +285,8 @@ void drum909_init(drum909_t *d)
     uint8_t *p = (uint8_t *)d;
     for (unsigned i = 0; i < sizeof(*d); ++i)
         p[i] = 0;
+    x0x_lfo_init(&d->mod_lfo, 64u, 0u, X0X_LFO_SINE, X0X_LFO_PITCH, 0u);
+    d->mod_lfo_voice = DR_BD;
     for (int v = 0; v < DR_NUM; ++v)
         d->pan_l[v] = d->pan_r[v] = d->pan_lc[v] = d->pan_rc[v] = 1.0f;   /* centre */
     d->noise = 0xC0FFEEu;
