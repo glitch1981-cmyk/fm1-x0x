@@ -103,8 +103,14 @@ static inline uint32_t fm6_voice_frame_render(fm6_voice_t *voice,
                     ? frame->op[k].gain_start : frame->op[k].gain_target;
                 int32_t d = fm6_span_gain_delta(frame->op[k].gain_start,
                                                 frame->op[k].gain_target);
-                if (g + (d < 0 ? -d : d) * 2 + 2 > max_gain)
-                    max_gain = g + (d < 0 ? -d : d) * 2 + 2;
+                int32_t candidate = g + (d < 0 ? -d : d) * 2 + 2;
+                if (debug_count < 12u)
+                    printf(" [k%lu g=%ld t=%ld d=%ld cand=%ld]",
+                           (unsigned long)k, (long)g,
+                           (long)frame->op[k].gain_target,
+                           (long)d, (long)candidate);
+                if (candidate > max_gain)
+                    max_gain = candidate;
             }
         }
         if (max_gain) {
