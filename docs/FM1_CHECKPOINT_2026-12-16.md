@@ -94,3 +94,13 @@ No new physical FM-1 installation or listening test has been performed. The prio
 - Validation: isolated FM6 host job succeeded; emulator UI job was still running; firmware build/attestation workflow was queued when this entry was written. The full regression result is not yet known.
 - Integration status: the generic utility is not yet connected to FM6. Do not treat this as completed FM6 LFO behavior or a firmware candidate. Next: complete CI, then connect the module to FM6 with Pitch/Timbre adapters and prove Depth=0 is sample-identical to the no-modulation baseline.
 - 303 and TR-909 remain untouched.
+
+## 2026-12-17 — FM6 optional modulation LFO connected
+
+- Connected the reusable `x0x_lfo_t` utility to FM6 as an optional additive modulation layer; original Felucca patch LFO is retained unchanged.
+- Added per-instance controls via `fm6_mod_lfo_set(rate, depth, waveform, destination, enabled)`.
+- Phase advances per sample; the held modulation value updates at the existing 32-sample part boundary. Pitch maps to ±1 octave maximum; Timbre maps to ±1 octave of modulator level only.
+- Added engine tests: Depth=0 sample identity, Pitch/Timbre audible signal changes on a modulator-rich algorithm, finite output, and exact contiguous-vs-chunked render equivalence.
+- Updated direct low-level voice/frame tests to pass zero modulation offsets, preserving their isolated baseline.
+- Host DSP workflow passed for `fd55dfd3ff623797e12c4fec4c4b4d9c5f591a36`. Emulator UI and firmware build/regression were still in progress at journal update time.
+- Not yet wired to user-facing UI, not yet measured on the FM-1 target, and not device-listened. Do not publish as a flash candidate until full firmware CI and target RAM/pool checks pass.
