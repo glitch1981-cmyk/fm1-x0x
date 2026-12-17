@@ -120,13 +120,21 @@ static void fm6_sync_patch(fm6_t *fm)
 
 static void fm6_begin_voice_frame(fm6_t *fm, fm6_voice_slot_t *slot)
 {
-    int32_t dt[6];
+    int32_t dt[6], pitch_lfo = 0, timbre_lfo = 0;
+    if (fm->mod_lfo.enabled) {
+        int32_t offset = (int32_t)(((int64_t)fm->mod_lfo_value *
+                                    (1 << 24)) / 32767);
+        if (fm->mod_lfo.destination == X0X_LFO_PITCH)
+            pitch_lfo = offset;
+        else
+            timbre_lfo = offset;
+    }
     fm6_build_detune(fm, dt);
     fm6_voice_frame_begin(&slot->voice, &slot->frame, fm->effective_patch,
                           fm->clock.value, fm->clock.delay,
                           fm6_note_logfreq((int32_t)slot->pitch * 16, 0),
                           fm->effective_alg, dt, fm->edit[2] * 24 * 65536,
-                          &FM6_TABLES);
+                          pitch_lfo, timbre_lfo, &FM6_TABLES);
 }
 
 void fm6_init(fm6_t *fm)
@@ -142,6 +150,9 @@ void fm6_init(fm6_t *fm)
     fm6_build_effective_patch(fm);
     fm6_part_clock_init(&fm->clock, fm->effective_patch, FM6_LFO_DELTA,
                         FM6_LFO_UNIT, SINE);
+    x0x_lfo_init(&fm->mod_lfo, 64u, 0u, X0X_LFO_SINE,
+                 X0X_LFO_PITCH, 0u);
+    fm->mod_lfo_value = x0x_lfo_value(&fm->mod_lfo);
     for (i = 0; i < FM6_POLYPHONY; ++i)
         fm->voice[i].note = 0xffu;
 }
@@ -154,6 +165,13 @@ void fm6_edit_set(fm6_t *fm, uint32_t index, int32_t value)
         return;
     fm->edit[index] = (int8_t)fm6_clamp(value, lo[index], hi[index]);
     fm->edit_dirty = 1;
+}
+
+void fm6_mod_lfo_set(fm6_t *fm, uint8_t rate, uint8_t depth,
+                     uint8_t waveform, uint8_t destination, uint8_t enabled)
+{
+    x0x_lfo_config(&fm->mod_lfo, rate, depth, waveform, destination, enabled);
+    fm->mod_lfo_value = x0x_lfo_value(&fm->mod_lfo);
 }
 
 void fm6_patch_set(fm6_t *fm, const uint8_t patch[FM6_FP_SIZE])
@@ -363,7 +381,13 @@ void fm6_render(fm6_t *fm, float *mono, uint32_t samples)
                                fm->effective_alg))
                 slot->live = 0;
         }
-        fm6_part_clock_advance(&fm->clock, span, SINE);
+        {
+            uint32_t part_remaining = fm6_part_clock_remaining(&fm->clock);
+            x0x_lfo_advance(&fm->mod_lfo, span);
+            fm6_part_clock_advance(&fm->clock, span, SINE);
+            if (span == part_remaining)
+                fm->mod_lfo_value = x0x_lfo_value(&fm->mod_lfo);
+        }
         done += span;
     }
 }
