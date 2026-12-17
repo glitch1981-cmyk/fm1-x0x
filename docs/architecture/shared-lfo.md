@@ -20,13 +20,13 @@ Keep the first version deliberately small:
 - Destination: instrument-specific Pitch or Timbre adapter
 - Enable/disable
 
-The generic DSP utility must not know about instruments, UI, project storage, sequencer or FX. Instrument adapters map the bipolar LFO value to valid native parameters and clamp it to safe ranges.
+The generic DSP utility must not know about instruments, UI, project storage, sequencer or FX. Each instrument has its own settings/state instance using the same simplified implementation; Rate, Depth, Waveform, Destination and Enable are independently configurable per instrument. Instrument adapters map the bipolar LFO value to valid native parameters and clamp it to safe ranges.
 
-Do not add a modulation matrix, key-sync, delay, tempo sync or additional waveforms in this shared layer. The original Felucca FM6 patch LFO remains intact and independent.
+Do not add a modulation matrix, key-sync, delay, tempo sync or additional waveforms in this shared layer. The original Felucca FM6 patch LFO is fully replaced by this simplified LFO. Do not retain it as a second modulation layer or expose its legacy LFO controls.
 
 ## Per-instrument ownership
 
-- FM6: one independent performance LFO state for the FM6 part. The native patch LFO continues to control its original pitch/amplitude sensitivity, delay, key-sync and six waveform modes.
+- FM6: one independent instance of the simplified shared LFO. Audit every original Felucca LFO code path and patch field; remove the legacy LFO implementation and route FM6 modulation through the shared LFO adapter. Preserve all non-LFO FM6 patch, operator, algorithm, envelope and voice behavior. Do not silently reinterpret legacy LFO fields as unrelated controls.
 - 303: independent LFO state for the 303 part. Its destination mapping must be derived from the existing 303 parameter/DSP contract; do not invent a parameter or alter the 303 oscillator/filter behavior when depth is zero.
 - TR-909: independent LFO state for the 909 part. Destination mapping must be audited against the actual per-voice parameter/DSP contract. Do not broadcast modulation to every drum voice unless the UI explicitly selects that voice or the design audit proves a part-wide target is musically and technically correct.
 
@@ -37,7 +37,7 @@ Use the existing X0X interface and the 303 pages as the interaction/layout refer
 - Keep navigation, labels, four encoder parameter cells, and on-screen hints consistent with the 303 workflow.
 - Provide a common LFO page/interaction pattern for each instrument.
 - The page must clearly identify the selected instrument, destination and current values.
-- Keep FM6's original Felucca LFO page distinct from the new shared modulation LFO.
+- Provide one simplified LFO page for FM6 using the same control model as 303 and 909. Remove the obsolete native FM6 LFO page/controls; do not present two LFOs.
 - Preserve the established short LFO press behavior for MIX; use a discoverable navigation path for the LFO page rather than an undocumented gesture being the only way to reach it.
 - Do not change the existing 303 or 909 pages' control meanings.
 
@@ -49,7 +49,7 @@ Use the existing X0X interface and the 303 pages as the interaction/layout refer
 4. Apply modulation through the instrument's audio-side command/update boundary; UI code must not write DSP state directly.
 5. Persist each instrument's own LFO settings with backward-compatible defaults and migration tests.
 6. Do not couple LFO state to the FX bus. FX may share UI conventions but not modulation runtime state or audio routing.
-7. Keep the FM6 native patch LFO and its stored patch bytes unchanged.
+7. Remove the original FM6 LFO implementation and obsolete LFO patch controls/fields after auditing all references. Define backward-compatible handling for old project/patch data so non-LFO FM6 settings remain intact and legacy LFO bytes are safely ignored or migrated.
 8. Measure RAM, DSP pool and CPU after every integration. The last verified target report had only 512 bytes of static RAM free, so any added state must be justified and measured; no unbounded/static buffers.
 
 ## Required tests
@@ -59,7 +59,7 @@ Use the existing X0X interface and the 303 pages as the interaction/layout refer
 - Disabled and Depth=0 are exact no-ops in each instrument's audio path.
 - Destination bounds and no mutation of stored source patches/parameters.
 - Existing 303 and TR-909 golden-render/reference suites remain unchanged and green.
-- FM6 reference comparison remains independent; shared LFO disabled must preserve the baseline sample-for-sample.
+- FM6 reference comparison remains independent; with the shared LFO disabled or Depth=0, FM6 must match the intended baseline with the legacy LFO contribution neutralized. Document any unavoidable difference from patches that previously relied on the legacy LFO.
 - Project save/load and legacy migration for each instrument's settings.
 - Target RAM, DSP-pool and CPU measurements with all three LFO instances active.
 
@@ -77,7 +77,7 @@ Use the existing X0X interface and the 303 pages as the interaction/layout refer
 
 - No single global LFO signal shared by all instruments.
 - No automatic broadcast to all 909 voices.
-- No replacement of the original FM6 patch LFO.
+- No parallel legacy/native FM6 LFO alongside the simplified shared LFO.
 - No changes to FX algorithms or routing.
 - No 303/909 sound redesign.
 - No reduction of FM6 polyphony or sequencer chord capacity.
@@ -87,7 +87,7 @@ Use the existing X0X interface and the 303 pages as the interaction/layout refer
 
 - Generic reusable LFO primitive exists in `firmware/src/dsp/lfo.h`.
 - FM6 is the only connected consumer at present. Its independent state is embedded in the FM6 engine object and controlled through the audio command queue.
-- FM6 has a separate MOD LFO UI page. The original Felucca patch LFO is retained.
+- FM6 has a separate MOD LFO UI page. The legacy Felucca patch LFO is still present in the current code and has not yet been removed; replacement is the accepted next implementation task.
 - 303 and TR-909 are **not yet connected** to the shared LFO.
 - The UI has not yet been fully aligned across all instruments to the 303 interaction model.
 - Physical FM-1 audition has not been performed for this shared-LFO integration.
