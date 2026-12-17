@@ -68,3 +68,10 @@ Architecture decision recorded. This document does not claim that the shared mod
 - Depth=0 is tested sample-for-sample against a separate instance with the modulation layer absent. Pitch and Timbre are both tested to change output on an algorithm with active modulators. Chunked and contiguous rendering are compared.
 - Direct low-level voice/frame tests pass explicit zero offsets, preserving their reference assumptions.
 - Host DSP CI passed for commit `fd55dfd3ff623797e12c4fec4c4b4d9c5f591a36`. Emulator and firmware build/regression are still being checked. UI controls and device listening are not yet complete.
+## Validation update — 2026-12-17
+
+- Full firmware build and complete `tests/run_tests.sh` regression passed on source commit `fd55dfd3ff623797e12c4fec4c4b4d9c5f591a36`.
+- FM6 DSP host and FM-1 browser emulator workflow passed.
+- Target build: app image 359,428 B; RAM `.data + .bss` 97,788 / 98,304 B (516 B free); DSP pool 335,688 / 344,064 B (8,376 B free).
+- Flash package: 609,682 B, target identity `FM-1_900`, SHA-256 `171a5499c8a5ab5f34d1b3d59275ed309083ef48db36256a43507336d0e52e86`.
+- The LFO is still not exposed through project persistence/UI and has not been auditioned on physical FM-1 hardware. This package is a verified integration build, not proof of device-level sound quality.
