@@ -43,6 +43,19 @@ The checkpoint `a0ee2d8` is before the later dedicated 303 STEP page and the lat
 - No physical FM-1 test is claimed until the user tests the device.
 - Do not offer a flashable candidate until the separate FM6 golden-render, macro-control, audio-path, and memory/CPU gates pass.
 
+## Implementation update
+
+Scoped restoration was committed in `d3255e5e5ab7d54fbbb43661a5c15db95d944545`:
+
+- Removed the 303 STEP page and its cursor-only encoder editor.
+- PRESETS cursor movement and cursor synchronization now run only for FM6; 303/909 PRESETS again cues patterns.
+- Removed 303/909 step-key cursor side effects and both cursor frames.
+- Restored the 909 grid's original active-length rendering.
+- Restored the 303 roll's original active-length rendering.
+- Retained FM6 cursor, chord editor, and FM6-specific beyond-loop rendering.
+
+Regression test changes were committed in `11a42f166e0ab4ec64c24cc609fe4d4c52486084`. They assert that PRESETS and bank navigation on 909/303 do not move the FM6 cursor, while FM6 retains cursor movement, bank navigation, and playhead separation.
+
 ## Status
 
-Audit only. No 303/909 code has been restored yet. No code rollback or release build is represented by this document.
+Code restoration and test updates are committed on `work`. Tests have **not yet been executed** against these commits. The GitHub workflow lookup returned no run for the new commit; do not mark host/emulator/target validation as passed. No physical FM-1 test or flashable candidate is claimed.
