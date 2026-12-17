@@ -25,6 +25,7 @@ typedef struct {
 typedef struct {
     /* Main-loop patch publication; EDIT writes arrive through the audio ISR queue. */
     uint8_t patch_buf[2][FM6_FP_SIZE];
+    uint8_t patch[FM6_FP_SIZE];
     volatile uint8_t patch_pub;
     uint8_t patch_seen;
     int8_t edit[7];
