@@ -1647,6 +1647,7 @@ static void perf_restore(void)
     seq_chain(&seq, perf.ca, perf.cb);
     seq.bpm = perf.bpm;
     engine_apply_sound(&proj.sound);
+    sync_909_lfo_target();
     engine_motion_enable(1);
     engine_guard_enable(1);
 }
@@ -1833,6 +1834,7 @@ static void run_action(int act, int arg)
     case ACT_RESET:
         project_defaults();
         engine_apply_sound(&proj.sound);
+        sync_909_lfo_target();
         palette_set(proj.set.palette);
         mark_dirty();
         cc_snapshot();
@@ -5160,6 +5162,7 @@ void ui_init(void)
     for (i = 0; i < 4; i++)
         blit_hash[i] = 0;
     build_pages();
+    sync_909_lfo_target();
     undo_start();                                   /* the project as loaded is where undo stops */
     cc_snapshot();                                  /* (loaded: a controller's rings catch up) */
 }
