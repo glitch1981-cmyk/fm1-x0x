@@ -143,48 +143,36 @@ static void test_patch_publication(void)
 }
 
 
-static void test_independent_lfo_instances(void)
+static void test_legacy_patch_lfo_fields_are_ignored(void)
 {
     fm6_t a, b;
     uint8_t patch_a[FM6_FP_SIZE], patch_b[FM6_FP_SIZE];
-    float out[64];
-    uint32_t phase_a, phase_b;
+    float out_a[256], out_b[256];
+    uint32_t i;
+
+    fm6_default_patch_copy(patch_a);
+    for (i = 0; i < FM6_FP_SIZE; ++i)
+        patch_b[i] = patch_a[i];
+    /* These positions remain in the 155-byte DX7 patch ABI, but the legacy
+     * Felucca LFO controls no longer affect the FM6 runtime. */
+    patch_b[FM6_FP_LFS] = 99u;
+    patch_b[FM6_FP_LFD] = 0u;
+    patch_b[FM6_FP_LPMD] = 99u;
+    patch_b[FM6_FP_LAMD] = 99u;
+    patch_b[FM6_FP_LKS] = 1u;
+    patch_b[FM6_FP_LFW] = 5u;
+    patch_b[FM6_FP_LPMS] = 7u;
 
     fm6_init(&a);
     fm6_init(&b);
-    fm6_default_patch_copy(patch_a);
-    fm6_default_patch_copy(patch_b);
-
-    /* Different patch rates/waves belong to each FM6 part instance. */
-    patch_a[137] = 0;   /* LFS */
-    patch_a[138] = 99;  /* LFD: no delay */
-    patch_a[141] = 1;   /* LKS */
-    patch_a[142] = 4;   /* LFW: sine */
-    patch_b[137] = 99;
-    patch_b[138] = 99;
-    patch_b[141] = 1;
-    patch_b[142] = 5;   /* LFW: sample/hold */
     fm6_patch_set(&a, patch_a);
     fm6_patch_set(&b, patch_b);
-
-    fm6_note_on(&a, 60, 100);
-    fm6_note_on(&b, 48, 100);
-    assert(a.clock.lfo.delta != b.clock.lfo.delta);
-    assert(a.clock.lfo.wave == 4u);
-    assert(b.clock.lfo.wave == 5u);
-
-    phase_a = a.clock.lfo.phase;
-    phase_b = b.clock.lfo.phase;
-    fm6_render(&a, out, 64);
-    assert(a.clock.lfo.phase != phase_a);
-    assert(b.clock.lfo.phase == phase_b); /* rendering A cannot advance B */
-
-    fm6_render(&b, out, 32);
-    phase_b = b.clock.lfo.phase;
-    phase_a = a.clock.lfo.phase;
-    fm6_note_on(&b, 55, 100); /* B's key sync cannot reset A */
-    assert(a.clock.lfo.phase == phase_a);
-    assert(b.clock.lfo.phase != phase_b);
+    fm6_note_on(&a, 60u, 110u);
+    fm6_note_on(&b, 60u, 110u);
+    fm6_render(&a, out_a, 256u);
+    fm6_render(&b, out_b, 256u);
+    for (i = 0; i < 256u; ++i)
+        assert(out_a[i] == out_b[i]);
 }
 
 static void test_felucca_edit_macro_layer(void)
@@ -343,10 +331,10 @@ int main(void)
     test_upstream_voice_attack_ramp();
     test_retrigger_preserves_voice_state();
     test_patch_publication();
-    test_independent_lfo_instances();
+    test_legacy_patch_lfo_fields_are_ignored();
     test_felucca_edit_macro_layer();
     test_mod_lfo_zero_depth_is_exact_noop();
     test_mod_lfo_pitch_timbre_and_chunking();
-    puts("FM6 six-voice part, native and optional LFO, Pitch/Timbre, zero-depth identity and partitioning: ok");
+    puts("FM6 six-voice part, shared LFO Pitch/Timbre, legacy-field compatibility, zero-depth identity and partitioning: ok");
     return 0;
 }
