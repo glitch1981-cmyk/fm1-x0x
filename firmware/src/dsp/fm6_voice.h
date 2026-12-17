@@ -105,7 +105,8 @@ static inline void fm6_voice_prepare(fm6_voice_t *n, const uint8_t *patch,
                                      int32_t lfo_value, int32_t lfo_delay,
                                      int32_t logfreq, uint32_t alg,
                                      const int32_t dt[6], int32_t modlvl,
-                                     const fm6_voice_tables_t *tables)
+                                      int32_t lfo_pitch, int32_t lfo_timbre,
+                                      const fm6_voice_tables_t *tables)
 {
     uint32_t pmd = (uint32_t)(((patch[FM6_FP_LPMD] % 100u) * 165u) >> 6) *
                    (uint32_t)lfo_delay;
@@ -119,7 +120,7 @@ static inline void fm6_voice_prepare(fm6_voice_t *n, const uint8_t *patch,
     pmod = pmod < 0 ? -pmod : pmod;
     pitch_mod = fm6_penv_get(&n->penv, patch + FM6_FP_PR1,
                              patch + FM6_FP_PL1, tables->penv_unit) +
-                (senslfo < 0 ? -pmod : pmod);
+                (senslfo < 0 ? -pmod : pmod) + lfo_pitch;
     amod = (uint32_t)(((int64_t)amd * lfo_delay) >> 8);
     amod = (uint32_t)(((int64_t)amod * ((1 << 24) - lfo_value)) >> 24);
 
