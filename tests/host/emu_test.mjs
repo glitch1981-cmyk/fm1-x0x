@@ -114,6 +114,38 @@ tapButton(3); render(40);
 if (ex.web_test_fm6_mod_lfo_page())
   throw new Error("FM6 short LFO press did not return to MIX");
 
+// FM6 REC writes a polyphonic chord into the selected step while stopped.
+tapButton(4);                                      // return from MIX to FM6 PART
+ex.web_enc(2, 2); render(40);                      // choose a fresh step
+const recordStep = ex.web_test_fm6_selected_step();
+for (let slot = 0; slot < 6; slot++) {
+  if (ex.web_test_fm6_note(recordStep, slot) !== 0xff)
+    throw new Error("FM6 recording fixture step is not empty");
+}
+tapButton(11);                                    // REC on
+if (!ex.web_test_fm6_recording())
+  throw new Error("FM6 REC did not turn on");
+ex.web_keys((1 << 0) | (1 << 4)); render(60);      // two simultaneous keyboard notes
+ex.web_keys(0); render(30);
+if (ex.web_test_fm6_note(recordStep, 0) !== 41 || ex.web_test_fm6_note(recordStep, 1) !== 45)
+  throw new Error("FM6 REC did not write a two-note chord into one step");
+// Replaying an existing pitch must reuse its slot, not create a duplicate.
+ex.web_keys(1 << 0); render(40); ex.web_keys(0); render(30);
+ex.web_keys(1 << 7); render(40); ex.web_keys(0); render(30);
+if (ex.web_test_fm6_note(recordStep, 0) !== 41 || ex.web_test_fm6_note(recordStep, 1) !== 45 ||
+    ex.web_test_fm6_note(recordStep, 2) !== 48)
+  throw new Error("FM6 duplicate-note handling damaged chord slots");
+// Fill the remaining four-note capacity without disturbing earlier notes.
+for (const k of [8, 9, 10]) { ex.web_keys(1 << k); render(40); ex.web_keys(0); render(30); }
+if ([0, 1, 2, 3, 4, 5].some((slot) => ex.web_test_fm6_note(recordStep, slot) === 0xff))
+  throw new Error("FM6 REC did not fill all six chord slots");
+const recordMeta = ex.web_test_fm6_meta(recordStep);
+if ((recordMeta & 0xff) !== 100 || ((recordMeta >> 8) & 0xff) !== 192)
+  throw new Error("FM6 REC changed default velocity or gate unexpectedly");
+tapButton(11);                                    // REC off
+if (ex.web_test_fm6_recording())
+  throw new Error("FM6 REC did not turn off");
+
 const fb = new Uint16Array(mem.buffer, ex.web_fb(), 240 * 240);
 const drawn = fb.some((p) => p !== 0), lit = ex.web_lit_keys() !== 0;
 console.log(`emu: ${n} samples, peak ${peak.toFixed(3)}, max diff from the host ${diff.toExponential(2)}, screen ${drawn}, lights ${lit || chordKeyLit}`);
