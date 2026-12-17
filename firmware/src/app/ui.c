@@ -228,7 +228,7 @@ static const char *const LIGHTS_N[] = {"OFF", "ON", "KEYS"};   /* ON: the keys, 
 static const x0x_param_t FM6_NOTE_P = {"NOTE", 127, 60, 0};
 static const x0x_param_t FM6_VEL_P = {"VELOCITY", 127, 100, 0};
 static const x0x_param_t FM6_GATE_P = {"GATE", 255, 192, 0};
-static const x0x_param_t FM6_FACTORY_P = {"FACTORY", 7, 0, 0};
+static const x0x_param_t FM6_FACTORY_P = {"SLOT", 8, 8, 0};
 static const x0x_param_t FM6_EDIT_P[7] = {
     {"ALG", 32, 0, 0}, {"FB", 14, 7, 0}, {"MLVL", 127, 64, 0},
     {"MRAT", 32, 16, 0}, {"MEG", 127, 64, 0}, {"VMOD", 14, 7, 0},
@@ -399,7 +399,7 @@ static int pref_get(pref_t r)
         static const int8_t offset[7] = {0, 7, 64, 16, 64, 7, 0};
         return r.c < 7 ? (int)proj.sound.fm6_edit[r.c] + offset[r.c] : 0;
     }
-    case R_FM6_FACTORY: return ui.fm6_factory;
+    case R_FM6_FACTORY: return proj.sound.fm6_slot;
     case R_GEN: {
         const tb3po_cfg_t *g = &p->bass[r.a].gen;
         switch (r.c) {
@@ -475,7 +475,7 @@ static void pref_set(pref_t r, int v)
     case R_FM6_NOTE: p->fm6.step[ui.fm6_step].note[ui.fm6_slot] = (uint8_t)v; ui.step_edited = 1; break;
     case R_FM6_VEL: p->fm6.step[ui.fm6_step].velocity = (uint8_t)v; ui.step_edited = 1; break;
     case R_FM6_GATE: p->fm6.step[ui.fm6_step].gate = (uint8_t)v; ui.step_edited = 1; break;
-    case R_FM6_FACTORY: ui.fm6_factory = (uint8_t)v; project_fm6_factory(v); break;
+    case R_FM6_FACTORY: if (project_fm6_factory(v)) ui.fm6_factory = (uint8_t)v; break;
     case R_FM6_PATCH: proj.sound.fm6_patch[r.c] = (uint8_t)v; project_fm6_patch_set(proj.sound.fm6_patch); break;
     case R_FM6_EDIT: {
         static const int8_t offset[7] = {0, 7, 64, 16, 64, 7, 0};
