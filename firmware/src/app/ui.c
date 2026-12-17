@@ -4300,7 +4300,7 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         return ui.gen_stale[bidx()] ? C_WHITE : C_AMB;
     } else if (is_drum()) {
         *a = "BLACK: TRACK";
-        *b = "WHITE: STEP  ENV+WHITE: ACC";
+        *b = "WHITE: STEP";
         *c = "HOME+BLK: MUTE";
     } else if (ui.view == V_SEQ && is_303() && cur_page() == 2) {
         *a = "PRESETS: STEP CURSOR";
