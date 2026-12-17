@@ -122,6 +122,12 @@ static song_t *song(void) { return &proj.arr.song; }
 static int is_303(void) { return ui.part == PART_303; }
 static int is_fm6(void) { return ui.part == PART_FM6; }
 static int is_drum(void) { return ui.part == PART_909; }
+static void sync_909_lfo_target(void)
+{
+    engine_lfo_set(PART_909, ui.sel[PART_909], proj.sound.d909_lfo_rate,
+                   proj.sound.d909_lfo_depth, proj.sound.d909_lfo_wave,
+                   proj.sound.d909_lfo_dest);
+}
 static int bidx(void) { return 0; }
 static int cursor_len(void)
 {
@@ -2111,6 +2117,7 @@ static void drum_key(int v, int down)
     if (!down)
         return;
     ui.sel[k] = (uint8_t)v;
+    if (k == PART_909) sync_909_lfo_target();
     build_pages();
     refresh_list();
     /* KEY SOUND STOPPED (the default): while the pattern plays a black key only selects its track,
@@ -2611,6 +2618,7 @@ static void key_event(int k, int down)
         if (down) {
             int km = drum_mix_page();
             ui.sel[km] = (uint8_t)bl;
+            if (km == PART_909) sync_909_lfo_target();
             if (proj.set.keysound || !seq.playing)
                 engine_drum(km, bl, 0.75f);
             build_pages();
@@ -3005,6 +3013,7 @@ static void input(void)
         } else {
             int p = ui.part + (e > 0 ? 1 : -1);
             ui.part = (uint8_t)(p < 0 ? 0 : p >= NPARTS ? NPARTS - 1 : p);
+            if (is_drum()) sync_909_lfo_target();
             if (ui.view == V_GEN && !is_303())         /* TB-3PO is a 303's */
                 set_view(V_PART);
             
