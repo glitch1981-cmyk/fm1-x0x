@@ -49,7 +49,17 @@ Baseline from the last verified target report:
 - Static RAM: 97,792 / 98,304 bytes (512 bytes free).
 - DSP pool: 335,692 / 344,064 bytes.
 
-The native 100-entry LFO delta table and its generator constants were removed from `tools/gen_fm6_tables.py`; the generated table test now expects only the remaining FM6 tables. This removes 400 bytes of generated lookup data before any linker effects. The part-clock state and native LFO calculation code were also removed. Exact target RAM/Flash/DSP-pool savings remain unmeasured until the AC79 workflow completes.
+The native 100-entry LFO delta table and its generator constants were removed from `tools/gen_fm6_tables.py`; this removes 400 bytes of generated lookup data. The part-clock state and native LFO calculation code were also removed.
+
+Verified AC79 build, run `50138758707` (success):
+- Firmware image: 359,128 bytes, down from 360,748 bytes (-1,620 bytes).
+- Static RAM `.data + .bss`: 97,792 / 98,304 bytes (unchanged).
+- DSP pool: 335,656 / 344,064 bytes, down from 335,692 bytes (-36 bytes).
+- Host `sizeof(fm6_t)`: 3,104 bytes, down from 3,140 bytes (-36 bytes).
+- `x0x.fwsc`: 609,682 bytes; SHA-256 `429870fe632d955fd7110ff874a86175d57ddde28f79caf6078934efb1c376ce`.
+- Host tests, full `tests/run_tests.sh`, FM6 integration/persistence scenarios and emulator UI/audio comparison all passed. Emulator reference: 168,021 samples, peak 0.261, max host difference 3.05e-5, screen and LEDs true.
+
+No physical FM-1 test has been performed. The upstream Felucca FM6 golden-render comparison remains open.
 
 ## Safe implementation sequence
 
@@ -64,4 +74,4 @@ The native 100-entry LFO delta table and its generator constants were removed fr
 
 ## Audit conclusion
 
-The old FM6 native LFO runtime, part clock, lookup table, UI page and dedicated host tests have been removed. The simplified shared LFO is now the sole FM6 LFO. The original 155-byte patch ABI is retained, with legacy LFO byte positions reserved and ignored. Automated validation is running; target memory savings and FM6 reference equivalence are not yet confirmed.
+The old FM6 native LFO runtime, part clock, lookup table, UI page and dedicated host tests have been removed. The simplified shared LFO is now the sole FM6 LFO, with Pitch, Timbre and Amp destinations; Amp retains operator AMS sensitivity. The original 155-byte patch ABI is retained, with legacy patch-level LFO byte positions reserved and ignored. Host tests, emulator checks, full firmware test suite, AC79 build and package attestation pass. Verified savings: 1,620 bytes firmware image, 36 bytes DSP pool/FM6 state, plus the 400-byte generated table removal. Static `.data + .bss` is unchanged. Physical FM-1 acceptance and upstream FM6 reference audio comparison remain open.
