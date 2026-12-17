@@ -81,6 +81,24 @@ ex.web_enc(6, 1); render(40);                       // K4: slide
 step303 = ex.web_test_bass_step();
 if (!((step303 >> 8) & 8))
   throw new Error("303 STEP page did not set slide");
+ex.web_enc(1, 1); render(40);                       // select FM6
+ex.web_enc(2, -64); render(40);
+ex.web_enc(2, 5); render(40);
+tapkey(5);                                         // create the chord note at cursor step 6
+tapButton(9);                                      // SEQUENCE -> CHORD
+const beforeFm6 = ex.web_test_fm6_step();
+ex.web_enc(3, 1); render(40);                      // K1: note
+let stepFm6 = ex.web_test_fm6_step();
+if ((stepFm6 & 0xff) === 0xff || (stepFm6 & 0xff) === (beforeFm6 & 0xff))
+  throw new Error("FM6 CHORD page did not edit the cursor note");
+ex.web_enc(4, 1); render(40);                      // K2: velocity
+stepFm6 = ex.web_test_fm6_step();
+if (((stepFm6 >> 8) & 0xff) === ((beforeFm6 >> 8) & 0xff))
+  throw new Error("FM6 CHORD page did not edit velocity");
+ex.web_enc(5, 1); render(40);                      // K3: gate
+stepFm6 = ex.web_test_fm6_step();
+if (((stepFm6 >> 16) & 0xff) === ((beforeFm6 >> 16) & 0xff))
+  throw new Error("FM6 CHORD page did not edit gate");
 const fb = new Uint16Array(mem.buffer, ex.web_fb(), 240 * 240);
 const drawn = fb.some((p) => p !== 0), lit = ex.web_lit_keys() !== 0;
 console.log(`emu: ${n} samples, peak ${peak.toFixed(3)}, max diff from the host ${diff.toExponential(2)}, screen ${drawn}, lights ${lit}`);
