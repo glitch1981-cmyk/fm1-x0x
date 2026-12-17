@@ -10,22 +10,22 @@ Use one small reusable LFO implementation for FM6, the remaining 303 and TR-909.
 
 The replacement must preserve FM6's six-voice synthesis, algorithms, operator envelopes, pitch envelope, feedback, patch selection and all non-LFO patch data.
 
-## Source audit (current branch before code changes)
+## Source audit and implementation result
 
 ### Runtime state and timing
 
-- `firmware/src/dsp/fm6.h` embeds both `fm6_part_clock_t clock` and the new `x0x_lfo_t mod_lfo` plus `mod_lfo_value` in `fm6_t`.
-- `firmware/src/dsp/fm6_part_clock.h` wraps the legacy Felucca LFO and advances it on a 32-sample part-wide clock.
-- `firmware/src/dsp/fm6.c` initializes/resets the legacy clock during init and patch sync, splits rendering at its frame boundary, advances it, and resets it on note-on. The shared LFO is separately advanced and applied to Pitch or Timbre in `fm6_begin_voice_frame()`.
-- `firmware/src/dsp/fm6_lfo.h` contains the legacy reset/sample/delay/key-sync implementation.
-- `firmware/src/dsp/lfo.h` contains the reusable simplified LFO implementation already used by FM6 as an additive layer.
+- `firmware/src/dsp/fm6.h` no longer embeds `fm6_part_clock_t`; it retains only the reusable `x0x_lfo_t mod_lfo` plus `mod_lfo_value`.
+- `firmware/src/dsp/fm6_part_clock.h` was deleted; the old 32-sample part-wide LFO clock is gone.
+- `firmware/src/dsp/fm6.c` no longer initializes, resets, advances or schedules around the legacy clock. The simplified LFO is the sole FM6 LFO and is applied to Pitch or Timbre in `fm6_begin_voice_frame()`.
+- `firmware/src/dsp/fm6_lfo.h` was deleted, including the old reset/sample/delay/key-sync implementation.
+- `firmware/src/dsp/lfo.h` remains the reusable simplified LFO implementation and is now FM6's only LFO.
 
 ### Synthesis coupling
 
-- `firmware/src/dsp/fm6_voice.h::fm6_voice_prepare()` currently receives legacy `lfo_value/lfo_delay` and calculates native pitch modulation from patch LPMD/LPMS and amplitude modulation from LAMD. These calculations must be removed from the FM6 voice preparation path.
+- `firmware/src/dsp/fm6_voice.h::fm6_voice_prepare()` no longer receives legacy LFO values and no longer calculates legacy pitch or amplitude modulation. Pitch envelope, operator envelopes and operator AMS parameter storage remain intact; only the old LFO-driven AMS contribution is removed.
 - The simplified LFO adapter currently supplies additive pitch or modulator-timbre offsets. That adapter remains the only LFO route after replacement.
 - Operator amplitude sensitivity (AMS), operator envelopes, pitch envelope, fixed/ratio frequency calculation, algorithm routing, feedback and voice allocation are separate synthesis features and must remain unchanged.
-- The 155-byte DX7/Felucca patch layout in `fm6_pitch.h` includes legacy LFO byte positions (LFS, LFD, LPMD, LAMD, LKS, LFW, LPMS). Keep the external 155-byte patch layout and bytes intact for factory/user patch compatibility, but treat these legacy fields as reserved/ignored by the new runtime. Do not shrink or shift the patch format.
+- The 155-byte DX7/Felucca patch layout in `fm6_pitch.h` includes legacy LFO byte positions (LFS, LFD, LPMD, LAMD, LKS, LFW, LPMS). The external 155-byte patch layout and bytes remain intact for factory/user patch compatibility; these legacy fields are reserved/ignored by the new runtime. The UI now marks them reserved and does not expose them as controls.
 
 ### UI and project settings
 
@@ -36,7 +36,7 @@ The replacement must preserve FM6's six-voice synthesis, algorithms, operator en
 
 ### Tests and cleanup targets
 
-- `tests/host/fm6_lfo_test.c` and `tests/host/fm6_part_clock_test.c` exercise the legacy implementation and should be removed/replaced with tests proving there is no legacy clock dependency.
+- `tests/host/fm6_lfo_test.c` and `tests/host/fm6_part_clock_test.c` were deleted. The FM6 engine test now verifies that changing legacy LFO bytes in an otherwise identical 155-byte patch does not change rendered samples.
 - `tests/host/lfo_test.c` already covers the reusable LFO's rate, phase, waveforms, bounds, depth/disable, independent instances and chunk invariance.
 - FM6 voice/frame/render tests must be updated only for the changed function contract, then run unchanged synthesis regression assertions.
 - Search all code, generated patch tools, UI tests, test harnesses and build manifests for legacy symbols before deleting `fm6_lfo.h` and `fm6_part_clock.h`.
@@ -49,7 +49,7 @@ Baseline from the last verified target report:
 - Static RAM: 97,792 / 98,304 bytes (512 bytes free).
 - DSP pool: 335,692 / 344,064 bytes.
 
-No target build or post-change memory measurement has been performed as part of this audit.
+The native 100-entry LFO delta table and its generator constants were removed from `tools/gen_fm6_tables.py`; the generated table test now expects only the remaining FM6 tables. This removes 400 bytes of generated lookup data before any linker effects. The part-clock state and native LFO calculation code were also removed. Exact target RAM/Flash/DSP-pool savings remain unmeasured until the AC79 workflow completes.
 
 ## Safe implementation sequence
 
@@ -64,4 +64,4 @@ No target build or post-change memory measurement has been performed as part of 
 
 ## Audit conclusion
 
-The old and simplified FM6 LFOs are currently both present and active as separate paths. The clean replacement is technically well scoped: remove the old part-clock/LFO runtime and its UI controls, preserve the patch byte layout for compatibility, and retain the existing simplified LFO adapter. Code changes and verification are still pending.
+The old FM6 native LFO runtime, part clock, lookup table, UI page and dedicated host tests have been removed. The simplified shared LFO is now the sole FM6 LFO. The original 155-byte patch ABI is retained, with legacy LFO byte positions reserved and ignored. Automated validation is running; target memory savings and FM6 reference equivalence are not yet confirmed.
