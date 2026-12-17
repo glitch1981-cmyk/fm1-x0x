@@ -101,6 +101,17 @@ ex.web_enc(5, 1); render(40);                      // K3: gate
 stepFm6 = ex.web_test_fm6_step();
 if (((stepFm6 >> 16) & 0xff) === ((beforeFm6 >> 16) & 0xff))
   throw new Error("FM6 CHORD page did not edit gate");
+// The printed LFO button must land on FM6's dedicated part-shared LFO page.
+tapButton(3); render(40);
+if (!ex.web_test_fm6_mod_lfo_page())
+  throw new Error("FM6 LFO button did not open the MOD LFO page");
+tapButton(3); render(40);
+if (ex.web_test_fm6_mod_lfo_page())
+  throw new Error("FM6 LFO button did not provide the documented MIX shortcut");
+tapButton(3); render(40);
+if (!ex.web_test_fm6_mod_lfo_page())
+  throw new Error("FM6 LFO page could not be reopened from MIX");
+
 const fb = new Uint16Array(mem.buffer, ex.web_fb(), 240 * 240);
 const drawn = fb.some((p) => p !== 0), lit = ex.web_lit_keys() !== 0;
 console.log(`emu: ${n} samples, peak ${peak.toFixed(3)}, max diff from the host ${diff.toExponential(2)}, screen ${drawn}, lights ${lit || chordKeyLit}`);
