@@ -43,6 +43,8 @@ for token in (
     "#define MIX_PARTS NPARTS",
     "uint8_t fm6_patch[155];",
     "int8_t fm6_edit[7];",
+    "uint8_t fm6_own_patch[155];",
+    "uint8_t fm6_slot;",
     "void engine_fm6_edit_set(int index, int value);",
 ):
     assert token in header, f"engine API/profiler declaration missing: {token}"
@@ -58,6 +60,10 @@ for token in ("fire_fm6", "fm6_release", "gate falls"):
     assert token in seq_source, f"sequencer FM6 behavior missing: {token}"
 assert "sound_obj_fits" in project, "project sound object must fit the persistent object limit"
 assert "project_fm6_factory" in project and "project_fm6_patch_set" in project
+for token in ("dst->fm6_own_patch[i] = dst->fm6_patch[i]", "dst->fm6_slot = 8u", "proj.sound.fm6_slot == 8u", "index == 8", "index < 8"):
+    assert token in project, f"SLOT/OWN project behavior missing: {token}"
+assert '{"SLOT", 8, 8, 0}' in ui, "FM6 selector must expose F1..F8 and OWN only"
+assert "case R_FM6_FACTORY: return proj.sound.fm6_slot;" in ui
 assert "static int load_sound(sound_t *dst)" in project, "sound load must accept prior FM6 payloads"
 assert "__builtin_offsetof(sound_t, fm6_edit)" in project, "sound migration boundary must precede appended EDIT state"
 for token in ('R_FM6_EDIT', '"EDIT"', '"EDIT 2"', 'engine_fm6_edit_set(r.c, raw)'):
