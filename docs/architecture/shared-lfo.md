@@ -87,3 +87,8 @@ The earlier status above records the state before the FM6 application integratio
 - UI changes publish a complete configuration through `C_FLFO` in the audio command queue; the audio-side consumer calls `fm6_mod_lfo_set()`. The UI does not write DSP state directly.
 - `tests/host/fm6_engine_wiring_test.py` now guards the queue, UI, sound fields and legacy migration seams.
 - Automated compilation/regression for these latest integration commits and physical FM-1 audition are not yet confirmed. The feature must not be described as validated until the full host tests, target build, memory report and emulator workflow pass.
+
+
+## 2026-12-17 — CI status after UI wiring
+
+The corrected MOD LFO UI getter/setter and the full host/emulator workflow passed on `693d60b226d7feac4627ec1f90ae47d469695561` (Actions run `50077678690`; both `host` and `emulator-ui` jobs successful). The host job ran the static engine-wiring guard; the emulator job built the browser emulator and passed its reference test. The firmware build-and-attest workflow for that commit (run `50077679421`) was cancelled before jobs started. The later HEAD `12757c4657a6718070230ae311bead188bce186e` contains documentation-only changes and has no Actions run. Therefore target compilation, RAM/POOL measurements, package generation and physical FM-1 validation remain unverified. Do not publish the earlier DSP-only `.fwsc` as the integrated build.
