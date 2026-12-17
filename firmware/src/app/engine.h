@@ -42,7 +42,7 @@ typedef struct {
     uint8_t fm6_lfo_rate;                 /* optional additive LFO: 0..127, default 64 */
     uint8_t fm6_lfo_depth;                /* 0..127; zero is an exact DSP no-op */
     uint8_t fm6_lfo_wave;                 /* 0 sine, 1 triangle, 2 square */
-    uint8_t fm6_lfo_dest;                 /* 0 pitch, 1 timbre */
+    uint8_t fm6_lfo_dest;                 /* 0 pitch, 1 timbre, 2 amp */
 } sound_t;
 
 extern seq_t seq;                      /* the sequencer (its pattern pointer is the project's) */
