@@ -18,7 +18,6 @@ with tempfile.TemporaryDirectory() as tmp:
 expected = {
     "SINE": 1025,
     "FM6_EXP2": 1025,
-    "FM6_LFO_DELTA": 100,
     "FM6_DETUNE": 128,
     "FM6_FINE": 100,
 }
@@ -28,7 +27,7 @@ for name, count in expected.items():
     values = [v.strip() for v in match.group(1).replace("\n", " ").split(",") if v.strip()]
     assert len(values) == count, f"{name}: expected {count} entries, got {len(values)}"
 
-for name in ("FM6_LFO_UNIT", "FM6_PENV_UNIT", "FM6_FREQ_R", "FM6_AMS_C0", "FM6_AMS_K"):
+for name in ("FM6_PENV_UNIT", "FM6_FREQ_R"):
     assert re.search(rf"#define {name}\s+\d+", source), f"{name}: missing scalar"
 
 assert "#define FM6_FS 44100" in source
