@@ -140,7 +140,7 @@ static inline void fm6_voice_prepare(fm6_voice_t *n, const uint8_t *patch,
                                 ((uint64_t)pt << 4)) >> 28);
         }
         if (!((carriers >> k) & 1u))
-            level += modlvl;
+            level += modlvl + lfo_timbre;
         n->op[k].level_in = level < 0 ? 0 :
                             level > (17 << 24) ? 17 << 24 : level;
     }
