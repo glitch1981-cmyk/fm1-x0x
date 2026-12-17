@@ -56,7 +56,7 @@ Target FM6 LFO should stay small and practical:
 
 Do not add a complex modulation matrix, multiple routing pages, key-sync modes, delay controls, or extra LFO variants unless a later listening test demonstrates a clear need. Preserve the core FM6 patch and synthesis behavior; simplify only the LFO control/routing layer. Keep the default sound stable when LFO depth is zero.
 
-The current adapter still initializes its part clock with a fixed `SINE` source. Implementation and tests for the simplified LFO remain outstanding; no parity or completion claim is made yet.
+The legacy part clock and native Felucca LFO have since been removed. The simplified shared LFO is the sole FM6 LFO; the implementation and resource measurements are documented in `docs/audits/2026-12-17-fm6-lfo-replacement-audit.md`. FM6 reference-render parity remains open.
 
 ## Audio-path investigation
 
@@ -72,10 +72,9 @@ The FM6 adapter currently has its own per-voice amp ramp, DC blocker and `FM6_OU
 
 ## Required next work
 
-1. Complete verification of the 155-byte patch mapping and implement the approved shared LFO utility with independent per-instrument state; connect FM6 first (Rate, Depth, Sine/Triangle/Square, Pitch/Timbre). Do not port the full modulation matrix solely for parity; prove disabled/Depth=0 leaves the patch sound unchanged.
-3. Compare the X0X renderer against pinned Felucca reference renders at identical patch, note, velocity, sample rate and event timing. Include one voice, six-voice chords, retrigger, release, algorithm/feedback extremes, fixed/ratio operators and LFO variants.
-4. Measure target CPU, RAM and clipping/peak headroom with FM6 alone and with 303 + 909 playing.
-5. Keep the 303 and TR-909 paths frozen. Any shared integration changes must be guarded and covered by existing regression suites.
+1. Finish the pinned Felucca-vs-X0X FM6 cross-render comparison with the legacy LFO neutralized, using identical patch, note, velocity, sample rate and event timing.
+2. Measure target CPU, RAM and clipping/peak headroom with FM6, 303 and TR-909 LFO consumers active together.
+3. Keep the 303 and TR-909 native sound paths unchanged; shared-LFO changes must preserve their golden DSP renders at Depth=0.
 
 ## Current validation boundary
 
@@ -116,3 +115,8 @@ The current X0X host suite has focused tests for the extracted operator/core beh
 5. Run the existing X0X regression suite and target build after any correction. Physical FM-1 validation remains a separate required gate.
 
 No parity fix is claimed by this audit update. The next code change must be driven by the cross-render report, not by visual inspection of constants.
+
+
+## Shared LFO status correction (2026-12-17)
+
+The FM6-only implementation milestone is complete, and the shared LFO has since also been connected to the remaining 303 and TR-909. The older statements in this document that 303/909 are not connected, or that the 303/909 paths are merely frozen pending connection, are superseded by `docs/audits/2026-12-17-lfo-303-909-destination-audit.md`. The 303/909 consumers have instrument-level tests and their zero-depth behavior is checked against native output. A successful AC79 build/resource report for the combined three-consumer state is still required; the matching build workflow run was cancelled. Physical FM-1 validation and FM6 upstream reference-render comparison remain open.
