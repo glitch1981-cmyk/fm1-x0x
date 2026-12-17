@@ -3507,7 +3507,7 @@ static void draw_303(int band, int gen)
     uint32_t lmarks = gen ? 0 : lock_marks(-1, -1, ui.spage * 16);
     char t[40], *q = t;
     (void)gen;
-    for (c = 0; c < bp->len && c < NSTEPS; c++)
+    for (c = 0; c < NSTEPS; c++)
         if (bstep_gate(&bp->step[c]) != G_REST) {
             if (bp->step[c].note < lo)
                 lo = bp->step[c].note;
@@ -3528,30 +3528,33 @@ static void draw_303(int band, int gen)
             cv_text(1, y - 4, &FONT_XS, t, C_DIM);
         }
     for (c = 0; c < 16; c++) {
-        int s = step_of(c), x = col_x(c), g;
+        int s = step_of(c), x = col_x(c), g, active = s < (bp->len ? bp->len : 16);
         const bstep_t *st = &bp->step[s < NSTEPS ? s : 0];
-        if (s >= bp->len) {
+        g = bstep_gate(st);
+        if (!active && g == G_REST) {
             cv_rect(x + 5, ROLL_BOT + 4 - o, 2, 2, C_LINE);
             continue;
         }
-        g = bstep_gate(st);
         if (s == ph)
             cv_rect(x, ROLL_TOP - 4 - o, 12, ROLL_BOT - ROLL_TOP + 10, dim(col, 2));
         if (g != G_REST) {
-            int hn = held_note_of(bp, s), y = note_y(hn, lo, hi) - o;
-            uint16_t fc = s == ui.held_step ? C_WHITE : (st->flags & BS_ACCENT) ? col : dim(col, 9);
+            int hn = active ? held_note_of(bp, s) : st->note, y = note_y(hn, lo, hi) - o;
+            uint16_t fc = !active ? dim(col, 4) : s == ui.held_step ? C_WHITE :
+                          (st->flags & BS_ACCENT) ? col : dim(col, 9);
             box(x, y, 12, 5, fc);
             if ((lmarks >> c) & 1u)                  /* the step's own values (p-locks): a notch */
                 cv_rect(x + 5, y - 3, 2, 2, C_WHITE);
             if (g == G_TIE && c > 0)                 /* a tie: one brick with the note it holds */
                 cv_rect(col_x(c - 1) + 6, y, x - col_x(c - 1), 5, fc);
-            if ((st->flags & BS_SLIDE) && c < 15) {
+            if ((st->flags & BS_SLIDE) && c < 15 && active) {
                 int nx = s + 1 < bp->len ? s + 1 : 0, ny = note_y(bp->step[nx].note, lo, hi) - o;
                 cv_line(x + 11, y + 2, x + 14, ny + 2, C_WHITE);
             }
         }
-        rbox(x + 1, 101 - o, 10, 4, 2, g && (st->flags & BS_ACCENT) ? C_WHITE : C_LINE);   /* its accent, its slide */
-        rbox(x + 1, 113 - o, 10, 4, 2, g && (st->flags & BS_SLIDE) ? col : C_LINE);
+        rbox(x + 1, 101 - o, 10, 4, 2,
+             g && (st->flags & BS_ACCENT) ? (active ? C_WHITE : C_DIM) : C_LINE);
+        rbox(x + 1, 113 - o, 10, 4, 2,
+             g && (st->flags & BS_SLIDE) ? (active ? col : dim(col, 4)) : C_LINE);
     }
     if (ui.cursor / 16u == ui.spage) {
         int x = col_x(ui.cursor % 16u);
