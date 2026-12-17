@@ -8,10 +8,6 @@
 #define X0X_FM6_VOICE_FRAME_H
 
 #include <stdint.h>
-#ifdef FM6_SPAN_DEBUG
-#include <assert.h>
-#include <stdio.h>
-#endif
 #include "fm6_voice.h"
 
 typedef struct {
@@ -93,46 +89,7 @@ static inline uint32_t fm6_voice_frame_render(fm6_voice_t *voice,
     rendered = count < remaining ? count : remaining;
     (void)fm6_span_core_run(out, frame->op, alg, voice->fb, fb_shift,
                             frame->pos, rendered, sine);
-#ifdef FM6_SPAN_DEBUG
-    {
-        const uint8_t *route = fm6_span_alg[alg & 31u];
-        int32_t max_gain = 0;
-        static uint32_t debug_count;
-        for (k = 0; k < 6u; ++k) {
-            if ((route[k] & 0xc0u) == 0xc0u) {
-                int32_t g = frame->op[k].gain_start > frame->op[k].gain_target
-                    ? frame->op[k].gain_start : frame->op[k].gain_target;
-                int32_t d = fm6_span_gain_delta(frame->op[k].gain_start,
-                                                frame->op[k].gain_target);
-                int32_t candidate = g + (d < 0 ? -d : d) * 2 + 2;
-                if (debug_count < 12u)
-                    printf(" [k%lu g=%ld t=%ld d=%ld cand=%ld]",
-                           (unsigned long)k, (long)g,
-                           (long)frame->op[k].gain_target,
-                           (long)d, (long)candidate);
-                if (candidate > max_gain)
-                    max_gain = candidate;
-            }
-        }
-        if (max_gain) {
-            if (debug_count < 12u) {
-                printf("FM6_FB_DEBUG alg=%lu max=%ld fb=%ld,%ld dc=%ld",
-                       (unsigned long)alg, (long)max_gain,
-                       (long)voice->fb[0], (long)voice->fb[1], (long)voice->dc);
-                for (k = 0; k < 6u; ++k)
-                    if ((route[k] & 0xc0u) == 0xc0u)
-                        printf(" k%lu=%lx:%ld/%ld",
-                            (unsigned long)k, (unsigned long)route[k],
-                            (long)frame->op[k].gain_start,
-                            (long)frame->op[k].gain_target);
-                printf("\\n");
-                ++debug_count;
-            }
-            assert(voice->fb[0] <= max_gain && voice->fb[0] >= -max_gain);
-            assert(voice->fb[1] <= max_gain && voice->fb[1] >= -max_gain);
-        }
-    }
-#endif
+
     frame->pos = (uint8_t)(frame->pos + rendered);
     if (frame->pos == FM6_SPAN_FRAME) {
         for (k = 0; k < 6u; ++k) {
