@@ -11,9 +11,9 @@ The target firmware now builds and the current host/emulator/reference suites pa
 
 ## Confirmed differences
 
-### 1. The eight original FM6 EDIT macros are not integrated
+### 1. Seven EDIT macros are integrated; SLOT/OWN remains outstanding
 
-Felucca's `eng_fm6.c` defines eight engine EDIT controls (`P_E0..P_E7`) and applies them in `fm6_sync()` to a cached effective patch:
+Felucca's `eng_fm6.c` defines eight engine EDIT controls (`P_E0..P_E7`) and applies them in `fm6_sync()` to a cached effective patch. The current X0X adapter has an effective-patch layer for seven controls (ALG, FB, MLVL, MRAT, MEG, VMOD, DTUN), routed through `fm6_edit_set()` and `fm6_build_effective_patch()`. SLOT/OWN is not implemented yet. The original controls are:
 
 - **ALG** — selects the algorithm, with the patch's own algorithm as PAT/default.
 - **FB** — offsets patch feedback.
@@ -24,9 +24,9 @@ Felucca's `eng_fm6.c` defines eight engine EDIT controls (`P_E0..P_E7`) and appl
 - **DTUN** — spreads carrier pitches.
 - **SLOT** — selects F1..F8, OWN, and (in the pinned source) B1..B32 bank voices; OWN is preserved when browsing factory/bank patches.
 
-In the X0X port, `firmware/src/dsp/fm6.c` renders directly from `fm->patch`; it does not build an effective patch from these eight controls. `firmware/src/app/engine.h` has no FM6 engine-edit target, and `engine.c`'s `engine_nparams()` / `engine_param()` / `apply_param()` have no FM6 edit-parameter route. The UI exposes a factory-patch selector and raw patch-byte pages, but not the original eight macro controls or SLOT/OWN behavior.
+The seven sound-shaping controls are now applied to a separate effective patch; tests verify their ranges, clamping, patch immutability, and that MLVL/DTUN affect rendered audio. `SLOT` is still missing: factory slots, OWN preservation, and B1..B32 bank-voice selection are not yet represented by the adapter/project storage. The current edit API intentionally exposes seven values, not the complete original eight.
 
-**Impact:** the FM6 patch can be loaded and edited at byte level, but the original Felucca macro layer and its sound-shaping behavior are absent. This is a confirmed feature gap, not a speculative audio issue.
+**Impact:** most sound-shaping EDIT behavior is present, but patch-source selection and ownership semantics remain a confirmed feature gap.
 
 ### 2. Felucca's modulation-matrix integration is absent from the FM6 adapter
 
@@ -72,12 +72,11 @@ The FM6 adapter currently has its own per-voice amp ramp, DC blocker and `FM6_OU
 
 ## Required next work
 
-1. Add a field-by-field table mapping all 155 patch bytes and all eight Felucca EDIT controls to the X0X representation.
-2. Implement the effective-patch layer and FM6-only EDIT parameter routing, preserving the original ranges, defaults, clamping and SLOT/OWN semantics where storage allows.
-3. Implement the approved simple FM6 LFO (Rate, Depth, Sine/Triangle/Square, Pitch/Timbre destination). Do not port the full Felucca modulation matrix solely for parity; retain only modulation routes required by the simplified controls and prove that depth zero leaves the patch sound unchanged.
-4. Compare the X0X renderer against pinned Felucca reference renders at identical patch, note, velocity, sample rate and event timing. Include one voice, six-voice chords, retrigger, release, algorithm/feedback extremes, fixed/ratio operators and LFO variants.
-5. Measure target CPU, RAM and clipping/peak headroom with FM6 alone and with 303 + 909 playing.
-6. Keep the 303 and TR-909 paths frozen. Any shared integration changes must be guarded and covered by existing regression suites.
+1. Complete the 155-byte patch mapping and implement Felucca SLOT/OWN behavior, including storage and factory/bank selection semantics.
+2. Implement the approved shared LFO utility with independent per-instrument state; connect FM6 first (Rate, Depth, Sine/Triangle/Square, Pitch/Timbre). Do not port the full modulation matrix solely for parity; prove disabled/Depth=0 leaves the patch sound unchanged.
+3. Compare the X0X renderer against pinned Felucca reference renders at identical patch, note, velocity, sample rate and event timing. Include one voice, six-voice chords, retrigger, release, algorithm/feedback extremes, fixed/ratio operators and LFO variants.
+4. Measure target CPU, RAM and clipping/peak headroom with FM6 alone and with 303 + 909 playing.
+5. Keep the 303 and TR-909 paths frozen. Any shared integration changes must be guarded and covered by existing regression suites.
 
 ## Current validation boundary
 
