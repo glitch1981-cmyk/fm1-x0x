@@ -108,3 +108,30 @@ The current X0X sequencer is not accepted as the final workflow: the user finds 
 
 ### Implementation gate
 First complete a behavior map comparing upstream `seq.c`, `ui_input.c`, `ui.c` and relevant tests against X0X `sequencer.c`, `pattern.c` and its UI. Then port the scheduler/event semantics and redesign the FM-1 interaction flow. Add host tests for step entry, cursor/playhead separation, bank changes, per-part timing, swing, gate/tie, pattern cues, song transitions, transport and MIDI clock before any release build.
+
+## Progress: first Felucca-style cursor slice (2026-12-17)
+
+The behavior comparison is recorded in `docs/audits/2026-12-17-sequencer-comparison.md`.
+
+Implemented in `firmware/src/app/ui.c`:
+- One persistent edit cursor shared by the selected 909, 303 and FM6 part; the audio playhead remains independent.
+- In SEQ view, PRESETS moves the cursor. SELECT retains its page/list navigation role. PRESETS retains pattern selection outside SEQ.
+- OCT +/- navigate all four 16-step banks, preserve the within-bank cursor position and stop at the physical 64-step boundary. Banks remain editable even when the loop length is shorter, preserving X0X's existing ability to enter steps before increasing LEN.
+- The cursor is shown on the 909 grid and 303 roll; FM6 uses the same cursor as its selected chord step.
+- Part/pattern/length changes cannot leave the cursor outside the 64-step storage range.
+
+Regression coverage:
+- `tests/host/emu_test.mjs` exercises cursor movement, all four banks, the 64-step boundary, bank return and playhead/cursor independence.
+- `web/emu/build.sh` now builds the actual FM6 source and generated FM6 tables/patches.
+- `.github/workflows/fm6-host.yml` runs the emulator regression with a pinned Emscripten SDK and Pillow for font generation.
+- Emulator result: 168,021 samples, peak 0.261, maximum difference from host reference 3.05e-5; screen and LEDs rendered.
+- Host FM6/sequencer workflow passed.
+- Target build and full repository tests passed on `d064bc51c77776fa766a60c3bd7cbccc9847f060` (the build job's tested code commit); package identity FM-1_900, 609,682 bytes. Image 357,340 bytes; RAM .data+.bss 96,952 / 98,304 bytes; pool 335,856 / 344,064 bytes. Firmware package SHA-256: `9f1bd3818a3dc36e0a4a1a8daa2cd03622a9dfc4aaceae46074302b179274390`.
+- This is CI/emulator validation only. It is not a physical FM-1 test and does not close the FM6 golden-reference or macro-control gates. Do not issue this package as the next user-installable candidate yet.
+
+### Next sequencer work
+1. Make 303 step detail editing cursor-centric so note, gate, accent and slide can be edited without holding a step key; keep live keyboard recording distinct.
+2. Apply the shared cursor model to FM6 chord entry and its velocity/gate/slot editing.
+3. Improve 909 hit/accent editing and show inactive-but-prewritten steps clearly when they are beyond the current loop length.
+4. Finish pattern cue/chain/song workflow and explicit recording/clear safety.
+5. Add emulator and host regressions for every interaction before the next package is offered.
