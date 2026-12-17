@@ -295,7 +295,7 @@ static void test_mod_lfo_pitch_timbre_and_chunking(void)
     fm6_patch_set(&split, patch);
     fm6_mod_lfo_set(&pitch, 64, 127, X0X_LFO_SQUARE, X0X_LFO_PITCH, 1);
     fm6_mod_lfo_set(&timbre, 64, 127, X0X_LFO_SQUARE, X0X_LFO_TIMBRE, 1);
-    fm6_mod_lfo_set(&amp, 64, 127, X0X_LFO_SQUARE, X0X_LFO_AMP, 1);
+    fm6_mod_lfo_set(&amp, 127, 127, X0X_LFO_SINE, X0X_LFO_AMP, 1);
     fm6_mod_lfo_set(&split, 77, 83, X0X_LFO_SINE, X0X_LFO_PITCH, 1);
     fm6_note_on(&dry, 60, 110);
     fm6_note_on(&pitch, 60, 110);
