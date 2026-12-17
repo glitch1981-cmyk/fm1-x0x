@@ -27,7 +27,6 @@ static const fm6_voice_tables_t FM6_TABLES = {
     FM6_EXP2, FM6_DETUNE, FM6_FINE,
     FM6_FREQ_R, FM6_PENV_UNIT, FM6_AMS_C0, FM6_AMS_K
 };
-static const int32_t FM6_ZERO_DT[6] = {0, 0, 0, 0, 0, 0};
 /* The upstream voice mixer multiplies Q24 operator output by a 0..23999
  * amplitude ramp, then shifts by 26. Keep that ramp per voice in FM6 units. */
 static const float FM6_OUTPUT_SCALE = 1.0f / (67108864.0f * 32768.0f);
@@ -154,7 +153,6 @@ void fm6_edit_set(fm6_t *fm, uint32_t index, int32_t value)
     static const int16_t lo[7] = {0, -7, -64, -16, -64, -7, 0};
     static const int16_t hi[7] = {32, 7, 63, 16, 63, 7, 127};
     uint8_t next;
-    uint32_t i;
     if (index >= 7u)
         return;
     next = (uint8_t)((fm->edit_buf_pub ^ 1u) & 1u);
@@ -163,7 +161,6 @@ void fm6_edit_set(fm6_t *fm, uint32_t index, int32_t value)
     fm->edit_buf[next][index] = (int16_t)fm6_clamp(value, lo[index], hi[index]);
     __asm__ volatile("" ::: "memory");
     fm->edit_buf_pub = next;
-    (void)i;
 }
 
 void fm6_patch_set(fm6_t *fm, const uint8_t patch[FM6_FP_SIZE])
@@ -301,7 +298,7 @@ void fm6_all_notes_off(fm6_t *fm)
         fm6_voice_slot_t *slot = &fm->voice[i];
         if (!slot->live || !slot->held)
             continue;
-        fm6_voice_key(&slot->voice, fm->patch, 0, FM6_PENV_UNIT);
+        fm6_voice_key(&slot->voice, fm->effective_patch, 0, FM6_PENV_UNIT);
         slot->held = 0;
         fm6_begin_voice_frame(fm, slot);
     }
