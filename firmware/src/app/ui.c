@@ -1300,9 +1300,9 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     case B_LFO:
         if (is_fm6()) {
-            L("FM6 MODULATION LFO");
+            L("TAP: THE MIXER");
+            L("HOLD: MODULATION LFO");
             L("RATE  DEPTH  WAVE  DEST");
-            L("AGAIN: MIXER");
         } else {
             L("THE MIXER AND THE MASTER"); L("AGAIN: THE NEXT PAGE");
             if (ui.view == V_MIX) L("HOME + BLACK KEY: MUTE");
@@ -2676,6 +2676,26 @@ static void close_overlay(void)
     ui.overlay = O_NONE;
 }
 
+/* A short LFO press keeps the established MIX shortcut. On FM6 only, a long
+ * press opens its dedicated modulation LFO page without stealing the mixer. */
+static void fm6_mod_lfo_open(void)
+{
+    int k, lfo_page = -1;
+    set_view(V_PART);
+    build_pages();
+    for (k = 0; k < pg.n; ++k) {
+        const char *t = pg.title[k];
+        if (t[0] == 'M' && t[1] == 'O' && t[2] == 'D' && t[3] == ' ' &&
+            t[4] == 'L' && t[5] == 'F' && t[6] == 'O' && t[7] == 0) {
+            lfo_page = k;
+            break;
+        }
+    }
+    if (lfo_page >= 0)
+        *page_of(V_PART) = (uint8_t)lfo_page;
+    refresh_list();
+}
+
 static void button_tap(int b)
 {
     if (perf_testing()) {                             /* the test owns the transport: HOME or PLAY stop it */
@@ -2765,36 +2785,7 @@ static void button_tap(int b)
             set_view(V_FX);
         break;
     case B_LFO:
-        if (is_fm6()) {
-            int k, lfo_page = -1;
-            /* The FM-1 has a dedicated LFO key. On FM6, use it for the
-             * part-shared modulation LFO; pressing it again switches to MIX.
-             * Other instruments retain the established MIX shortcut. */
-            if (ui.view == V_PART && ui.overlay == O_NONE &&
-                cur_page() < pg.n &&
-                pg.title[cur_page()][0] == 'M' && pg.title[cur_page()][1] == 'O' &&
-                pg.title[cur_page()][2] == 'D' && pg.title[cur_page()][3] == ' ' &&
-                pg.title[cur_page()][4] == 'L' && pg.title[cur_page()][5] == 'F' &&
-                pg.title[cur_page()][6] == 'O' && pg.title[cur_page()][7] == 0) {
-                set_view(V_MIX);
-            } else {
-                if (ui.view != V_PART || ui.overlay != O_NONE)
-                    set_view(V_PART);
-                build_pages();
-                for (k = 0; k < pg.n; ++k) {
-                    if (pg.title[k][0] == 'M' && pg.title[k][1] == 'O' &&
-                        pg.title[k][2] == 'D' && pg.title[k][3] == ' ' &&
-                        pg.title[k][4] == 'L' && pg.title[k][5] == 'F' &&
-                        pg.title[k][6] == 'O' && pg.title[k][7] == 0) {
-                        lfo_page = k;
-                        break;
-                    }
-                }
-                if (lfo_page >= 0)
-                    *page_of(V_PART) = (uint8_t)lfo_page;
-                refresh_list();
-            }
-        } else if (ui.view == V_MIX && ui.overlay == O_NONE)
+        if (ui.view == V_MIX && ui.overlay == O_NONE)
             *page_of(V_MIX) = (uint8_t)((cur_page() + 1) % pg.n);
         else
             set_view(V_MIX);
@@ -2934,7 +2925,10 @@ static void input(void)
             } else if (i == B_REC || i == B_PLAY)             /* transport acts on the press: timing */
                 button_tap((int)i);
         } else if (!(ui.btn_used & m) && i != B_REC && i != B_PLAY) {
-            button_tap((int)i);
+            if (i == B_LFO && is_fm6() && plat_ms() - ui.down_t[i] >= 500u)
+                fm6_mod_lfo_open();
+            else
+                button_tap((int)i);
         }
     }
     if (btn || keys || btn != ui.btn || keys != ui.keys)
