@@ -39,7 +39,11 @@ typedef struct {
     const int32_t *fine;
     uint32_t freq_rate_scale;
     uint32_t penv_unit;
+    int32_t ams_c0;
+    int32_t ams_k;
 } fm6_voice_tables_t;
+
+static const uint32_t fm6_voice_amsens[4] = {0, 4342338, 7171437, 16777216};
 
 static inline uint32_t fm6_voice_carriers(uint32_t alg)
 {
@@ -100,6 +104,7 @@ static inline void fm6_voice_prepare(fm6_voice_t *n, const uint8_t *patch,
                                      int32_t logfreq, uint32_t alg,
                                      const int32_t dt[6], int32_t modlvl,
                                      int32_t lfo_pitch, int32_t lfo_timbre,
+                                     uint32_t lfo_amp,
                                      const fm6_voice_tables_t *tables)
 {
     int32_t pitch_mod = fm6_penv_get(&n->penv, patch + FM6_FP_PR1,
@@ -114,6 +119,17 @@ static inline void fm6_voice_prepare(fm6_voice_t *n, const uint8_t *patch,
                      : logfreq + n->base[k] + pitch_mod + dt[k];
         n->op[k].freq = fm6_freq(pitch, tables->exp2,
                                  tables->freq_rate_scale);
+        if (lfo_amp) {
+            uint32_t ams = fm6_voice_amsens[op[FM6_FP_AMS] & 3u];
+            if (ams) {
+                uint32_t sensamp = (uint32_t)(((uint64_t)lfo_amp * ams) >> 24);
+                int32_t lg = tables->ams_c0 +
+                             (int32_t)(((uint64_t)sensamp * (uint32_t)tables->ams_k) >> 10);
+                uint32_t pt = fm6_mant(lg, tables->exp2) >> (30 - (lg >> 24));
+                level -= (int32_t)(((uint64_t)(uint32_t)level *
+                                    ((uint64_t)pt << 4)) >> 28);
+            }
+        }
         if (!((carriers >> k) & 1u))
             level += modlvl + lfo_timbre;
         n->op[k].level_in = level < 0 ? 0 :
