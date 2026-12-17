@@ -1,0 +1,78 @@
+# FM6 EDIT integration contract
+
+Date: 2026-12-17
+Repository: glitch1981-cmyk/fm1-x0x
+Branch: work
+Reference: hugelton/Felucca `f5b8b5d84fa322ec662f8918d78701a7366345d`, `firmware/src/eng_fm6.c`
+
+## Purpose
+
+Restore the eight Felucca FM6 EDIT controls without changing the 155-byte voice format or rewriting the user's patch. The renderer must consume an effective patch derived from the stored patch plus the EDIT values. The stored patch remains the source of truth for project save/load and raw patch editing.
+
+## Control contract
+
+| Index | Control | Range | Default | Felucca behavior |
+|---:|---|---:|---:|---|
+| E0 | ALG | 0..32 | 0 | 0 = patch algorithm; 1..32 selects algorithm 0..31 |
+| E1 | FB | -7..7 | 0 | Add to patch feedback, clamp 0..7 |
+| E2 | MLVL | -64..63 | 0 | Modulator output-level offset; one unit = 24 microsteps; renderer combines this with matrix CUT |
+| E3 | MRAT | -16..16 | 0 | Add to coarse frequency (0..31) for ratio-mode modulators only |
+| E4 | MEG | -64..63 | 0 | Shift each modulator envelope rate; `meg = clamp(E4,-64,63)*40/64`, then each R1..R4 becomes clamp(rate - meg, 0, 99) |
+| E5 | VMOD | -7..7 | 0 | Add to modulator velocity sensitivity, clamp 0..7 |
+| E6 | DTUN | 0..127 | 0 | Carrier detune spread; `step = E6*(12*13981)/127` Q24 log-frequency units |
+| E7 | SLOT | 0..40 | 0 | F1..F8 = factory slots 0..7; OWN = 8; B1..B32 = 9..40 where the optional bank voice exists |
+
+## Effective-patch algorithm
+
+For every rebuild:
+
+1. Copy the complete sanitized 155-byte stored patch to a separate effective-patch buffer.
+2. Select algorithm: if E0 is 1..32, use E0-1; otherwise use the patch's `ALG & 31`.
+3. Select feedback: clamp(`patch.FB + E1`, 0, 7).
+4. Ask the original FM6 carrier-mask routine for the selected algorithm. Operator order is the original patch order; do not infer carriers from the current patch's algorithm when E0 overrides it.
+5. For each operator:
+   - Clear its detune entry before applying anything.
+   - If it is a carrier, assign the next carrier spread multiplier from `{0,+1,-1,+2,-2,+3}` times the Q24 step and do not apply modulator edits to it.
+   - Otherwise, when frequency mode is ratio (`MODE == 0`), clamp `COARSE + E3` to 0..31.
+   - Shift all four envelope rates by subtracting MEG and clamp each to 0..99.
+   - Clamp `VEL SENS + E5` to 0..7.
+6. Preserve all other bytes exactly, including fixed-frequency operators, levels, envelopes on carriers, pitch EG, LFO settings, transpose, and voice name.
+7. Reinitialize/reset the FM6 LFO from the effective patch when the patch or any EDIT control changes, following Felucca's `fm6_lfo_reset()` behavior.
+
+The effective patch and selected algorithm/feedback/detune values must be the only inputs used by the FM6 voice renderer. The stored patch must never be modified by EDIT application.
+
+## SLOT ownership contract
+
+- SLOT is a patch-source selector, not a stored patch byte.
+- When leaving OWN for a factory/bank slot, preserve the current OWN patch separately.
+- Returning to OWN restores that saved patch.
+- Loading a factory/bank patch must not destroy the saved OWN patch.
+- An empty bank slot must be rejected and the previous SLOT value retained.
+- Project/preset serialization must store the resolved 155-byte patch; bank slot numbers must not become a dependency for later playback.
+- If bank storage is not implemented in this target, expose only F1..F8 and OWN; do not show nonfunctional B1..B32 entries.
+
+## Integration boundaries
+
+- FM6 EDIT state must be stored with the FM6 sound/project state and restored on project load.
+- EDIT writes must reach the audio side through the existing command/publication boundary; do not write ISR-owned effective-patch memory from the UI/main loop.
+- FM6-only routing is required. Do not change 303 or TR-909 parameter descriptors, queues, rendering, or UI behavior.
+- Keep raw patch-byte editing independent of EDIT controls.
+- Do not compensate for missing modulation or gain parity by changing mixer level.
+
+## Required regression tests
+
+1. Defaults reproduce the unmodified patch byte-for-byte in the effective buffer; algorithm and feedback equal the patch values; all detunes are zero.
+2. Each E0 value 1..32 selects the expected algorithm; E0=0 restores patch algorithm.
+3. E1 extremes clamp feedback to 0 and 7.
+4. E2 is passed as the original MLVL microstep offset and combines with CUT in the render path.
+5. E3 changes only ratio-mode modulator coarse values; fixed-mode operators and carriers remain unchanged.
+6. E4 changes only modulator R1..R4, including exact integer rounding at both extremes.
+7. E5 changes only modulator velocity sensitivity and clamps 0..7.
+8. E6 uses the exact Q24 conversion and carrier order for at least 1, 2, 3 and 6 carriers.
+9. Patch replacement invalidates/rebuilds the effective cache; EDIT changes do likewise; unchanged state does not rebuild each audio block.
+10. SLOT OWN round-trip preserves the original own patch; invalid/empty slots do not alter it.
+11. Existing 303/TR-909 golden-render and emulator regressions remain unchanged and pass.
+
+## Current status
+
+This document is the source-derived implementation contract, not an implementation claim. The current X0X adapter still lacks the EDIT layer and Felucca modulation-matrix parity. No flashable candidate is approved.
