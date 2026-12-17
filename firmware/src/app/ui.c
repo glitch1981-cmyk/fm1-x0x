@@ -2870,7 +2870,7 @@ static void input(void)
             enc((int)i);
         return;
     }
-    if ((e = enc(EN_SELECT)) != 0) {             /* SELECT: cursor in step views, page/list elsewhere; HOME: tempo */
+    if ((e = enc(EN_SELECT)) != 0) {             /* SELECT: page/list row; HOME: tempo */
         if (held_any_step() >= 0 && !(ui.btn & (1u << B_HOME))) {
             prob_turn(e);                             /* a step held: its chance */
         } else if (ui.btn & (1u << B_HOME)) {
