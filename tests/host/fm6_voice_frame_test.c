@@ -70,8 +70,8 @@ int main(void)
         assert(voice.op[k].gain_out == expected_gain[k]);
     }
 
-    fm6_voice_frame_begin(&voice, &frame, patch, 1 << 23, 1 << 24,
-                          fm6_note_logfreq(60 * 16, 0), 31u, dt, 0, 0, 0, &tables);
+    fm6_voice_frame_begin(&voice, &frame, patch, fm6_note_logfreq(60 * 16, 0),
+                          31u, dt, 0, 0, 0, &tables);
     for (k = 0; k < 6; ++k) {
         assert(frame.op[k].phase == expected_phase[k]);
         assert(frame.op[k].gain_start == expected_gain[k]);
