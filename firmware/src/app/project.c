@@ -125,19 +125,21 @@ static int load_obj(uint32_t obj, void *dst, uint32_t len)
     return 0;
 }
 
-/* FM6 EDIT and SLOT/OWN extend the sound object. Accept both earlier payload lengths:
- * the pre-EDIT layout and the seven-EDIT layout. Existing resolved FM6 patches migrate
- * to OWN so a project never loses the sound it previously played. */
+/* FM6 EDIT, SLOT/OWN and the optional modulation LFO extend the sound object.
+ * Accept every historical payload length. Old projects get a disabled LFO (Depth=0);
+ * resolved patches migrate to OWN only when the old layout did not yet store OWN. */
 static int load_sound(sound_t *dst)
 {
     int n = plat_store_load(OBJ_SOUND, io_buf, sizeof io_buf);
     const uint32_t old_len = __builtin_offsetof(sound_t, fm6_edit);
     const uint32_t edit_len = old_len + sizeof dst->fm6_edit;
+    const uint32_t legacy_full_len = __builtin_offsetof(sound_t, fm6_lfo_rate);
     uint32_t payload, i;
     if (n < 4 || get32(io_buf) != PROJ_FORMAT)
         return -1;
     payload = (uint32_t)n - 4u;
-    if (payload != old_len && payload != edit_len && payload != sizeof *dst)
+    if (payload != old_len && payload != edit_len &&
+        payload != legacy_full_len && payload != sizeof *dst)
         return -1;
     for (i = 0; i < payload; ++i)
         ((uint8_t *)dst)[i] = io_buf[4u + i];
@@ -149,16 +151,27 @@ static int load_sound(sound_t *dst)
             if (dst->fm6_edit[i] > hi[i]) dst->fm6_edit[i] = hi[i];
         }
     }
-    if (payload < sizeof *dst) {
+    if (payload < edit_len) {
         /* Before SLOT/OWN existed, fm6_patch was the only resolved source. Preserve
          * exactly what the project played as OWN rather than guessing its origin. */
         for (i = 0; i < sizeof dst->fm6_own_patch; ++i)
             dst->fm6_own_patch[i] = dst->fm6_patch[i];
         dst->fm6_slot = 8u;
+    }
+    if (payload < sizeof *dst) {
+        /* The appended LFO fields are absent in every earlier sound-object version. */
+        dst->fm6_lfo_rate = 64u;
+        dst->fm6_lfo_depth = 0u;
+        dst->fm6_lfo_wave = 0u;
+        dst->fm6_lfo_dest = 0u;
         stored_known[OBJ_SOUND] = 0; /* migrate the shorter object on next save */
     } else {
         if (dst->fm6_slot > 8u)
             dst->fm6_slot = 8u;
+        if (dst->fm6_lfo_rate > 127u) dst->fm6_lfo_rate = 127u;
+        if (dst->fm6_lfo_depth > 127u) dst->fm6_lfo_depth = 127u;
+        if (dst->fm6_lfo_wave > 2u) dst->fm6_lfo_wave = 0u;
+        if (dst->fm6_lfo_dest > 1u) dst->fm6_lfo_dest = 0u;
         stored_known[OBJ_SOUND] = 1;
         stored_hash[OBJ_SOUND] = hash_of(io_buf, (uint32_t)n);
     }
