@@ -60,7 +60,7 @@ int project_save_settings(void);         /* the settings alone (proj.set as it i
 void project_apply_io(void);             /* the settings into the sequencer and the engine: MIDI, the output */
 void project_apply_cc(void);             /* CC OUT and MIX MIDI CH into the engine */
 int project_mem_pct(void);
-int project_fm6_factory(int index);             /* copy a factory voice into the project and audio engine */
+int project_fm6_factory(int index);             /* SLOT: 0..7 = F1..F8, 8 = restore OWN */
 void project_fm6_patch_set(const uint8_t patch[155]); /* sanitize, publish and retain the project-owned voice */
 void project_flash_changed(void);        /* a restore wrote the flash: the next save writes every object */               /* how full the room for patterns, song and motion is, % */
 
