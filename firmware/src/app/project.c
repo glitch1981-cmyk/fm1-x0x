@@ -125,6 +125,29 @@ static int load_obj(uint32_t obj, void *dst, uint32_t len)
     return 0;
 }
 
+/* FM6 EDIT was appended to sound_t. Accept the previous sound payload so existing
+ * projects keep every 909/303/FM6 patch byte; project_defaults() supplies zero EDIT. */
+static int load_sound(sound_t *dst)
+{
+    int n = plat_store_load(OBJ_SOUND, io_buf, sizeof io_buf);
+    const uint32_t old_len = __builtin_offsetof(sound_t, fm6_edit);
+    uint32_t payload, i;
+    if (n < 4 || get32(io_buf) != PROJ_FORMAT)
+        return -1;
+    payload = (uint32_t)n - 4u;
+    if (payload != old_len && payload != sizeof *dst)
+        return -1;
+    for (i = 0; i < payload; ++i)
+        ((uint8_t *)dst)[i] = io_buf[4u + i];
+    if (payload == sizeof *dst) {
+        stored_known[OBJ_SOUND] = 1;
+        stored_hash[OBJ_SOUND] = hash_of(io_buf, (uint32_t)n);
+    } else {
+        stored_known[OBJ_SOUND] = 0; /* migrate the shorter object on next save */
+    }
+    return 0;
+}
+
 /* the settings may have grown since they were saved: a shorter payload of this format loads into
  * the front of dst, and the rest keeps what dst held (zeros: the new settings' defaults) */
 static int load_settings(settings_t *dst)
@@ -301,7 +324,7 @@ int project_load(void)
         proj.set = set;
     else
         bad = 1;
-    sound_ok = load_obj(OBJ_SOUND, &proj.sound, sizeof proj.sound) == 0;
+    sound_ok = load_sound(&proj.sound) == 0;
     if (!sound_ok)
         bad = 1;
     n = plat_store_load(OBJ_PAT0, io_buf, sizeof io_buf);
