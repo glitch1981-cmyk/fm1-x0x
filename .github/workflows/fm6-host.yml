@@ -48,7 +48,7 @@ jobs:
           build/host/fm6_span_test
           cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -Ibuild/gen -o build/host/fm6_upstream_core_test tests/host/fm6_upstream_core_test.c -lm
           build/host/fm6_upstream_core_test
-          cc -std=c99 -O2 -DFM6_SPAN_DEBUG -Wall -Wextra -Werror -Ifirmware/src/dsp -Ibuild/gen -o build/host/fm6_headroom_test tests/host/fm6_headroom_test.c firmware/src/dsp/fm6.c -lm
+          cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -Ibuild/gen -o build/host/fm6_headroom_test tests/host/fm6_headroom_test.c firmware/src/dsp/fm6.c -lm
           build/host/fm6_headroom_test
           cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -o build/host/lfo_test tests/host/lfo_test.c -lm
           build/host/lfo_test
