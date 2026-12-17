@@ -24,28 +24,6 @@ const render = (ms) => {
 // as the host script's tapkey (60 ms held, 30 released) and tap (40, 40): kick, steps 1 and 9, PLAY
 const tapkey = (k) => { ex.web_keys(1 << k); render(60); ex.web_keys(0); render(30); };
 const tapButton = (b) => { ex.web_buttons(1 << b); render(40); ex.web_buttons(0); render(40); };
-// Felucca-style cursor: PRESETS moves an independent edit cursor; the page keys stay in range.
-tapButton(9);                                      // SEQ
-ex.web_enc(2, 5); render(40);                     // EN_PRESET
-if (ex.web_test_cursor() !== 5 || ex.web_test_spage() !== 0)
-  throw new Error("SEQ cursor did not move to step 6");
-tapButton(13); tapButton(13); tapButton(13);    // all four 16-step banks remain editable at LEN 16
-if (ex.web_test_spage() !== 3 || ex.web_test_cursor() !== 53)
-  throw new Error("SEQ did not reach the fourth 16-step bank");
-ex.web_enc(2, 20); render(40);                    // the absolute cursor is bounded by 64 stored steps
-if (ex.web_test_cursor() !== 63 || ex.web_test_spage() !== 3)
-  throw new Error("SEQ cursor did not clamp to step 64");
-tapButton(13);                                    // OCT+ cannot leave the fourth bank
-if (ex.web_test_spage() !== 3 || ex.web_test_cursor() !== 63)
-  throw new Error("SEQ page navigation escaped the 64-step pattern");
-tapButton(12); tapButton(12); tapButton(12);      // return to the first bank for the audio fixture
-if (ex.web_test_spage() !== 0 || ex.web_test_cursor() !== 15)
-  throw new Error("SEQ did not return to the first bank");
-tapButton(10); render(600);                       // PLAY advances the playhead without moving the edit cursor
-if (ex.web_test_cursor() !== 15 || ex.web_test_playhead() === 0)
-  throw new Error("SEQ playhead moved the edit cursor or did not advance");
-tapButton(10);                                    // stop before the audio golden fixture
-out.length = 0;                                    // exclude UI-test audio from the golden WAV comparison
 render(500);
 tapkey(1);
 tapkey(0);
@@ -59,6 +37,29 @@ const host = new Int16Array(wav.buffer, wav.byteOffset + 44, (wav.length - 44) >
 const n = Math.min(host.length, out.length);
 let diff = 0, peak = 0;
 for (let i = 0; i < n; i++) { diff = Math.max(diff, Math.abs(host[i] / 32767 - out[i])); peak = Math.max(peak, Math.abs(out[i])); }
+// Felucca-style cursor: PRESETS moves the edit cursor, independently of the playhead.
+tapButton(10);                                    // stop the audio fixture before UI-only checks
+tapButton(9);                                     // SEQ
+ex.web_enc(2, -64); render(40);                   // reset the edit cursor to step 1
+ex.web_enc(2, 5); render(40);                     // EN_PRESET
+if (ex.web_test_cursor() !== 5 || ex.web_test_spage() !== 0)
+  throw new Error("SEQ cursor did not move to step 6");
+tapButton(13); tapButton(13); tapButton(13);      // all four 16-step banks remain editable at LEN 16
+if (ex.web_test_spage() !== 3 || ex.web_test_cursor() !== 53)
+  throw new Error("SEQ did not reach the fourth 16-step bank");
+ex.web_enc(2, 20); render(40);                    // the absolute cursor is bounded by 64 stored steps
+if (ex.web_test_cursor() !== 63 || ex.web_test_spage() !== 3)
+  throw new Error("SEQ cursor did not clamp to step 64");
+tapButton(13);                                    // OCT+ cannot leave the fourth bank
+if (ex.web_test_spage() !== 3 || ex.web_test_cursor() !== 63)
+  throw new Error("SEQ page navigation escaped the 64-step pattern");
+tapButton(12); tapButton(12); tapButton(12);      // return to the first bank
+if (ex.web_test_spage() !== 0 || ex.web_test_cursor() !== 15)
+  throw new Error("SEQ did not return to the first bank");
+tapButton(10); render(600);                       // PLAY advances the playhead without moving the edit cursor
+if (ex.web_test_cursor() !== 15 || ex.web_test_playhead() === 0)
+  throw new Error("SEQ playhead moved the edit cursor or did not advance");
+tapButton(10);                                    // stop after the cursor/playhead check
 const fb = new Uint16Array(mem.buffer, ex.web_fb(), 240 * 240);
 const drawn = fb.some((p) => p !== 0), lit = ex.web_lit_keys() !== 0;
 console.log(`emu: ${n} samples, peak ${peak.toFixed(3)}, max diff from the host ${diff.toExponential(2)}, screen ${drawn}, lights ${lit}`);
