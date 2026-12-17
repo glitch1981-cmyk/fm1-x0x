@@ -88,4 +88,12 @@ for token in ("draw_fm6", "R_FM6_NOTE", "R_FM6_FACTORY", "fm6_step_key", "fm6_kb
     assert token in ui, f"FM6 user interface missing: {token}"
 assert '"dsp/fm6.c"' in build, "target build must compile FM6 as an optimized DSP unit"
 assert '"gen_fm6_tables.py"' in build and '"gen_fm6_patches.py"' in build
+# The packed LFO command must preserve all four UI values across the ISR boundary.
+assert "cq_put(C_FLFO, rate, depth, (uint32_t)waveform | ((uint32_t)destination << 2));" in engine
+assert "fm6_mod_lfo_set(&fm6, (uint8_t)a, (uint8_t)b, (uint8_t)(v & 3u), (uint8_t)((v >> 2) & 1u), b != 0u);" in engine
+# UI edits must read/write the project mirror and publish the complete configuration.
+assert "return r.c == 0 ? proj.sound.fm6_lfo_rate : r.c == 1 ? proj.sound.fm6_lfo_depth :" in ui
+assert "engine_fm6_lfo_set(proj.sound.fm6_lfo_rate, proj.sound.fm6_lfo_depth," in ui
+assert "case R_FM6_LFO:" in ui and "proj.sound.fm6_lfo_dest = (uint8_t)v;" in ui
+
 print("FM6 X0X engine wiring and target build registration: ok")
