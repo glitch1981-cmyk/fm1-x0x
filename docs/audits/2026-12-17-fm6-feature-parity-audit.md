@@ -99,6 +99,20 @@ Pinned upstream source was inspected directly at `f5b8b5d84fa322ec662f8918d78701
 
 **Correction after tracing the upstream shared voice code:** the fixed 32-sample ramp is not by itself a confirmed defect. Felucca registers FM6 with `ownenv = 1`; `voice.c` therefore forces the shared envelope endpoint to full scale (`env = 32767`) and sets `amp1 = env` without velocity multiplication. From silence, `amp0` is zero and the endpoint ramps to `VOICE_FS` over 32 samples. This is consistent in shape with X0X's 0-to-23999 ramp, but numeric equivalence still needs proof. Felucca's operator envelopes—not the shared amplitude ADSR—control the FM6 note's attack/decay/release. Velocity sensitivity is applied inside the operator envelopes.
 
-**Confirmed parity gap remains:** X0X currently assumes that `23999` is the correct full-scale endpoint and hardcodes the increment `749`, whereas Felucca derives the per-block ramp from `VOICE_FS`, `amp0`, and `amp1`. This is probably intended to match but has not yet been numerically verified. Do not alter it until a reference render establishes the exact endpoint, rounding, and retrigger behavior.
+**Unverified equivalence (not a confirmed defect):** X0X uses a fixed `0 -> 23999` ramp with a per-sample increment of `749`; Felucca derives the gain ramp from `VOICE_FS`, `amp0`, and `amp1` using integer Q15 multiplication and a 32-sample block interpolation. The source shapes are compatible, but the final endpoint, per-sample rounding, block boundary and retrigger trajectory have not been compared numerically. The value `23999` must not be labelled wrong or correct until that comparison is run. Do not change the ramp or `FM6_OUTPUT_SCALE` speculatively.
 
-**Next implementation gate:** create a host reference test that renders the pinned Felucca engine and X0X adapter with the same patch, note, velocity, 44.1 kHz sample rate and event timeline. Compare the raw per-voice bus, the 32-sample ramp samples, retrigger from silence and while sounding, note-off/release, velocity response, and six-note polyphony. Calibrate `FM6_OUTPUT_SCALE` only after the integer upstream result and X0X float mixer are compared sample-for-sample or against a documented tolerance.
+### Reference-test evidence and missing bridge
+
+The pinned upstream tree contains `tests/fm6_test.c`. Its host test covers all 32 algorithms, operator envelope stages and completion, retrigger from silence and while sounding, factory-patch DC/peak limits, the seven sound macros, patch formats and cost. This is useful upstream regression coverage, but it is **not** a cross-build sample comparison against this X0X adapter.
+
+The current X0X host suite has focused tests for the extracted operator/core behavior, envelope state, voice-frame partitioning and engine wiring. It does not yet instantiate the pinned Felucca engine and X0X adapter in one executable with a shared patch/event stream. The repository's existing FM6 GitHub Actions workflow runs the isolated X0X DSP tests and emulator UI tests; it does not run the upstream Felucca hostsim test.
+
+**Next implementation gate (required before DSP calibration):**
+
+1. Pin and make available the complete upstream reference inputs needed by `tests/fm6_test.c` (Felucca commit `f5b8b5d84fa322ec662f8918d78701a7366345d`, including its `Felucca-Engines` submodule at `9a304aac5b2c29b14f38b8c7777f2dea5531bb92` and the exact generated tables/configuration).
+2. Add a deterministic cross-render fixture. Feed the same 155-byte factory/user patch, note, velocity, sample rate and event timeline to upstream and X0X. Capture both the raw FM6 per-note bus and the final FM6 contribution before the global mixer.
+3. Compare note-on from silence, retrigger while sounding, note-off/release, velocity 30/100/127, all 32 algorithms, and six simultaneous notes. Report max absolute error, RMS error, peak, DC mean and first differing sample; do not hide a mismatch behind a mixer gain adjustment.
+4. Compare the gain ramp separately at every one of its 32 sample positions and at the next block boundary. Only then decide whether `FM6_AMP_FULL`, `FM6_AMP_STEP`, or `FM6_OUTPUT_SCALE` needs a change.
+5. Run the existing X0X regression suite and target build after any correction. Physical FM-1 validation remains a separate required gate.
+
+No parity fix is claimed by this audit update. The next code change must be driven by the cross-render report, not by visual inspection of constants.
