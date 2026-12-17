@@ -49,8 +49,7 @@ int main(void)
         patch[FM6_FP_PL1 + 2] = patch[FM6_FP_PL1 + 3] = 50;
 
     fm6_voice_init(&voice, patch, 60, 100, 1, &tables);
-    fm6_voice_frame_begin(&voice, &frame, patch, 1 << 23, 1 << 24,
-                          fm6_note_logfreq(60 * 16, 0), 31u, dt, 0, 0, 0, &tables);
+    fm6_voice_frame_begin(&voice, &frame, patch, fm6_note_logfreq(60 * 16, 0), 31u, dt, 0, 0, &tables);
     assert(frame.active == 1);
     assert(frame.pos == 0);
     for (k = 0; k < 6; ++k) {
