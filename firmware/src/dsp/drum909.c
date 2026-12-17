@@ -508,10 +508,33 @@ typedef struct {
     float srev, sdly;
     float *dry_r, pl, pr;     /* X0X stereo: dry_r 0 = mono (dry gets y as 9W9's) */
     float dpl, dpr;           /* the pans' glide per sample this block (0 settled) */
+    const x0x_lfo_t *lfo;
+    uint32_t lfo_phase, lfo_delta;
+    uint8_t lfo_dest;
 } d9_bus_t;
+
+static inline float d9_lfo_norm(const d9_bus_t *b, int i)
+{
+    return b->lfo ? (float)x0x_lfo_value_at(b->lfo,
+        b->lfo_phase + b->lfo_delta * (uint32_t)i) * (1.0f / 32768.0f) : 0.0f;
+}
+
+static inline float d9_lfo_pitch_scale(const d9_bus_t *b, int i)
+{
+    return b->lfo && b->lfo_dest == X0X_LFO_PITCH
+         ? fm_exp2f(d9_lfo_norm(b, i) * 0.5f) : 1.0f;
+}
+
+static inline float d9_lfo_timbre_gain(const d9_bus_t *b, int i)
+{
+    return b->lfo && b->lfo_dest == X0X_LFO_TIMBRE
+         ? 1.0f + d9_lfo_norm(b, i) : 1.0f;
+}
 
 static inline void d9_emit(const d9_bus_t *b, int i, float y)
 {
+    if (b->lfo && b->lfo_dest == X0X_LFO_AMP)
+        y *= 1.0f + d9_lfo_norm(b, i);
     if (b->dry_r) {
         b->dry[i] += y * (b->pl + b->dpl * (float)i);
         b->dry_r[i] += y * (b->pr + b->dpr * (float)i);
@@ -547,7 +570,7 @@ static void d9_render_bd(d9_bt_t *v, const float *nz, const d9_bus_t *bus, int n
         v->click_warm = 0;
     }
     for (int i = 0; i < m; ++i) {
-        const float f = v->bd_base + v->bd_df;
+        const float f = (v->bd_base + v->bd_df) * d9_lfo_pitch_scale(bus, i);
         if (v->bd_phold > 0)
             --v->bd_phold;
         else
@@ -560,7 +583,7 @@ static void d9_render_bd(d9_bt_t *v, const float *nz, const d9_bus_t *bus, int n
         float o = d9_diode16(d9_tri(v->ph));
         o += 0.05f * o * o;
         o = d9_biquad_tick(&v->dc_block, o);
-        const float body = d9_shape(&v->shape, o, v->crush_st) * amp;
+        const float body = d9_shape(&v->shape, o * d9_lfo_timbre_gain(bus, i), v->crush_st) * amp;
 
         /* the beater click; once its 3 ms envelope has run out it sits at -100 dB
          * for the rest of the note, and is skipped */
@@ -592,7 +615,7 @@ static void d9_render_sd(d9_bt_t *v, const float *nz, const d9_bus_t *bus, int n
     const float ratio = v->tune > 1.0f ? v->tune2 / v->tune : 1.0f;
     const float mix2 = v->osc2_mix, inv_mix = 1.0f / (1.0f + v->osc2_mix);
     for (int i = 0; i < m; ++i) {
-        const float f = d9_env_tick(&v->pitch);
+        const float f = d9_env_tick(&v->pitch) * d9_lfo_pitch_scale(bus, i);
         float amp = d9_env_tick(&v->amp);
         amp = amp > D9_VCA_VT ? (amp - D9_VCA_VT) * D9_VCA_NORM : 0.0f;
 
@@ -601,7 +624,7 @@ static void d9_render_sd(d9_bt_t *v, const float *nz, const d9_bus_t *bus, int n
         float o = d9_diode20(d9_tri(v->ph));
         o += d9_diode20(d9_tri(v->ph2)) * mix2;
         o *= inv_mix;
-        float y = d9_shape(&v->shape, o, v->crush_st) * amp;
+        float y = d9_shape(&v->shape, o * d9_lfo_timbre_gain(bus, i), v->crush_st) * amp;
 
         if (v->snappy > 0.0f && !v->noise_gated) {
             if (v->noise_hold > 0 && --v->noise_hold == 0)
@@ -638,7 +661,7 @@ static void d9_render_tom(d9_tom_t *t, const d9_bt_t *p, const float *nz, const 
         t->stick_warm = 0;
     }
     for (int i = 0; i < m; ++i) {
-        const float f = d9_env_tick(&t->pitch);
+        const float f = d9_env_tick(&t->pitch) * d9_lfo_pitch_scale(bus, i);
         float o = 0.0f;
         t->ph[0] += d9_inc(f);
         o += d9_diode20(d9_tri(t->ph[0])) * d9_env_tick(&t->env[0]);
@@ -654,7 +677,7 @@ static void d9_render_tom(d9_tom_t *t, const d9_bt_t *p, const float *nz, const 
         float stick = 0.0f;
         if (t->noise_env.left)
             stick = d9_biquad_tick(&t->noise_bp, nz[i]) * d9_env_tick(&t->noise_env) * stick_g;
-        float y = d9_shape(&p->shape, o + stick, t->crush_st);
+        float y = d9_shape(&p->shape, (o + stick) * d9_lfo_timbre_gain(bus, i), t->crush_st);
         y = d9_biquad_tick(&t->dc_block, y);
         d9_emit(bus, i, y * t->out_gain);
     }
@@ -674,6 +697,11 @@ static void d9_render_rim(d9_rim_t *v, const float *nz, const d9_bus_t *bus, int
     d9_env_anchor(&v->amp);
     const float g = v->level;
     for (int i = 0; i < m; ++i) {
+        if (bus->lfo && bus->lfo_dest == X0X_LFO_PITCH && (i & 31) == 0) {
+            const float scale = d9_lfo_pitch_scale(bus, i);
+            d9_biquad_set(&v->bp1, D9_BP, v->tune * scale, v->res);
+            d9_biquad_set(&v->bp2, D9_BP, v->tune2 * scale, v->res * 1.1f);
+        }
         float exc = 0.0f;
         if (v->impulse > 0) {
             exc += 1.0f + nz[i] * v->noise_mix;
@@ -681,7 +709,7 @@ static void d9_render_rim(d9_rim_t *v, const float *nz, const d9_bus_t *bus, int
         }
         const float a = d9_env_tick(&v->amp);
         float y = d9_biquad_tick(&v->bp1, exc) * 60.0f + d9_biquad_tick(&v->bp2, exc) * 32.0f;
-        y = d9_shape(&v->shape, y * a, v->crush_st);
+        y = d9_shape(&v->shape, y * a * d9_lfo_timbre_gain(bus, i), v->crush_st);
         y = d9_biquad_tick(&v->hp, y);
         d9_emit(bus, i, y * g * v->accent);
     }
@@ -696,6 +724,8 @@ static void d9_render_clap(d9_clap_t *v, const float *nz, const d9_bus_t *bus, i
     d9_env_anchor(&v->burst);
     d9_env_anchor(&v->tail);
     for (int i = 0; i < m; ++i) {
+        if (bus->lfo && bus->lfo_dest == X0X_LFO_PITCH && (i & 31) == 0)
+            d9_biquad_set(&v->bp, D9_BP, v->tune * d9_lfo_pitch_scale(bus, i), v->res);
         if (v->pulse_index < 4) {
             if (v->next_pulse <= 0.0f) {
                 d9_env_set(&v->burst, amp[v->pulse_index]);
@@ -711,7 +741,7 @@ static void d9_render_clap(d9_clap_t *v, const float *nz, const d9_bus_t *bus, i
         }
         const float env = d9_env_tick(&v->burst) + d9_env_tick(&v->tail);
         float y = d9_biquad_tick(&v->bp, nz[i]) * env;
-        y = d9_shape(&v->shape, y, v->crush_st);
+        y = d9_shape(&v->shape, y * d9_lfo_timbre_gain(bus, i), v->crush_st);
         y = d9_biquad_tick(&v->hp, y);
         d9_emit(bus, i, y * v->level * v->accent);
     }
@@ -737,7 +767,8 @@ static void d9_render_smp(d9_smp_t *s, const d9_bus_t *bus, int n)
     d9_env_anchor(&s->out);
     const float pre = 1.0f + s->drive * 0.5f;
     const uint8_t *buf = s->buf;
-    if (s->incf == 0u && s->frac == 0u && !drive) {
+    if (s->incf == 0u && s->frac == 0u && !drive &&
+        !(bus->lfo && bus->lfo_dest == X0X_LFO_PITCH)) {
         /* after Optimist: at a whole-number rate (Tune at its centre: 1.0) the read stays on the samples: fr is 0
          * and a + (b - a) 0 is a */
         const uint32_t inc = s->inc;
@@ -761,13 +792,20 @@ static void d9_render_smp(d9_smp_t *s, const d9_bus_t *bus, int n)
             const float b = s->pos + 1 < len ? (float)x0x_mulaw[buf[s->pos + 1]] * (1.0f / 32768.0f) : 0.0f;
             const float fr = (float)s->frac * (1.0f / 4294967296.0f);
             v = a + (b - a) * fr;
-            const uint32_t f2 = s->frac + s->incf;
-            s->pos += s->inc + (f2 < s->frac);
+            uint32_t inc = s->inc, incf = s->incf;
+            if (bus->lfo && bus->lfo_dest == X0X_LFO_PITCH) {
+                const float rate = ((float)s->inc + (float)s->incf * (1.0f / 4294967296.0f)) *
+                                   d9_lfo_pitch_scale(bus, i);
+                inc = (uint32_t)rate;
+                incf = (uint32_t)((rate - (float)inc) * 4294967296.0f);
+            }
+            const uint32_t f2 = s->frac + incf;
+            s->pos += inc + (f2 < s->frac);
             s->frac = f2;
         }
         v *= d9_env_tick(&s->out);
         if (drive)
-            v = d9_shape(&s->shape, v * pre, s->crush_st);
+            v = d9_shape(&s->shape, v * pre * d9_lfo_timbre_gain(bus, i), s->crush_st);
         d9_emit(bus, i, v);
     }
 }
@@ -786,6 +824,11 @@ static inline void d9_bus(d9_bus_t *b, drum909_t *d, int voice, float *dry, floa
     b->sdly = d->send_dly[voice];
     b->rev = b->srev != 0.0f ? rev : 0;
     b->dly = b->sdly != 0.0f ? dly : 0;
+    b->lfo = voice == d->mod_lfo_voice && d->mod_lfo.enabled && d->mod_lfo.depth
+           ? &d->mod_lfo : 0;
+    b->lfo_phase = d->mod_lfo.phase;
+    b->lfo_delta = d->mod_lfo.delta;
+    b->lfo_dest = d->mod_lfo.destination;
 }
 
 static void d9_render(drum909_t *d, float *dry, float *rev, float *dly, int n)
@@ -836,6 +879,7 @@ static void d9_render(drum909_t *d, float *dry, float *rev, float *dly, int n)
             d9_render_smp(s, &bus, n);
         }
     }
+    x0x_lfo_advance(&d->mod_lfo, (uint32_t)n);
 }
 
 void drum909_render(drum909_t *d, float *dry, float *rev, float *dly, int n)
