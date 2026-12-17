@@ -270,40 +270,51 @@ static void test_mod_lfo_zero_depth_is_exact_noop(void)
 
 static void test_mod_lfo_pitch_timbre_and_chunking(void)
 {
-    fm6_t dry, pitch, timbre, split;
-    float a[512], b[512], c[512], d[512];
+    fm6_t dry, pitch, timbre, amp, split;
+    float a[512], b[512], c[512], d[512], amp_out[512];
     uint8_t patch[FM6_FP_SIZE];
     uint32_t i;
-    int pitch_diff = 0, timbre_diff = 0;
+    int pitch_diff = 0, timbre_diff = 0, amp_diff = 0;
 
     fm6_default_patch_copy(patch);
     patch[FM6_FP_ALG] = 0; /* one carrier with active modulators */
+    for (i = 0; i < 6u; ++i)
+        patch[i * FM6_FP_OP + FM6_FP_AMS] = 3u;
     fm6_init(&dry);
     fm6_init(&pitch);
     fm6_init(&timbre);
+    fm6_init(&amp);
     fm6_init(&split);
     fm6_patch_set(&dry, patch);
     fm6_patch_set(&pitch, patch);
     fm6_patch_set(&timbre, patch);
+    fm6_patch_set(&amp, patch);
     fm6_patch_set(&split, patch);
     fm6_mod_lfo_set(&pitch, 64, 127, X0X_LFO_SQUARE, X0X_LFO_PITCH, 1);
     fm6_mod_lfo_set(&timbre, 64, 127, X0X_LFO_SQUARE, X0X_LFO_TIMBRE, 1);
+    fm6_mod_lfo_set(&amp, 64, 127, X0X_LFO_SQUARE, X0X_LFO_AMP, 1);
     fm6_mod_lfo_set(&split, 77, 83, X0X_LFO_SINE, X0X_LFO_PITCH, 1);
     fm6_note_on(&dry, 60, 110);
     fm6_note_on(&pitch, 60, 110);
     fm6_note_on(&timbre, 60, 110);
+    fm6_note_on(&amp, 60, 110);
     fm6_note_on(&split, 60, 110);
     fm6_render(&dry, a, 512);
     fm6_render(&pitch, b, 512);
     fm6_render(&timbre, c, 512);
+    fm6_render(&amp, amp_out, 512);
     render_chunks(&split, d, 512);
     for (i = 0; i < 512; ++i) {
         if (a[i] != b[i]) pitch_diff = 1;
         if (a[i] != c[i]) timbre_diff = 1;
+        if (a[i] != amp_out[i]) amp_diff = 1;
         assert(isfinite(d[i]));
+        assert(isfinite(amp_out[i]));
     }
     assert(pitch_diff);
     assert(timbre_diff);
+    assert(amp_diff);
+    assert(amp.mod_lfo.destination == X0X_LFO_AMP);
     assert(pitch.mod_lfo.destination == X0X_LFO_PITCH);
     assert(timbre.mod_lfo.destination == X0X_LFO_TIMBRE);
     {
@@ -335,6 +346,6 @@ int main(void)
     test_felucca_edit_macro_layer();
     test_mod_lfo_zero_depth_is_exact_noop();
     test_mod_lfo_pitch_timbre_and_chunking();
-    puts("FM6 six-voice part, shared LFO Pitch/Timbre, legacy-field compatibility, zero-depth identity and partitioning: ok");
+    puts("FM6 six-voice part, shared LFO Pitch/Timbre/AMP, legacy-field compatibility, zero-depth identity and partitioning: ok");
     return 0;
 }
