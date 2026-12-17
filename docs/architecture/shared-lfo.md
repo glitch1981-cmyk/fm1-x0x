@@ -87,8 +87,8 @@ Use the existing X0X interface and the 303 pages as the interaction/layout refer
 
 - Generic reusable LFO primitive exists in `firmware/src/dsp/lfo.h`.
 - FM6 is the only connected consumer at present. Its independent state is embedded in the FM6 engine object and controlled through the audio command queue.
-- FM6 now exposes one simplified LFO page. The legacy Felucca LFO runtime/clock/header/tests and generated 100-entry delta table have been removed. Legacy LFO bytes remain reserved in the 155-byte patch format. 303 and TR-909 are not yet connected.
+- FM6 now exposes one simplified LFO page with Pitch, Timbre and Amp destinations; Amp reuses the operator AMS sensitivity. The legacy Felucca LFO runtime/clock/header/tests and generated 100-entry delta table have been removed. Legacy patch-level LFO bytes remain reserved in the 155-byte patch format. 303 and TR-909 are not yet connected. Host/full-suite tests, emulator checks, AC79 build and package attestation passed; physical FM-1 and upstream FM6 reference comparison remain open.
 - 303 and TR-909 are **not yet connected** to the shared LFO.
 - The UI has not yet been fully aligned across all instruments to the 303 interaction model.
 - Physical FM-1 audition has not been performed for this shared-LFO integration.
-- Last verified target memory report: 97,792 / 98,304 bytes static RAM (512 bytes free); DSP pool 335,692 / 344,064 bytes. Re-measure after every integration.
+- Latest verified AC79 report after FM6 native LFO removal: static RAM 97,792 / 98,304 bytes (unchanged); DSP pool 335,656 / 344,064 bytes (36 bytes lower than the prior 335,692-byte report); firmware image 359,128 bytes (1,620 bytes smaller than the prior 360,748-byte image). Re-measure after every further integration.
