@@ -80,3 +80,17 @@ The old FM6 native LFO runtime, part clock, lookup table, UI page and dedicated 
 ## Follow-up signal-path correction (2026-12-17)
 
 The FM6 feedback gain-ramp signedness defect discovered during the post-integration headroom sweep has been fixed in `fm6_span_gain_delta()`. The old expression promoted negative decay differences to unsigned because the frame rounding constant was unsigned. The corrected signed rounding term prevents the feedback operator from jumping to a huge positive gain at a frame boundary. The new headroom regression checks all eight factory patches at velocity 127; worst single-note pre-master peak is 0.686698 against the Felucca-derived 1.464844 ceiling. See `docs/audits/2026-12-17-fm6-upstream-core-comparison.md` for measurements and test evidence. The AC79 build after this DSP fix remains pending, and physical FM-1 listening is still required.
+
+
+## Final target-build confirmation (2026-12-17)
+
+The full AC79 build, repository test suite, checksum generation and signed build-provenance attestation all passed on commit `ca789359331dd693811ebb97961e53e7137f3c04`, workflow run `50152981353`. This run includes the negative-ramp assertion and eight-patch headroom regression in `tests/run_tests.sh`.
+
+- FM-1 package: 609682 B, identity `FM-1_900`; application image: 371368 B; loader: 6526 B.
+- Static RAM: 97816 / 98304 B (488 B free); DSP pool: 335700 / 344064 B.
+- `x0x.fwsc` SHA-256: `22f1cf8ef9c557a26c683ec7ec22ec594c9106b06ecb4ca2c3cba768d31f39e8`.
+- `x0x-app.bin` SHA-256: `f418f4976c375f69327e9f943dfe1684a560575074f5cc1ec2fcafa845f2de55`.
+- Artifact ID `17161484471`; artifact ZIP SHA-256: `203779c0a0729a70e8e8d72c47ab0480ecf76a610d2fc857220a1cb2db6531ca`.
+- Host + emulator workflow `50152980319` also passed, including all 8 factory patch headroom checks.
+
+This is a CI-verified FM-1_900 build suitable for the next physical-device validation step. It is not a release approval: physical FM-1 audio/control acceptance and full end-to-end Felucca engine golden-render comparison remain open.
