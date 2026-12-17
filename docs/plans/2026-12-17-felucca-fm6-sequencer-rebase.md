@@ -182,3 +182,20 @@ Still requiring direct regression coverage:
 - FM6-specific gate behavior under tempo changes, swing, cue/chain/song transitions and stop/continue.
 
 The existing sequencer scheduler already supplies a common sample-timed transport to the 909, 303 and FM6. Keep that scheduler and FM6's six-note chord representation; the required work is to complete and verify FM6's recording/editing workflow, not to replace its polyphonic steps with monophonic 303 NOTE/TIE/REST semantics.
+
+### FM6 keyboard recording regression and target build refresh (2026-12-17)
+
+Code head: `82d540ed4aa0c1e4ac0d8d0636f6c9f174845a15` on `work`.
+
+- Added emulator-visible test hooks for FM6 chord slots, velocity/gate metadata, selected step and REC state.
+- Added UI regression coverage for recording simultaneous notes into one step, reusing an existing slot for duplicate pitches, adding further notes without damaging existing slots, filling all six chord slots, and checking default velocity 100 / gate 192.
+- Host FM6 DSP and emulator UI workflows passed. Emulator comparison: 168,021 samples, peak 0.261, maximum difference from host 3.05e-5; screen and LEDs rendered.
+- AC79 target build and full repository tests passed in workflow `50113609964`; checksum and signed build-provenance verification passed.
+- Package identity: `FM-1_900`; `x0x.fwsc` 609,682 B; image 360,748 B; RAM `.data + .bss` 97,792 / 98,304 B (512 B free); DSP pool 335,692 / 344,064 B.
+- `x0x.fwsc` SHA-256: `98eb0b89ceb35021fd1dc571de6b21a9e6611dca1a69b92ee77ea05894de3f08`.
+- `x0x-app.bin` SHA-256: `4b13ef03b218e099731dec626de82561bac06ac59ec6f3af3a89d30728b3e128`.
+- Artifact `packages`: [workflow run 50113609964](https://github.com/glitch1981-cmyk/fm1-x0x/actions/runs/50113609964), artifact ID `17142254563`; ZIP SHA-256: `973362ee89b1521c83523e2210b2060c1ab4ccff77cb5b58157c81e064710071`.
+- The package is a CI-verified build artifact, not a release candidate: upstream FM6 golden-render comparison, remaining feature-parity gates and physical FM-1 acceptance are still open.
+- RAM margin is only 512 B. Avoid new static allocations; any change to memory layout must be followed by a fresh target memory report.
+
+Next direct FM6 sequencer regressions: live recording while transport is running, editing/removing an individual chord slot, and pattern save/load round-trip for all six notes plus velocity/gate and part timing settings.
