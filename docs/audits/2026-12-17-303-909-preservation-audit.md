@@ -56,6 +56,14 @@ Scoped restoration was committed in `d3255e5e5ab7d54fbbb43661a5c15db95d944545`:
 
 Regression test changes were committed in `11a42f166e0ab4ec64c24cc609fe4d4c52486084`. They assert that PRESETS and bank navigation on 909/303 do not move the FM6 cursor, while FM6 retains cursor movement, bank navigation, and playhead separation.
 
+## Validation update (2026-12-17)
+
+- Commit `41433b8c60325dd001ea482d139a1237290d5800` fixed a stale `active` reference left in the restored 303 roll renderer; the target compile had caught it.
+- Commit `508f03e7ea187a752047295292603e3242af1521` corrected the emulator regression test to select parts through the original one-step part encoder.
+- GitHub Actions run `49999401730` (`FM6 DSP host tests`) completed **successfully** for `508f03e`: isolated FM6 host tests passed, browser emulator built, and the expanded emulator UI test passed.
+- Firmware build / full reference test workflow `49999089194` for `41433b8` remains in progress at the pinned AC79 SDK checkout step. It has not yet reached firmware compilation or the full `tests/run_tests.sh` reference suite.
+- The subsequent full-build run for `508f03e` is queued behind that workflow.
+
 ## Status
 
-Code restoration and test updates are committed on `work`. Tests have **not yet been executed** against these commits. The GitHub workflow lookup returned no run for the new commit; do not mark host/emulator/target validation as passed. No physical FM-1 test or flashable candidate is claimed.
+Scoped 303/909 restoration is committed. FM6 host DSP tests and emulator UI regressions pass. The device-target firmware build and full 303/909 golden/reference suite are **not yet validated**. No physical FM-1 test or flashable candidate is claimed.
