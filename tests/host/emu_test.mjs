@@ -135,7 +135,7 @@ ex.web_keys(1 << 7); render(40); ex.web_keys(0); render(30);
 if (ex.web_test_fm6_note(recordStep, 0) !== 41 || ex.web_test_fm6_note(recordStep, 1) !== 45 ||
     ex.web_test_fm6_note(recordStep, 2) !== 48)
   throw new Error("FM6 duplicate-note handling damaged chord slots");
-// Fill the remaining four-note capacity without disturbing earlier notes.
+// Fill the remaining three slots without disturbing earlier notes.
 for (const k of [8, 9, 10]) { ex.web_keys(1 << k); render(40); ex.web_keys(0); render(30); }
 if ([0, 1, 2, 3, 4, 5].some((slot) => ex.web_test_fm6_note(recordStep, slot) === 0xff))
   throw new Error("FM6 REC did not fill all six chord slots");
