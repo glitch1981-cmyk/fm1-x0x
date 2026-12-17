@@ -1,63 +1,77 @@
-# 303 / TR-909 shared LFO destination audit
+# Shared LFO integration audit: FM6, 303 and TR-909
 
 Date: 2026-12-17
 Repository: `glitch1981-cmyk/fm1-x0x`
 Branch: `work`
 
-## Accepted architecture
+## Accepted design
 
-One reusable simplified LFO implementation serves FM6, the remaining 303 and the TR-909. Each part owns independent settings and phase; this is not one global modulation signal. LFO defaults to Depth=0, which must be an exact audio no-op. UI changes must reach the DSP through the audio command queue. No LFO may silently alter stored native parameter values.
+One reusable `x0x_lfo_t` implementation is used by all three active instruments. Each instrument owns independent configuration and phase. The 909 has one LFO instance for its part, with the selected drum voice as the target; changing the selected voice retargets modulation without writing into stored drum parameters.
 
-FM6 replacement is complete and verified separately in `docs/audits/2026-12-17-fm6-lfo-replacement-audit.md`.
+Common controls: Rate 0..127, Depth 0..127, Sine/Triangle/Square and an instrument-specific destination. Depth=0 is the default and must preserve the native signal path exactly. LFO settings are applied to DSP through the audio command queue.
 
-## 303 source findings
+## Implementation verified in source
 
-- There is one 303 part (`NBASS == 1`). Its DSP state is `bass303_t b303[NBASS]`, allocated in the DSP pool.
-- `bass303_t` already owns the live oscillator pitch/slew state (`osc_freq`, `slew_y`), filter cutoff/resonance and envelope state.
-- `run_control()` calculates the oscillator increment (`n_inc`), filter cutoff (`fc`) and amplitude target (`n_a`) at the existing `BASS303_CTRL == 4` sample control rate. It then interpolates those values across the control span.
-- The existing native parameters remain the source of truth: Cutoff, Tune, Volume and their envelopes are not to be overwritten by LFO modulation.
+### Shared primitive
 
-### 303 adapter mapping
+- `firmware/src/dsp/lfo.h` defines the reusable state, rate-to-phase increment, three waveforms, bipolar Q15 output and exact sample-count phase advance.
+- Each consumer embeds its own `x0x_lfo_t`; no shared global phase or mutable global modulation value is used.
+- The primitive clamps Rate/Depth/Waveform/Destination to the supported ranges.
 
-Use the shared LFO's three generic destinations with a 303-specific mapping:
+### FM6
 
-- Pitch: apply a multiplicative offset to `n_inc`, after the existing slide/slew calculation. Do not change `osc_freq`, `slew_y` or the stored Tune pot.
-- Timbre: apply an exponential offset to `fc` before the existing 200..20,000 Hz clamp. This is the filter-cutoff destination; do not change the stored Cutoff pot or EnvMod envelope.
-- Amp: scale `n_a` before it is interpolated into the existing amp path. Do not alter the accent or decay envelopes.
+- The legacy Felucca part-clock and native LFO runtime have been removed.
+- The simplified LFO is FM6's only LFO and supports Pitch, Timbre and Amp.
+- Amp uses existing operator AMS sensitivity; the original operator envelopes and pitch envelope remain separate.
+- Legacy LFO bytes remain reserved/ignored to preserve the external 155-byte patch format.
+- Detailed resource and host/emulator evidence is in `docs/audits/2026-12-17-fm6-lfo-replacement-audit.md`.
 
-Advance the LFO by the exact control span `m` in `run_control()`. When the voice is idle, advance phase by the idle render length as well, so phase remains time-based. Disabled/Depth=0 must leave the old arithmetic path bit-identical (branch around modulation rather than multiplying by 1 if needed).
+### 303
 
-## TR-909 source findings
+- `bass303_t` owns an independent LFO state.
+- Pitch applies a temporary multiplier to the calculated oscillator increment after the existing slide/slew calculation.
+- Filter applies a temporary exponential offset to cutoff before the existing 200..20,000 Hz clamp.
+- Amp scales the computed amplitude target before interpolation.
+- The LFO does not write Tune, Cutoff, envelope, slide or accent pot values.
+- Phase advances by the exact control span; the idle render path also advances phase.
+- The modulation branches are skipped at Depth=0/disabled, preserving the original arithmetic path.
 
-- The 909 is one DSP part with 11 sound voices (BD, SD, LT, MT, HT, RS, CP, CH, OH, CR, RD) plus a non-sounding KIT control row.
-- All voices live inside one `drum909_t d909` object in the DSP pool. The engine's native parameter model is already per voice: `drum909_set(d, voice, index, value)` routes into each voice's native tune, decay, level, tone/drive or sample-rate fields.
-- BD/SD and toms have per-sample pitch-envelope frequencies in their render loops. Sampled hats/cymbals have 32.32 playback increments. RS and CP use their Tune control as filter centre frequency rather than oscillator pitch.
-- Every voice has a native Drive/shape path and output gain. The shared `d9_emit()` boundary is the common per-sample output point.
-- A global modulation broadcast to all 11 voices is not acceptable without explicit selection. The UI already has a selected 909 track (`ui.sel[PART_909]`).
+### TR-909
 
-### 909 adapter mapping and target rule
+- `drum909_t` owns one independent LFO state and a selected voice index.
+- Pitch/Tune temporarily modulates oscillator pitch, sample playback rate, or the RS/CP filter centre where Tune is a filter parameter.
+- Timbre temporarily modulates the selected voice's Drive/shape input.
+- Amp applies temporary gain at the shared per-voice output boundary.
+- Only the selected voice receives the LFO; KIT is excluded. Stored `pots`, sample/noise state, choke behavior, pan and send values are not used as modulation storage.
+- Filter/shape coefficient updates are bounded to the 32-sample control boundary where required; no per-sample modulation buffer is allocated.
+- The 909 LFO phase advances by the exact render length.
 
-- One independent 909-part LFO state; the target is exactly the currently selected drum voice. The KIT row is not a target. Selecting another voice changes the target, not the saved base sound parameters.
-- Pitch/Tune: apply a temporary frequency multiplier to BD/SD/tom oscillator frequency and sampled playback rate. For RS/CP, whose Tune is a filter centre, apply the same temporary multiplier to their filter centre and recalculate coefficients at the LFO control boundary.
-- Timbre: apply a temporary modulation to that selected voice's Drive/shape input, recalculating shape coefficients at the control boundary; never write the modulated value into `pots` or the user's saved sound.
-- Amp: apply a temporary gain at `d9_emit()` for the selected voice only.
-- Advance phase by exact samples. Update modulation at a bounded control span (target 32 samples), not once per full 256-sample engine block. Do not allocate a per-sample buffer. Keep noise history, summing order, pan glides and choke behavior unchanged.
-- If a particular voice path cannot support a destination without changing its native algorithm or adding expensive per-sample coefficient work, expose only the destinations that have a tested adapter for that voice.
+## UI, command queue and persistence
 
-## Persistence and command path
+- The UI has one LFO page per active instrument, with Rate, Depth, Wave and instrument-specific Dest labels.
+- A short LFO button press retains the MIX shortcut. Holding it for at least 500 ms opens the selected part's LFO page for FM6, 303 and 909.
+- Changing the selected 909 drum voice calls the target-sync path; only the target voice changes.
+- `engine_lfo_set()` packs part, voice, waveform and destination into the existing bounded command queue. The audio ISR applies the command to the appropriate DSP instance; UI code does not write DSP state directly.
+- `sound_t` stores independent FM6, 303 and 909 Rate/Depth/Wave/Dest values. Old sound-object payloads missing these fields receive Rate=64, Depth=0, Sine, Pitch defaults. Values are clamped when loading.
+- No separate persisted Enable bit exists in `sound_t`; Depth=0 is the safe disabled/default state. The queue treats Depth=0 as disabled.
 
-- Add independent 303 and 909 LFO settings to `sound_t`, retaining the existing FM6 fields and appending new fields only (no structure shifts to historical fields).
-- Old projects must load with both new LFO depths at zero. Clamp Rate/Depth to 0..127, Waveform to 0..2 and Destination to the supported values. Save migration tests for every historical sound-object payload length.
-- Reuse the existing audio command queue. Extend its LFO command payload with a part selector and, for 909, the selected voice target. Keep the ISR update bounded.
-- Use the same four-control UI grammar (Rate, Depth, Wave, Dest) for each part. The existing short LFO press remains the MIX shortcut; long press opens the selected part's LFO page. No undocumented-only access path.
+## Host test coverage present in the repository
 
-## Required verification
+- `tests/host/lfo_test.c`: generic phase, waveforms, bounds, depth/disable, independent instances and chunk invariance.
+- `tests/host/bass303_lfo_test.c`: all three destinations modulate, Depth=0 is sample-identical, and independent 303 instances do not affect each other.
+- `tests/host/drum909_lfo_test.c`: all 11 drum voices and all three destinations, Depth=0 identity, selected-voice isolation and independent 909 instances.
+- `tests/run_tests.sh` invokes both instrument LFO tests and the 303/909 golden DSP hash regression.
+- Latest host/emulator workflow for commit `72c8fbf1fda922437367e6920c3e1a87b8a76078` completed successfully: run `50143506099`.
+- The matching AC79 firmware-build workflow run `50143506392` was cancelled. Therefore this commit does not yet have a successful target-build result.
 
-- 303: old golden renders remain sample-identical at Depth=0 and when disabled; Pitch/Timbre/Amp each produce a bounded, measurable modulation when enabled; slide, accent, envelope and drive tests remain green.
-- 909: every supported voice/destination has an isolated test; only the selected voice changes; other voices, kit parameters, noise sequence, sample choke, pan and sends remain unchanged. Depth=0 is bit-identical for every voice.
-- Both: project save/load and all old project migrations; audio command queue and emulator UI; target DSP-pool/RAM/CPU measurements; full 303/909 golden-reference suite.
-- Physical FM-1 listening remains a separate acceptance gate.
+## Remaining gates
 
-## Status
+1. Re-run the AC79 firmware build after this audit correction and capture current RAM, DSP-pool and image-size measurements. The previous FM6-only baseline is not a measurement of the three-consumer integration.
+2. Add/verify explicit persistence tests for all historical sound-object lengths and round-trip of the three LFO setting groups; source migration logic exists, but this audit does not claim a dedicated LFO migration test.
+3. Verify command-queue behavior under parameter floods and simultaneous part changes; the command is bounded and uses the existing queue, but no dedicated LFO queue stress test is identified here.
+4. Compare FM6 against the pinned Felucca reference with the legacy LFO neutralized.
+5. Perform listening and control checks on a physical FM-1. No physical-device test has been performed.
 
-Audit only. No 303 or TR-909 LFO code has been changed yet. The 303 adapter is the next implementation unit; the 909 adapter follows after its per-voice tests and control-span integration are designed.
+## Conclusion
+
+The common LFO is already connected in source to FM6, 303 and TR-909. Host-level instrument tests and the host/emulator workflow pass. The old status claiming that 303/909 are not connected is obsolete. This is not yet a flash-approved firmware candidate: the current three-consumer AC79 build/resource report, explicit persistence/queue stress evidence, FM6 upstream reference comparison and physical FM-1 testing remain open.
