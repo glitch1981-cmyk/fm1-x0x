@@ -110,9 +110,16 @@ static inline uint32_t fm6_voice_frame_render(fm6_voice_t *voice,
         if (max_gain) {
             static uint32_t debug_count;
             if (debug_count < 12u) {
-                printf("FM6_FB_DEBUG alg=%lu max=%ld fb=%ld,%ld dc=%ld\\n",
+                printf("FM6_FB_DEBUG alg=%lu max=%ld fb=%ld,%ld dc=%ld",
                        (unsigned long)alg, (long)max_gain,
                        (long)voice->fb[0], (long)voice->fb[1], (long)voice->dc);
+                for (k = 0; k < 6u; ++k)
+                    if ((route[k] & 0xc0u) == 0xc0u)
+                        printf(" k%lu=%lx:%ld/%ld",
+                            (unsigned long)k, (unsigned long)route[k],
+                            (long)frame->op[k].gain_start,
+                            (long)frame->op[k].gain_target);
+                printf("\\n");
                 ++debug_count;
             }
             assert(voice->fb[0] <= max_gain && voice->fb[0] >= -max_gain);
