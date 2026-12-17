@@ -5200,6 +5200,15 @@ uint32_t ui_test_fm6_step(void)
     const fm6_step_t *st = &cur_pat()->fm6.step[ui.cursor];
     return (uint32_t)st->note[ui.fm6_slot] | ((uint32_t)st->velocity << 8) | ((uint32_t)st->gate << 16);
 }
+uint32_t ui_test_fm6_mod_lfo_page(void)
+{
+    const char *t;
+    if (ui.view != V_PART || cur_page() >= pg.n)
+        return 0;
+    t = pg.title[cur_page()];
+    return t[0] == 'M' && t[1] == 'O' && t[2] == 'D' && t[3] == ' ' &&
+           t[4] == 'L' && t[5] == 'F' && t[6] == 'O' && t[7] == 0;
+}
 #endif
 int ui_dirty(void) { return ui.dirty != 0; }
 void ui_say(const char *a, const char *b) { say(a, b); }
