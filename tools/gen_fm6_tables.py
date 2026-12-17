@@ -33,6 +33,8 @@ def generate(path):
         f"#define FM6_CTL {CTL}",
         f"#define FM6_PENV_UNIT {int(CTL * (1 << 24) / (21.3 * FS) + 0.5)}",
         f"#define FM6_FREQ_R {int(round(2 ** 40 / FS))}u",
+        f"#define FM6_AMS_C0 {int(round(12.2 * math.log2(math.e) * 2 ** 24))}",
+        f"#define FM6_AMS_K {int(round(0.07 / 262144 * math.log2(math.e) * 2 ** 24 * 1024))}",
         ""
     ]
     lines += arr("SINE", "int16_t",
