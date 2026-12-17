@@ -52,7 +52,10 @@ for token in (
     "uint8_t fm6_lfo_depth;",
     "uint8_t fm6_lfo_wave;",
     "uint8_t fm6_lfo_dest;",
+    "uint8_t b303_lfo_rate, b303_lfo_depth, b303_lfo_wave, b303_lfo_dest;",
+    "uint8_t d909_lfo_rate, d909_lfo_depth, d909_lfo_wave, d909_lfo_dest;",
     "void engine_fm6_edit_set(int index, int value);",
+    "void engine_lfo_set(int part, int voice, uint8_t rate, uint8_t depth,");
     "void engine_fm6_lfo_set(uint8_t rate, uint8_t depth, uint8_t waveform, uint8_t destination);",
 ):
     assert token in header, f"engine API/profiler declaration missing: {token}"
@@ -75,15 +78,15 @@ assert "case R_FM6_FACTORY: return proj.sound.fm6_slot;" in ui
 assert "static int load_sound(sound_t *dst)" in project, "sound load must accept prior FM6 payloads"
 assert "__builtin_offsetof(sound_t, fm6_edit)" in project, "sound migration boundary must precede appended EDIT state"
 assert "__builtin_offsetof(sound_t, fm6_lfo_rate)" in project, "sound migration boundary must precede appended LFO state"
-for token in ("dst->fm6_lfo_rate = 64u", "dst->fm6_lfo_depth = 0u", "dst->fm6_lfo_wave = 0u", "dst->fm6_lfo_dest = 0u", "fm6_lfo_dest > 2u", "stored_known[OBJ_SOUND] = 0"):
+for token in ("dst->fm6_lfo_rate = 64u", "dst->fm6_lfo_depth = 0u", "dst->fm6_lfo_wave = 0u", "dst->fm6_lfo_dest = 0u", "dst->b303_lfo_rate = 64u", "dst->d909_lfo_rate = 64u", "fm6_lfo_dest > 2u", "stored_known[OBJ_SOUND] = 0"):
     assert token in project, f"legacy project LFO migration missing: {token}"
-for token in ("R_FM6_LFO", "FM6_MOD_LFO_P", 'add_page("LFO", PR(R_FM6_LFO', "engine_fm6_lfo_set(proj.sound.fm6_lfo_rate"):
+for token in ("R_LFO", "PART_LFO_P", 'add_page("LFO", PR(R_LFO, PART_FM6', "engine_lfo_set(PART_FM6, 0, proj.sound.fm6_lfo_rate"):
     assert token in ui, f"FM6 modulation LFO UI missing: {token}"
-assert "if (is_fm6()) {" in ui and "set_view(V_MIX);" in ui and "lfo_page = k;" in ui, \
-    "FM-1 LFO key must open the single FM6 LFO page directly and retain a path to MIX"
+assert "if (is_fm6() || is_303() || is_drum())" in ui and "set_view(V_MIX);" in ui and "lfo_page = k;" in ui, \
+    "FM-1 LFO key must open the selected part's single LFO page and retain a path to MIX"
 assert '"MOD LFO"' not in ui and '"LFO SPEED"' not in ui, "legacy FM6 LFO UI must be removed"
-assert '"PITCH", "TIMBRE", "AMP"' in ui, "FM6 shared LFO must retain pitch, timbre and amplitude destinations"
-assert "case R_FM6_LFO: return r.c < 4 ? &FM6_MOD_LFO_P[r.c] : 0;" in ui
+assert '"PITCH", "TIMBRE", "AMP"' in ui and '"PITCH", "FILTER", "AMP"' in ui and '"TUNE", "DRIVE", "AMP"' in ui, "each part must expose its audited shared LFO destinations"
+assert "case R_LFO:" in ui and "r.a == PART_303 ? &B303_LFO_DEST_P" in ui
 for token in ('R_FM6_EDIT', '"EDIT"', '"EDIT 2"', 'engine_fm6_edit_set(r.c, raw)'):
     assert token in ui, f"FM6 EDIT UI integration missing: {token}"
 assert '"FM6"' in ui, "PERF page must label the FM6 render stage"
@@ -93,11 +96,11 @@ for token in ("draw_fm6", "R_FM6_NOTE", "R_FM6_FACTORY", "fm6_step_key", "fm6_kb
 assert '"dsp/fm6.c"' in build, "target build must compile FM6 as an optimized DSP unit"
 assert '"gen_fm6_tables.py"' in build and '"gen_fm6_patches.py"' in build
 # The packed LFO command must preserve all four UI values across the ISR boundary.
-assert "cq_put(C_FLFO, rate, depth, (uint32_t)waveform | ((uint32_t)destination << 2));" in engine
-assert "fm6_mod_lfo_set(&fm6, (uint8_t)a, (uint8_t)b, (uint8_t)(v & 3u), (uint8_t)((v >> 2) & 3u), b != 0u);" in engine
+assert "cq_put(C_FLFO, rate, depth, c);" in engine and "((uint32_t)part << 4)" in engine and "((uint32_t)voice << 6)" in engine
+assert "drum909_mod_lfo_set(&d909, voice" in engine and "bass303_mod_lfo_set(&b303[0]" in engine and "fm6_mod_lfo_set(&fm6" in engine
 # UI edits must read/write the project mirror and publish the complete configuration.
-assert "return r.c == 0 ? proj.sound.fm6_lfo_rate : r.c == 1 ? proj.sound.fm6_lfo_depth :" in ui
-assert "engine_fm6_lfo_set(proj.sound.fm6_lfo_rate, proj.sound.fm6_lfo_depth," in ui
-assert "case R_FM6_LFO:" in ui and "proj.sound.fm6_lfo_dest = (uint8_t)v;" in ui
+assert "if (r.a == PART_FM6)" in ui and "proj.sound.fm6_lfo_rate" in ui
+assert "engine_lfo_set(PART_FM6, 0, proj.sound.fm6_lfo_rate" in ui
+assert "case R_LFO:" in ui and "proj.sound.fm6_lfo_dest = (uint8_t)v;" in ui
 
 print("FM6 X0X engine wiring and target build registration: ok")
