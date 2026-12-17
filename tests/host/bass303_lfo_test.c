@@ -50,7 +50,7 @@ static void test_depth_zero_is_exact_noop(void)
 {
     unsigned dest;
     setup(&base);
-    render_one(&base, ref, 0);
+    render_one(&base, ref, 1);
     for (dest = X0X_LFO_PITCH; dest <= X0X_LFO_AMP; ++dest) {
         setup(&test_a);
         bass303_mod_lfo_set(&test_a, 127u, 0u, X0X_LFO_SQUARE,
@@ -67,7 +67,7 @@ static void test_each_destination_modulates(void)
         setup(&test_a);
         bass303_mod_lfo_set(&test_a, 127u, 127u, X0X_LFO_SINE,
                             (uint8_t)dest, 1u);
-        render_one(&test_a, out, 0);
+        render_one(&test_a, out, 1);
         assert(differs(ref, out));
         for (uint32_t i = 0; i < N; ++i)
             assert(isfinite(out[i]));
