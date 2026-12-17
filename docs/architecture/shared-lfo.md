@@ -75,3 +75,15 @@ Architecture decision recorded. This document does not claim that the shared mod
 - Target build: app image 359,428 B; RAM `.data + .bss` 97,788 / 98,304 B (516 B free); DSP pool 335,688 / 344,064 B (8,376 B free).
 - Flash package: 609,682 B, target identity `FM-1_900`, SHA-256 `171a5499c8a5ab5f34d1b3d59275ed309083ef48db36256a43507336d0e52e86`.
 - The LFO is still not exposed through project persistence/UI and has not been auditioned on physical FM-1 hardware. This package is a verified integration build, not proof of device-level sound quality.
+
+
+## FM6 controls and project persistence — 2026-12-17
+
+The earlier status above records the state before the FM6 application integration. It is superseded by the following implementation update:
+
+- `sound_t` now stores Rate, Depth, Wave and Destination as four appended bytes. Factory/default sound initializes Rate=64, Depth=0, Sine, Pitch.
+- `load_sound()` accepts the previous payload sizes. Legacy projects receive the disabled defaults; the shorter pre-SLOT/OWN formats preserve their resolved patch as OWN. The object is marked for rewrite on the next save.
+- The UI exposes a separate `MOD LFO` page. The original Felucca `LFO` page is unchanged.
+- UI changes publish a complete configuration through `C_FLFO` in the audio command queue; the audio-side consumer calls `fm6_mod_lfo_set()`. The UI does not write DSP state directly.
+- `tests/host/fm6_engine_wiring_test.py` now guards the queue, UI, sound fields and legacy migration seams.
+- Automated compilation/regression for these latest integration commits and physical FM-1 audition are not yet confirmed. The feature must not be described as validated until the full host tests, target build, memory report and emulator workflow pass.
