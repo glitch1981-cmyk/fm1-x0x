@@ -59,28 +59,33 @@ static inline void x0x_lfo_init(x0x_lfo_t *lfo, uint8_t rate,
     x0x_lfo_config(lfo, rate, depth, waveform, destination, enabled);
 }
 
-/* Bipolar Q15 modulation. Disabled and Depth=0 are exact zero operations. */
-static inline int32_t x0x_lfo_value(const x0x_lfo_t *lfo)
+/* Bipolar Q15 modulation at an arbitrary phase. Disabled and Depth=0 are exact zero operations. */
+static inline int32_t x0x_lfo_value_at(const x0x_lfo_t *lfo, uint32_t phase)
 {
     int32_t value;
     if (!lfo->enabled || !lfo->depth)
         return 0;
     switch (lfo->waveform) {
     case X0X_LFO_TRIANGLE: {
-        uint32_t p = lfo->phase >> 15;
+        uint32_t p = phase >> 15;
         value = p < 65536u ? (int32_t)p - 32768
                            : 98303 - (int32_t)p;
         break;
     }
     case X0X_LFO_SQUARE:
-        value = (lfo->phase & 0x80000000u) ? -32768 : 32767;
+        value = (phase & 0x80000000u) ? -32768 : 32767;
         break;
     default:
-        value = (int32_t)(fm_sin_turns((float)lfo->phase *
+        value = (int32_t)(fm_sin_turns((float)phase *
                                       (1.0f / 4294967296.0f)) * 32767.0f);
         break;
     }
     return (value * (int32_t)lfo->depth) / 127;
+}
+
+static inline int32_t x0x_lfo_value(const x0x_lfo_t *lfo)
+{
+    return x0x_lfo_value_at(lfo, lfo->phase);
 }
 
 static inline void x0x_lfo_advance(x0x_lfo_t *lfo, uint32_t samples)
