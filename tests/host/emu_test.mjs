@@ -41,6 +41,10 @@ if (ex.web_test_spage() !== 3 || ex.web_test_cursor() !== 63)
 tapButton(12); tapButton(12); tapButton(12);      // return to the first bank for the audio fixture
 if (ex.web_test_spage() !== 0 || ex.web_test_cursor() !== 15)
   throw new Error("SEQ did not return to the first bank");
+tapButton(10); render(600);                       // PLAY advances the playhead without moving the edit cursor
+if (ex.web_test_cursor() !== 15 || ex.web_test_playhead() === 0)
+  throw new Error("SEQ playhead moved the edit cursor or did not advance");
+tapButton(10);                                    // stop before the audio golden fixture
 out.length = 0;                                    // exclude UI-test audio from the golden WAV comparison
 render(500);
 tapkey(1);
