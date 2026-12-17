@@ -73,6 +73,21 @@ The effective patch and selected algorithm/feedback/detune values must be the on
 10. SLOT OWN round-trip preserves the original own patch; invalid/empty slots do not alter it.
 11. Existing 303/TR-909 golden-render and emulator regressions remain unchanged and pass.
 
-## Current status
+## Implementation status (2026-12-17)
 
-This document is the source-derived implementation contract, not an implementation claim. The current X0X adapter still lacks the EDIT layer and Felucca modulation-matrix parity. No flashable candidate is approved.
+Implemented and committed on branch `work`:
+
+- Seven sound macros ALG, FB, MLVL, MRAT, MEG, VMOD and DTUN are stored in `sound_t.fm6_edit[7]`.
+- The FM6 UI exposes them on EDIT / EDIT 2 pages. Signed controls use offset UI ranges but retain their original signed values in project data.
+- Main-loop changes enter the audio ISR through a dedicated `C_FEDIT` command; the DSP applies them to an effective patch, leaving the stored 155-byte patch untouched.
+- Project loading accepts both the previous sound payload size and the extended payload. Older projects default the appended EDIT values to zero; loaded values are clamped to the source-defined ranges.
+- Host FM6 DSP tests pass after the UI/project/queue integration commits. Full target firmware and emulator UI checks are running for the latest branch head.
+
+Not implemented or not yet parity-verified:
+
+- SLOT/OWN source selection and its own-patch preservation.
+- The full Felucca modulation matrix, including CUT/SHP/PIT routing. MLVL currently reaches the modulator-level input, but CUT is not combined with it.
+- Original LFO waveform/key-sync/reset behavior and complete patch-field parity.
+- Golden audio comparison against the pinned upstream FM6 engine, target CPU/RAM/headroom qualification and physical FM-1 testing.
+
+No flashable candidate is approved.
