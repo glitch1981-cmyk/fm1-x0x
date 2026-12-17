@@ -101,16 +101,18 @@ ex.web_enc(5, 1); render(40);                      // K3: gate
 stepFm6 = ex.web_test_fm6_step();
 if (((stepFm6 >> 16) & 0xff) === ((beforeFm6 >> 16) & 0xff))
   throw new Error("FM6 CHORD page did not edit gate");
-// The printed LFO button must land on FM6's dedicated part-shared LFO page.
-tapButton(3); render(40);
-if (!ex.web_test_fm6_mod_lfo_page())
-  throw new Error("FM6 LFO button did not open the MOD LFO page");
+// A short LFO press retains the established MIX shortcut (used by existing jams).
 tapButton(3); render(40);
 if (ex.web_test_fm6_mod_lfo_page())
-  throw new Error("FM6 LFO button did not provide the documented MIX shortcut");
-tapButton(3); render(40);
+  throw new Error("FM6 short LFO press unexpectedly left MIX for MOD LFO");
+// A long LFO press opens the dedicated modulation page.
+ex.web_buttons(1 << 3); render(600); ex.web_buttons(0); render(40);
 if (!ex.web_test_fm6_mod_lfo_page())
-  throw new Error("FM6 LFO page could not be reopened from MIX");
+  throw new Error("FM6 long LFO press did not open the MOD LFO page");
+// A short press from MOD LFO returns to MIX without changing other instruments.
+tapButton(3); render(40);
+if (ex.web_test_fm6_mod_lfo_page())
+  throw new Error("FM6 short LFO press did not return to MIX");
 
 const fb = new Uint16Array(mem.buffer, ex.web_fb(), 240 * 240);
 const drawn = fb.some((p) => p !== 0), lit = ex.web_lit_keys() !== 0;
