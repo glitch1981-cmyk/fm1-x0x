@@ -96,7 +96,7 @@ static float mix_pl[MIX_PARTS] = {1, 1, 1}, mix_pr[MIX_PARTS] = {1, 1, 1};
 /* ------------------------------------------------------- command queue --- */
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR):
  * type:4 | a:8 | b:8 | c:12 */
-enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_FON, C_FOFF, C_NOP };
+enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_FON, C_FOFF, C_NOP, C_FEDIT };
 #define CQ 1024u
 static uint32_t cq[CQ];
 static volatile uint32_t cq_w, cq_r;
@@ -297,6 +297,8 @@ void engine_apply_sound(const sound_t *s)
 {
     int t, v, i;
     fm6_patch_set(&fm6, s->fm6_patch);
+    for (i = 0; i < 7; ++i)
+        engine_fm6_edit_set(i, s->fm6_edit[i]);
     engine_set(T_MST, 0, MST_COMP1, s->v[T_MST][0][MST_COMP1]);   /* the macros first: the pots they set */
     engine_set(T_MST, 0, MST_DJF, s->v[T_MST][0][MST_DJF]);       /* follow as saved (a project's own sound) */
     for (t = 0; t < NTARGETS; t++)
@@ -334,6 +336,11 @@ void engine_fm6_midi_channel(int channel)
 }
 int engine_fm6_factory(int index) { return index >= 0 ? fm6_patch_factory(&fm6, (uint32_t)index) : 0; }
 void engine_fm6_patch_set(const uint8_t patch[155]) { fm6_patch_set(&fm6, patch); }
+void engine_fm6_edit_set(int index, int value)
+{
+    if (index >= 0 && index < 7 && value >= -64 && value <= 127)
+        cq_put(C_FEDIT, (uint32_t)index, 0, (uint32_t)(value + 128));
+}
 void engine_fm6_patch_copy(uint8_t patch[155]) { fm6_patch_copy(&fm6, patch); }
 int engine_fm6_factory_patch(int index, uint8_t patch[155])
 {
@@ -742,6 +749,8 @@ static void drain(void)
             else
                 fm6_note_off(&fm6, (uint8_t)a);
         }
+        else if (type == C_FEDIT && a < 7u)
+            fm6_edit_set(&fm6, a, (int32_t)v - 128);
     }
     cq_r = r;
     while (guard-- && plat_midi_in(&pkt))
