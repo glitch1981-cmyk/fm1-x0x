@@ -62,7 +62,7 @@ assert "sound_obj_fits" in project, "project sound object must fit the persisten
 assert "project_fm6_factory" in project and "project_fm6_patch_set" in project
 for token in ("dst->fm6_own_patch[i] = dst->fm6_patch[i]", "dst->fm6_slot = 8u", "proj.sound.fm6_slot == 8u", "index == 8", "index < 8"):
     assert token in project, f"SLOT/OWN project behavior missing: {token}"
-assert '{"SLOT", 8, 8, 0}' in ui, "FM6 selector must expose F1..F8 and OWN only"
+assert '{"SLOT", 8, 8, FM6_SLOT_N}' in ui and '"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "OWN"' in ui, "FM6 selector must expose F1..F8 and OWN only"
 assert "case R_FM6_FACTORY: return proj.sound.fm6_slot;" in ui
 assert "static int load_sound(sound_t *dst)" in project, "sound load must accept prior FM6 payloads"
 assert "__builtin_offsetof(sound_t, fm6_edit)" in project, "sound migration boundary must precede appended EDIT state"
