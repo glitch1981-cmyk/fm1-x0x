@@ -5193,6 +5193,11 @@ uint32_t ui_test_bass_step(void)
     const bstep_t *st = &cur_pat()->bass[bidx()].step[ui.cursor];
     return (uint32_t)st->note | ((uint32_t)st->flags << 8);
 }
+uint32_t ui_test_fm6_step(void)
+{
+    const fm6_step_t *st = &cur_pat()->fm6.step[ui.cursor];
+    return (uint32_t)st->note[ui.fm6_slot] | ((uint32_t)st->velocity << 8) | ((uint32_t)st->gate << 16);
+}
 #endif
 int ui_dirty(void) { return ui.dirty != 0; }
 void ui_say(const char *a, const char *b) { say(a, b); }
