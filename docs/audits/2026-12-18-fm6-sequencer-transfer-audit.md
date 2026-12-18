@@ -176,3 +176,15 @@ Remaining validation boundary:
 - This does not establish physical FM-1 behavior. No device test has been performed in this session.
 - Dedicated scenario coverage is still desirable for FM6 TIE chains under reverse/ping-pong playback, pattern wrap/cue transitions, live edits while a chord is held, and UI key gesture/selection behavior. Do not treat these untested interaction combinations as device-verified.
 - No new DSP or LFO work should begin until the remaining sequencer behavior and the FM6 live UI workflow have been checked.
+
+
+## Direction, live-edit and pattern-cue regression coverage (2026-12-18)
+
+Added a focused host-test group for the remaining playback combinations:
+
+- Reverse playback: NOTE -> TIE -> REST in reverse step order; confirms the short NOTE gate is suppressed until REST.
+- Ping-pong playback: NOTE -> TIE -> TIE across the turn and back; confirms the chord survives the reverse leg and retriggers only when the sequence returns to the NOTE step.
+- Live edit: clearing the upcoming TIE marker to REST while the NOTE is sounding; confirms the next edited step releases the chord.
+- Pattern cue: a queued pattern switch at the shared 909 bar boundary; confirms FM6 follows the cue and the restart path releases a chord held through TIE.
+
+These are new regression assertions only. They have not yet been executed at the time of this commit; CI must pass before treating them as verified. The physical FM-1 remains untested.
