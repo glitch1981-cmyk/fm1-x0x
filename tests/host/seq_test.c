@@ -274,8 +274,9 @@ static void test_fm6_tie_direction_live_edit_and_cue(void)
     P[0].fm6.step[0].velocity = 100;
     P[0].fm6.step[0].gate = 48;
     P[0].fm6.step[1].velocity = (uint8_t)(100u | FM6_STEP_TIE);
-    seq_cue(&S, 1);
     seq_start(&S);
+    run(1); /* let the current pattern start before queuing its next-bar cue */
+    seq_cue(&S, 1);
     run(step * 16u + 8u);
     CHECK(S.ppat[TRK_FM6] == 1, "FM6 follows the queued pattern at the shared bar boundary");
     CHECK(find(E_FM6_OFF, 60, 0) >= 0,
