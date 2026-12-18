@@ -115,7 +115,7 @@ static int next_pos(seq_t *s, int t, int p, int commit)
         if (!commit)
             return (p + 1) % len;                    /* other tracks have no random look-ahead */
         if (t == TRK_FM6 && tr->held_note) {           /* FM6 cached the exact random destination for TIE/gate */
-            n = (int)tr->held_note - 1;
+            n = ((int)tr->held_note - 1) % len; /* pattern length may have changed since look-ahead */
             tr->held_note = 0;
             return n;
         }
