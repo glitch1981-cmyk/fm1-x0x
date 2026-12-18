@@ -123,6 +123,39 @@ static void test_fm6_chord_gate_and_stop(void)
     CHECK(off67 >= 0, "transport Stop releases the FM6 chord");
 }
 
+static void test_fm6_tie(void)
+{
+    uint32_t step_q8;
+    int on60, on64, off60, off64;
+    reset();
+    S.bpm = 120.0f;
+    S.send_notes = 0;
+    P[0].fm6.step[0].note[0] = 60;
+    P[0].fm6.step[0].note[1] = 64;
+    P[0].fm6.step[0].velocity = 100;
+    P[0].fm6.step[0].gate = 64;          /* deliberately short: TIE must override it */
+    P[0].fm6.step[1].velocity = (uint8_t)(100u | FM6_STEP_TIE);
+    P[0].fm6.step[2].note[0] = 0xff;     /* REST releases the held chord */
+    step_q8 = seq_step_q8(&S, RATE_16);
+    seq_start(&S);
+    run(1);
+    on60 = find(E_FM6_ON, 60, 0);
+    on64 = find(E_FM6_ON, 64, 0);
+    CHECK(on60 >= 0 && on64 >= 0, "FM6 NOTE starts the complete chord");
+    if (on60 >= 0)
+        CHECK(evs[on60].b == 100, "FM6 TIE marker never leaks into MIDI velocity");
+    run((step_q8 >> 8) + 2u);             /* cross the first short gate and the TIE boundary */
+    CHECK(find(E_FM6_OFF, 60, 0) < 0 && find(E_FM6_OFF, 64, 0) < 0,
+          "FM6 NOTE followed by TIE sustains the chord across both gates");
+    CHECK(find(E_FM6_ON, 60, on60 + 1) < 0 && find(E_FM6_ON, 64, on64 + 1) < 0,
+          "FM6 TIE does not retrigger chord notes");
+    run((step_q8 >> 8) + 2u);             /* the following empty NOTE/REST step */
+    off60 = find(E_FM6_OFF, 60, 0);
+    off64 = find(E_FM6_OFF, 64, 0);
+    CHECK(off60 >= 0 && off64 >= 0, "FM6 REST releases every held chord note");
+    printf("  FM6 NOTE/TIE/REST articulation: checked\n");
+}
+
 static void test_fm6_mute_and_song_repeat_bits(void)
 {
     song_bar_t bar;
@@ -932,6 +965,7 @@ static void test_transport_batch(void)
 int main(void)
 {
     test_fm6_chord_gate_and_stop();
+    test_fm6_tie();
     test_fm6_mute_and_song_repeat_bits();
     test_drum_timing();
     test_swing_and_rates();
