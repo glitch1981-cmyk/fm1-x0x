@@ -113,7 +113,12 @@ static int next_pos(seq_t *s, int t, int p, int commit)
         return n;
     case DIR_RANDOM:
         if (!commit)
-            return (p + 1) % len;                    /* a TIE look-ahead cannot know: assume forward */
+            return (p + 1) % len;                    /* other tracks have no random look-ahead */
+        if (t == TRK_FM6 && tr->held_note) {           /* FM6 cached the exact random destination for TIE/gate */
+            n = (int)tr->held_note - 1;
+            tr->held_note = 0;
+            return n;
+        }
         return (int)(rng_next(&tr->rng) % (uint32_t)len);
     default:
         return (p + 1) % len;
@@ -203,7 +208,15 @@ static void fire_fm6(seq_t *s, int p, uint32_t step_q8, uint32_t carry,
     gate = step->gate ? step->gate : 192u;
     if (!velocity)
         velocity = 100;
-    nx = next_pos(s, TRK_FM6, p, 0);
+    if ((part->dir & 3u) == DIR_RANDOM) {
+        int len = seq_part_len(s, TRK_FM6);
+        if (!tr->held_note)
+            tr->held_note = (uint8_t)(rng_next(&tr->rng) % (uint32_t)len + 1u);
+        nx = (int)tr->held_note - 1;
+    } else {
+        tr->held_note = 0;
+        nx = next_pos(s, TRK_FM6, p, 0);
+    }
     for (i = 0; i < FM6_CHORD_NOTES; ++i) {
         int note = step->note[i];
         if (note == 0xff)
