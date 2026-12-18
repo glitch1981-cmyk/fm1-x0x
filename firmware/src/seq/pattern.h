@@ -58,8 +58,12 @@ typedef struct {
 } dpart_t;
 
 /* FM6: up to six simultaneous notes per step, one shared velocity and gate.
- * 0xFF is an empty chord slot; gate 1..255 is a fraction of the step. */
+ * 0xFF is an empty chord slot; gate 1..255 is a fraction of the step.
+ * The high bit of velocity marks TIE; the lower seven bits remain MIDI velocity.
+ * This deliberately preserves sizeof(fm6_step_t) and the serialized pattern ABI. */
 #define FM6_CHORD_NOTES 6
+#define FM6_STEP_TIE 0x80u
+#define FM6_STEP_VELOCITY_MASK 0x7fu
 typedef struct {
     uint8_t note[FM6_CHORD_NOTES];
     uint8_t velocity;
