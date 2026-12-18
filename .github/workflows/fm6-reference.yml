@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Pinned Felucca FM6 reference tests
+
+on:
+  push:
+    branches: [work]
+    paths:
+      - ".github/workflows/fm6-reference.yml"
+      - "firmware/src/dsp/fm6.c"
+      - "firmware/src/dsp/fm6_*"
+      - "tests/host/fm6_*"
+      - "tools/gen_fm6_tables.py"
+      - "tools/gen_fm6_patches.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  felucca-reference:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out X0X under test
+        uses: actions/checkout@v4
+
+      - name: Check out pinned original Felucca and its exact submodules
+        uses: actions/checkout@v4
+        with:
+          repository: hugelton/Felucca
+          ref: f5b8b5d84fa322ec662f8918d78701a7366345d9
+          path: upstream/felucca
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Generate the original Felucca DSP tables and factory voices
+        working-directory: upstream/felucca
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/gen build/host build/fm6_reference_demo
+          python3 tools/gen_tables.py build/gen/felucca_tables.h
+          python3 tools/gen_fm6_patches.py build/gen/felucca_fm6.h
+
+      - name: Compile and run the original Felucca FM6 engine regression
+        working-directory: upstream/felucca
+        shell: bash
+        run: |
+          set -euo pipefail
+          cc -O2 -w -Ibuild/gen -Ifirmware/src \
+            -o build/host/fm6_test tests/fm6_test.c -lm
+          build/host/fm6_test build/fm6_reference_demo 2>&1 | tee build/host/fm6_reference.log
+
+      - name: Preserve original-engine logs and render demonstrations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pinned-felucca-fm6-reference
+          path: |
+            upstream/felucca/build/host/fm6_reference.log
+            upstream/felucca/build/fm6_reference_demo/
+          if-no-files-found: warn
