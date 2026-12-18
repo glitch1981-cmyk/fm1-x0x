@@ -154,6 +154,22 @@ static void test_fm6_tie(void)
     off64 = find(E_FM6_OFF, 64, 0);
     CHECK(off60 >= 0 && off64 >= 0, "FM6 REST releases every held chord note");
 
+    /* Random direction must look ahead to the actual random destination, not p+1. */
+    reset();
+    S.bpm = 120.0f;
+    S.send_notes = 0;
+    P[0].fm6.dir = DIR_RANDOM;
+    P[0].fm6.step[0].note[0] = 60;
+    P[0].fm6.step[0].velocity = 100;
+    P[0].fm6.step[0].gate = 64;
+    P[0].fm6.step[2].note[0] = 60;
+    P[0].fm6.step[2].velocity = (uint8_t)(100u | FM6_STEP_TIE);
+    seq_start(&S);
+    run(1);
+    run((step_q8 >> 8) + 2u);
+    CHECK(find(E_FM6_OFF, 60, 0) < 0,
+          "FM6 NOTE followed by the actual random TIE destination sustains its chord");
+
     /* Starting on a TIE (e.g. random direction or a pattern cue) uses its stored chord. */
     reset();
     S.bpm = 120.0f;
