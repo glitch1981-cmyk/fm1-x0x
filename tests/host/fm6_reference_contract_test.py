@@ -12,7 +12,9 @@ required = (
     "python3 tools/gen_tables.py build/gen/felucca_tables.h",
     "python3 tools/gen_fm6_patches.py build/gen/felucca_fm6.h",
     "python3 tools/gen_samples.py build/gen/felucca_samples.h",
-    "-Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1",
+    "-Ifirmware/hal",
+    "-Ifirmware/bsp/chip",
+    "-Ifirmware/bsp/boards/fm1",
     "tests/fm6_test.c",
 )
 missing = [item for item in required if item not in workflow]
