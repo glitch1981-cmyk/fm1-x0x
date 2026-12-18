@@ -105,3 +105,32 @@ Existing automated test target: `tests/host/seq_test.c`, which already covers FM
 UI test target: existing FM6 chord tests in the host emulator should continue to pass. Add tests for a held FM6 step becoming a TIE to the next step and for a tap clearing a TIE without deleting the chord in the preceding step.
 
 The first code patch should be limited to `pattern.h` definitions, `sequencer.c::fire_fm6()`, the FM6 step editing/clear helpers in `ui.c`, and `seq_test.c`. Do not modify the DSP engine, shared LFO, 303, TR-909 or global project format.
+
+
+## Implementation progress (2026-12-18)
+
+The first code slice is now committed on `work`:
+
+- `pattern.h`: `FM6_STEP_TIE` reserves velocity bit 7; `FM6_STEP_VELOCITY_MASK` preserves the 0..127 velocity. `fm6_step_t` remains 8 bytes.
+- `sequencer.c::fire_fm6()`: a NOTE looks ahead for a TIE and suppresses its short gate; TIE carries the sounding chord without retriggering; the next NOTE or REST releases/replaces it. If playback begins on a TIE with no active chord, the chord stored in that step is used as a fallback.
+- `ui.c`: holding an FM6 chord step and pressing a later step writes a copied chord tail marked TIE; tapping a TIE clears that tied step; the step grid marks TIE as `T`. The velocity editor masks bit 7 and preserves the marker when editing velocity.
+- `tests/host/seq_test.c`: added NOTE -> TIE -> REST coverage, velocity masking, fallback-on-TIE coverage, and an 8-byte step-size assertion.
+
+Commits:
+- `6a48938` pattern marker;
+- `8d1ad0f` playback;
+- `0bbe6bb` initial articulation test;
+- `fdac143` UI tie workflow;
+- `01d4685` velocity-editor compatibility;
+- `73eecd9` fallback and size tests.
+
+## Validation status
+
+Source changes and commit diffs have been reviewed. The GitHub Actions lookup for the latest UI commit returned no workflow runs, and no local target build or host test execution was available in this session. Therefore the new code is committed but **not yet test-verified or device-verified**. Do not package it as a flashable firmware yet.
+
+Next validation:
+1. Run `tests/run_tests.sh` and the host UI/scenario suite.
+2. Fix any compiler/test regressions before proceeding.
+3. Measure FM-1 RAM and firmware image size.
+4. Test step entry, tie shortening, velocity editing, mute/stop and pattern switching on the physical FM-1.
+5. Only then continue with shared LFO integration and final FM6 UI polish.
