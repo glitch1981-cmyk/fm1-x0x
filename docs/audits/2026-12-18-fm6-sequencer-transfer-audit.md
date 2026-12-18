@@ -153,3 +153,26 @@ Commits:
 - `c01890c` cache invalidation on transport/pattern resets.
 
 This correction has been reviewed from the committed source, but it has not been compiled or executed locally. GitHub reports no workflow run and no commit status checks for the branch head. The full `tests/run_tests.sh`, simulator scenarios, firmware build, RAM measurement, and FM-1 hardware test remain outstanding.
+
+
+## CI verification and follow-up source audit (2026-12-18)
+
+The current branch head `57f4374258252a80adcf61620049f619288cba4d` was verified by GitHub Actions:
+
+- `FM6 DSP host tests`, run `50298974369`: both `host` and `emulator-ui` jobs completed successfully. The emulator job built the host reference and FM-1 browser emulator with Emscripten.
+- `Build and attest firmware`, run `50298974951`: firmware build, repository test command, checksum generation, provenance attestation and verification all completed successfully. The release-only publish step was skipped because this was a branch push, not a release tag.
+
+Additional source review:
+
+- FM6's TIE editor follows the same forward-only, within-pattern gesture as the 303 editor. It copies the six-note chord, velocity and gate into each tied tail step; shortening clears only the trailing TIE markers. Existing target steps in the selected span are intentionally replaced by the tied tail, matching the 303 editor's overwrite behavior.
+- FM6 playback looks ahead using the part's active direction. Random direction uses the cached exact destination; cached destinations are normalized against the current (possibly edited) loop length. `seq_part_len()` clamps the effective length to 1..NSTEPS, so the modulo operation has a nonzero divisor.
+- The FM6 random look-ahead cache is invalidated on pattern restart, top-level Start, Sync and Stop. Stop, Sync and pattern changes release held FM6 notes through the common release helper.
+- The TIE marker remains confined to velocity bit 7; note-on velocity is masked to 7 bits. The FM6 step remains 8 bytes, preserving the existing raw pattern serialization size.
+- The 303 and FM6 still use the same sequencer event loop. No 909/303 DSP code or shared LFO code was changed in this work.
+
+Remaining validation boundary:
+
+- Automated CI now verifies the current source, browser emulator build, target firmware build and repository test command.
+- This does not establish physical FM-1 behavior. No device test has been performed in this session.
+- Dedicated scenario coverage is still desirable for FM6 TIE chains under reverse/ping-pong playback, pattern wrap/cue transitions, live edits while a chord is held, and UI key gesture/selection behavior. Do not treat these untested interaction combinations as device-verified.
+- No new DSP or LFO work should begin until the remaining sequencer behavior and the FM6 live UI workflow have been checked.
