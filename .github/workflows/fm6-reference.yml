@@ -30,6 +30,7 @@ jobs:
           ref: f5b8b5d84fa322ec662f8918d78701a7366345d9
           path: upstream/felucca
           submodules: recursive
+          # Felucca's pinned gitlink resolves firmware/engines to 9a304aac5b2c29b14f38b8c7777f2dea5531bb92.
 
       - uses: actions/setup-python@v5
         with:
