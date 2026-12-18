@@ -170,6 +170,26 @@ static void test_fm6_tie(void)
     CHECK(find(E_FM6_OFF, 60, 0) < 0,
           "FM6 NOTE followed by the actual random TIE destination sustains its chord");
 
+    /* A live loop-length reduction must clamp the cached random destination to the new loop. */
+    reset();
+    S.bpm = 120.0f;
+    S.send_notes = 0;
+    P[0].fm6.dir = DIR_RANDOM;
+    P[0].fm6.step[0].note[0] = 60;
+    P[0].fm6.step[0].velocity = 100;
+    P[0].fm6.step[0].gate = 255;
+    P[0].fm6.step[2].note[0] = 67; /* outside the shortened two-step loop */
+    P[0].fm6.step[2].velocity = 100;
+    seq_start(&S);
+    run(1);                         /* deterministic first look-ahead is step 2 at length 16 */
+    P[0].fm6.len = 2;               /* shrink before that destination is consumed */
+    run((step_q8 >> 8) + 2u);
+    on60 = find(E_FM6_ON, 60, 0);
+    CHECK(on60 >= 0 && find(E_FM6_ON, 60, on60 + 1) >= 0,
+          "FM6 random look-ahead wraps into the shortened loop");
+    CHECK(find(E_FM6_ON, 67, 0) < 0,
+          "FM6 random look-ahead never plays a step outside the new loop");
+
     /* Starting on a TIE (e.g. random direction or a pattern cue) uses its stored chord. */
     reset();
     S.bpm = 120.0f;
