@@ -134,3 +134,22 @@ Next validation:
 3. Measure FM-1 RAM and firmware image size.
 4. Test step entry, tie shortening, velocity editing, mute/stop and pattern switching on the physical FM-1.
 5. Only then continue with shared LFO integration and final FM6 UI polish.
+
+
+## Follow-up review: random direction (2026-12-18)
+
+Static review found that the original TIE gate look-ahead used `next_pos(..., commit=0)`, which deliberately cannot predict a random destination. This could let a NOTE gate expire before a randomly selected TIE step.
+
+Correction committed:
+- FM6 now preselects and caches its exact next random destination in the FM6 track's otherwise-unused `held_note` runtime byte.
+- The normal random step advance consumes that cached destination, so the RNG sequence is not advanced twice.
+- The cache is invalidated on pattern restart, top-level transport start, sync, and stop.
+- Bass tracks retain their existing use of `held_note`; the cache path is restricted to `TRK_FM6`.
+- A host regression case marks the deterministic first random destination as TIE and checks that the chord is not released at its short gate.
+
+Commits:
+- `61c684d` random destination cache;
+- `83b61cf` random-direction TIE regression test;
+- `c01890c` cache invalidation on transport/pattern resets.
+
+This correction has been reviewed from the committed source, but it has not been compiled or executed locally. GitHub reports no workflow run and no commit status checks for the branch head. The full `tests/run_tests.sh`, simulator scenarios, firmware build, RAM measurement, and FM-1 hardware test remain outstanding.
