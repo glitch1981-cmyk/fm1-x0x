@@ -472,8 +472,10 @@ static void restart(seq_t *s, uint32_t parts, const seq_sink_t *o)  /* parts who
         s->t[t].ext_ticks = 0;                       /* played a tick after the 909 from then on: fm1-x0x#26) */
         s->t[t].bars = 0;
         s->t[t].pp_dir = 1;
-        if (t == TRK_FM6)
+        if (t == TRK_FM6) {
             fm6_release(s, o);
+            s->t[t].held_note = 0;                    /* discard a cached random step from the old pattern */
+        }
     }
 }
 
@@ -489,6 +491,8 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
             tr->started = 0;
             tr->bars = 0;
             tr->pp_dir = 1;
+            if (t == TRK_FM6)
+                tr->held_note = 0;
         }
         tr->to_off = 0;
         /* Continue on the internal clock as an external clock's first tick would (ext_ticks): treat now
@@ -543,6 +547,7 @@ static void do_sync(seq_t *s, const seq_sink_t *o)
     if (!d->started || !d->step_len)
         return;
     fm6_release(s, o);
+    s->t[TRK_FM6].held_note = 0;                    /* sync changes the position: invalidate random look-ahead */
     dp = d->pos < seq_part_len(s, TRK_DRUM) ? d->pos : seq_part_len(s, TRK_DRUM) - 1;
     ql = seq_part_len(s, TRK_DRUM) - (dp - dp % q);   /* the quarter's steps: fewer in a short bar's last */
     ql = ql < q ? ql : q;
@@ -588,6 +593,7 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
     for (b = 0; b < NBASS; b++)
         bass_release(s, b, o);
     fm6_release(s, o);
+    s->t[TRK_FM6].held_note = 0;
     for (t = 0; t < NTRACKS; t++)
         s->t[t].to_next = NEVER;
     if (!s->ext && s->send_clock)
