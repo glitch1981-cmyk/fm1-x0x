@@ -188,3 +188,8 @@ Added a focused host-test group for the remaining playback combinations:
 - Pattern cue: a queued pattern switch at the shared 909 bar boundary; confirms FM6 follows the cue and the restart path releases a chord held through TIE.
 
 These are new regression assertions only. They have not yet been executed at the time of this commit; CI must pass before treating them as verified. The physical FM-1 remains untested.
+
+
+### Regression-test correction
+
+The first CI execution exposed a setup error in the new cue test, not a sequencer assertion failure: the test queued the cue before `seq_start()`, but the top-level start intentionally consumes pending cues immediately. The test now starts playback, allows the current pattern's first event to fire, then queues the cue for the next bar. The corrected test is committed separately and must pass CI before this scenario is marked verified.
