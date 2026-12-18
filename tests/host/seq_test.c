@@ -204,6 +204,85 @@ static void test_fm6_tie(void)
     printf("  FM6 NOTE/TIE/REST articulation: checked\n");
 }
 
+static void test_fm6_tie_direction_live_edit_and_cue(void)
+{
+    uint32_t step_q8, step;
+    int off, ons;
+
+    /* Reverse starts at the last step: NOTE at 3, TIE at 2, REST at 1. */
+    reset();
+    S.bpm = 120.0f;
+    S.send_notes = 0;
+    P[0].fm6.len = 3;
+    P[0].fm6.dir = DIR_REV;
+    P[0].fm6.step[2].note[0] = 60;
+    P[0].fm6.step[2].velocity = 100;
+    P[0].fm6.step[2].gate = 48;
+    P[0].fm6.step[1].velocity = (uint8_t)(100u | FM6_STEP_TIE);
+    step_q8 = seq_step_q8(&S, RATE_16);
+    step = step_q8 >> 8;
+    seq_start(&S);
+    run(1);
+    run(step + 2u);
+    CHECK(find(E_FM6_OFF, 60, 0) < 0,
+          "FM6 reverse NOTE into TIE sustains chord beyond its short gate");
+    run(step + 2u);
+    off = find(E_FM6_OFF, 60, 0);
+    CHECK(off >= 0, "FM6 reverse TIE into REST releases chord");
+
+    /* Ping-pong follows 0 -> 1 -> 2 -> 1. Both TIE steps must carry the same chord. */
+    reset();
+    S.bpm = 120.0f;
+    S.send_notes = 0;
+    P[0].fm6.len = 3;
+    P[0].fm6.dir = DIR_PINGPONG;
+    P[0].fm6.step[0].note[0] = 60;
+    P[0].fm6.step[0].velocity = 100;
+    P[0].fm6.step[0].gate = 48;
+    P[0].fm6.step[1].velocity = (uint8_t)(100u | FM6_STEP_TIE);
+    P[0].fm6.step[2].velocity = (uint8_t)(100u | FM6_STEP_TIE);
+    seq_start(&S);
+    run(1);
+    run(step * 3u + 2u);
+    CHECK(find(E_FM6_OFF, 60, 0) < 0,
+          "FM6 ping-pong sustains through the turn and reverse TIE");
+    run(step + 2u); /* returns to step 0, which is a new NOTE */
+    ons = find(E_FM6_ON, 60, 0);
+    CHECK(ons >= 0 && find(E_FM6_ON, 60, ons + 1) >= 0,
+          "FM6 ping-pong retriggers only when it returns to the NOTE step");
+
+    /* Editing the next TIE into REST while the NOTE is sounding must not leave a stuck chord. */
+    reset();
+    S.bpm = 120.0f;
+    S.send_notes = 0;
+    P[0].fm6.step[0].note[0] = 60;
+    P[0].fm6.step[0].velocity = 100;
+    P[0].fm6.step[0].gate = 48;
+    P[0].fm6.step[1].velocity = (uint8_t)(100u | FM6_STEP_TIE);
+    seq_start(&S);
+    run(1);
+    P[0].fm6.step[1].velocity = 0; /* live edit: clear TIE before its step fires */
+    run(step + 2u);
+    CHECK(find(E_FM6_OFF, 60, 0) >= 0,
+          "FM6 live TIE-to-REST edit releases the held chord at the edited step");
+
+    /* A queued pattern cue at the 909 bar line restarts FM6 and releases its held chord. */
+    reset();
+    S.bpm = 120.0f;
+    S.send_notes = 0;
+    P[0].fm6.step[0].note[0] = 60;
+    P[0].fm6.step[0].velocity = 100;
+    P[0].fm6.step[0].gate = 48;
+    P[0].fm6.step[1].velocity = (uint8_t)(100u | FM6_STEP_TIE);
+    seq_cue(&S, 1);
+    seq_start(&S);
+    run(step * 16u + 8u);
+    CHECK(S.ppat[TRK_FM6] == 1, "FM6 follows the queued pattern at the shared bar boundary");
+    CHECK(find(E_FM6_OFF, 60, 0) >= 0,
+          "FM6 pattern cue releases a chord held by TIE before restarting the new pattern");
+    printf("  FM6 reverse/ping-pong TIE, live edit and pattern cue: checked\n");
+}
+
 static void test_fm6_mute_and_song_repeat_bits(void)
 {
     song_bar_t bar;
@@ -1014,6 +1093,7 @@ int main(void)
 {
     test_fm6_chord_gate_and_stop();
     test_fm6_tie();
+    test_fm6_tie_direction_live_edit_and_cue();
     test_fm6_mute_and_song_repeat_bits();
     test_drum_timing();
     test_swing_and_rates();
