@@ -35,6 +35,9 @@ jobs:
         with:
           python-version: "3.x"
 
+      - name: Verify pinned reference inputs
+        run: python3 tests/host/fm6_reference_contract_test.py
+
       - name: Generate the original Felucca DSP tables and factory voices
         working-directory: upstream/felucca
         shell: bash
