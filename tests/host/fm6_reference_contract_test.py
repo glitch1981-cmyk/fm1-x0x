@@ -15,6 +15,7 @@ required = (
     "-Ifirmware/hal",
     "-Ifirmware/bsp/chip",
     "-Ifirmware/bsp/boards/fm1",
+    "cc -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1",
     "tests/fm6_test.c",
 )
 missing = [item for item in required if item not in workflow]
