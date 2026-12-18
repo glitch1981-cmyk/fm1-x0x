@@ -186,13 +186,26 @@ static void fire_fm6(seq_t *s, int p, uint32_t step_q8, uint32_t carry,
     const fm6part_t *part = &s->pat[s->ppat[TRK_FM6]].fm6;
     const fm6_step_t *step = &part->step[p];
     uint32_t i, j, gate;
-    fm6_release(s, o);                  /* a new chord replaces the previous gate */
-    if (s->mute & (1u << MUTE_FM6))
+    int tie = (step->velocity & FM6_STEP_TIE) != 0;
+    int velocity = step->velocity & FM6_STEP_VELOCITY_MASK;
+    int nx;
+    if (s->mute & (1u << MUTE_FM6)) {
+        fm6_release(s, o);
         return;
+    }
+    /* A TIE carries the previous chord without retriggering it. Its stored chord is
+     * also a fallback when playback starts on a TIE (e.g. random direction). */
+    if (tie && tr->sounding && s->fm6_count) {
+        tr->to_off = 0;
+        return;
+    }
+    fm6_release(s, o);                  /* NOTE replaces the previous chord */
     gate = step->gate ? step->gate : 192u;
+    if (!velocity)
+        velocity = 100;
+    nx = next_pos(s, TRK_FM6, p, 0);
     for (i = 0; i < FM6_CHORD_NOTES; ++i) {
         int note = step->note[i];
-        int velocity = step->velocity ? step->velocity : 100;
         if (note == 0xff)
             continue;
         note += (int)part->transpose - 24;
@@ -200,8 +213,6 @@ static void fire_fm6(seq_t *s, int p, uint32_t step_q8, uint32_t carry,
             note = 0;
         if (note > 127)
             note = 127;
-        if (velocity > 127)
-            velocity = 127;
         for (j = 0; j < s->fm6_count; ++j)
             if (s->fm6_notes[j] == (uint8_t)note)
                 break;
@@ -217,7 +228,9 @@ static void fire_fm6(seq_t *s, int p, uint32_t step_q8, uint32_t carry,
         uint64_t duration = ((uint64_t)step_q8 * gate + 127u) / 255u;
         if (!duration)
             duration = 1;
-        tr->to_off = carry + (uint32_t)duration;
+        /* Like the 303, a note whose next step is TIE ignores its short gate.
+         * The chord is released by the next NOTE/REST, not at the tie boundary. */
+        tr->to_off = (part->step[nx].velocity & FM6_STEP_TIE) ? 0 : carry + (uint32_t)duration;
         tr->sounding = 1;
     }
 }
