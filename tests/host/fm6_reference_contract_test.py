@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Guard the reproducible upstream FM6 reference inputs used by CI."""
+from pathlib import Path
+
+workflow = Path(".github/workflows/fm6-reference.yml").read_text()
+required = (
+    "hugelton/Felucca",
+    "f5b8b5d84fa322ec662f8918d78701a7366345d9",
+    "firmware/engines",
+    "9a304aac5b2c29b14f38b8c7777f2dea5531bb92",
+    "python3 tools/gen_tables.py build/gen/felucca_tables.h",
+    "python3 tools/gen_fm6_patches.py build/gen/felucca_fm6.h",
+    "python3 tools/gen_samples.py build/gen/felucca_samples.h",
+    "tests/fm6_test.c",
+)
+missing = [item for item in required if item not in workflow]
+if missing:
+    raise SystemExit("FM6 reference CI contract missing: " + ", ".join(missing))
+print("FM6 reference CI contract: exact upstream and submodule revisions, generated inputs, and original test: ok")
