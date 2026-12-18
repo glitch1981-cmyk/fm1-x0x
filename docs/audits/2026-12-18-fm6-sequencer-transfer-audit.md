@@ -193,3 +193,8 @@ These are new regression assertions only. They have not yet been executed at the
 ### Regression-test correction
 
 The first CI execution exposed a setup error in the new cue test, not a sequencer assertion failure: the test queued the cue before `seq_start()`, but the top-level start intentionally consumes pending cues immediately. The test now starts playback, allows the current pattern's first event to fire, then queues the cue for the next bar. The corrected test is committed separately and must pass CI before this scenario is marked verified.
+
+
+### FM6 live UI gesture regression added
+
+The browser-emulator scenario now exercises the actual FM6 step-key gesture: hold a NOTE step, press the following step to write a copied TIE tail, then tap that TIE step to clear the tail without deleting the source chord. It checks the stored chord note and TIE metadata through the emulator's host-test accessors. This test was added after the host sequencer run passed; it is awaiting the next emulator-ui CI result.
