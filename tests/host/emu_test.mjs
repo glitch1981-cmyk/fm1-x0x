@@ -87,6 +87,20 @@ ex.web_enc(2, 5); render(40);
 ex.web_keys(1 << 9); render(40);                  // white key 6: chord note at cursor step 6
 const chordKeyLit = ex.web_lit_keys() !== 0;
 ex.web_keys(0); render(40);
+
+// The 303-style FM6 hold gesture copies the six-note chord into the next step as TIE.
+ex.web_keys(1 << 0); render(60);                    // hold step 1 (white key 1)
+ex.web_keys((1 << 0) | (1 << 2)); render(40);      // press step 2 while step 1 remains held
+ex.web_keys(1 << 0); render(40);                  // release step 2, keep step 1 held
+ex.web_keys(0); render(40);                       // release step 1
+const tieSource = ex.web_test_fm6_note(0, 0);
+const tieTarget = ex.web_test_fm6_note(1, 0);
+if ((ex.web_test_fm6_meta(1) & 0x80) === 0 || tieSource === 0xff || tieTarget !== tieSource)
+  throw new Error("FM6 hold-to-next-step gesture did not copy the chord as TIE");
+tapkey(2);                                         // tap tied step 2 to clear the TIE tail
+if ((ex.web_test_fm6_meta(1) & 0x80) !== 0 || ex.web_test_fm6_note(1, 0) !== 0xff)
+  throw new Error("FM6 tapping a TIE did not clear only the tied tail");
+
 tapButton(9);                                      // SEQUENCE -> CHORD
 const beforeFm6 = ex.web_test_fm6_step();
 ex.web_enc(3, 1); render(40);                      // K1: note
