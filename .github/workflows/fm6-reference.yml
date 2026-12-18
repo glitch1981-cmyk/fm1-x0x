@@ -54,7 +54,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cc -O2 -w -Ibuild/gen -Ifirmware/src \
+          cc -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 \
             -o build/host/fm6_test tests/fm6_test.c -lm
           build/host/fm6_test build/fm6_reference_demo 2>&1 | tee build/host/fm6_reference.log
 
