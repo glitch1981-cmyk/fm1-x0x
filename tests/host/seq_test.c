@@ -153,6 +153,18 @@ static void test_fm6_tie(void)
     off60 = find(E_FM6_OFF, 60, 0);
     off64 = find(E_FM6_OFF, 64, 0);
     CHECK(off60 >= 0 && off64 >= 0, "FM6 REST releases every held chord note");
+
+    /* Starting on a TIE (e.g. random direction or a pattern cue) uses its stored chord. */
+    reset();
+    S.bpm = 120.0f;
+    S.send_notes = 0;
+    P[0].fm6.step[0].note[0] = 0xff;
+    P[0].fm6.step[1].note[0] = 67;
+    P[0].fm6.step[1].velocity = (uint8_t)(90u | FM6_STEP_TIE);
+    seq_start(&S);
+    run((step_q8 >> 8) + 2u);
+    CHECK(find(E_FM6_ON, 67, 0) >= 0, "FM6 TIE with no previous chord starts its stored fallback chord");
+    CHECK(sizeof(fm6_step_t) == 8, "FM6 TIE does not enlarge the serialized step structure");
     printf("  FM6 NOTE/TIE/REST articulation: checked\n");
 }
 
