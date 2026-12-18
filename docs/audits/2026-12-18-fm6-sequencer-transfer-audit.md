@@ -85,3 +85,23 @@ This audit is based on the current `work` source:
 - `firmware/src/app/engine.c`, `engine.h`, `ui.c`.
 
 No code tests or target build were run as part of this documentation-only audit. No firmware artifact is produced or approved by this entry.
+
+
+## Serialization and test-path follow-up
+
+The project stream stores the raw `pattern_t[NPAT]` bytes as one compressed stream, with an exact raw-length check on load. Growing `fm6_step_t` would therefore change the stream length and require an explicit pattern-stream migration; the sound-object length migration does not cover patterns.
+
+A safer representation is available without changing the pattern ABI: FM6 velocity is already an unsigned byte, while actual MIDI velocity is clamped to 0..127. Reserve bit 7 of the existing per-step velocity byte as an FM6 TIE marker and use bits 0..6 as velocity. This keeps `sizeof(fm6_step_t)`, `sizeof(pattern_t)`, and the packed stream length unchanged. Existing projects have velocity values in the MIDI range and therefore load as NOTE steps without migration. Empty chord slots continue to represent REST unless the TIE marker is set.
+
+Before implementation, verify all writers/readers of `fm6_step_t.velocity` and clamp/mask the value at every boundary. The tie marker must never be sent as MIDI velocity. Keep the gate byte as the existing 1..255 gate fraction for NOTE steps.
+
+Existing automated test target: `tests/host/seq_test.c`, which already covers FM6 chord gate/stop and mute/song behavior, and 303 NOTE/REST/TIE/ACCENT/SLIDE semantics. Extend this same sequencer test with FM6 tie cases:
+- NOTE followed by TIE: no note-off / note-on at the tie boundary; note-off at the first later REST or gate expiry according to the defined gate policy.
+- TIE after REST: behaves as a fresh NOTE or is rejected consistently; choose and document one rule.
+- TIE with a different chord payload: payload is ignored for the tie step (no silent chord replacement).
+- velocity bit 7 is stripped before every FM6 note-on and MIDI note-on.
+- Stop, mute, pattern change and transport sync release all held FM6 notes exactly once.
+
+UI test target: existing FM6 chord tests in the host emulator should continue to pass. Add tests for a held FM6 step becoming a TIE to the next step and for a tap clearing a TIE without deleting the chord in the preceding step.
+
+The first code patch should be limited to `pattern.h` definitions, `sequencer.c::fire_fm6()`, the FM6 step editing/clear helpers in `ui.c`, and `seq_test.c`. Do not modify the DSP engine, shared LFO, 303, TR-909 or global project format.
