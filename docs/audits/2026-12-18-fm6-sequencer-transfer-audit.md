@@ -1,0 +1,87 @@
+# FM6 sequencer transfer audit
+
+Date: 2026-12-18
+Repository: `glitch1981-cmyk/fm1-x0x`
+Branch: `work`
+
+## Goal
+
+Make FM6 use the established 303 sequencer workflow and timing behavior without replacing FM6's six-note-per-step chord capability or changing the 303/TR-909 sound engines.
+
+This is a source audit and implementation plan. No sequencer or DSP code is changed by this document.
+
+## Findings
+
+### 1. The timing engine is already shared
+
+`firmware/src/seq/sequencer.c` drives 909, 303 and FM6 from the same sample-accurate event loop:
+
+- independent part position, length, rate, direction and swing timing;
+- forward, reverse, ping-pong and random playback;
+- per-part pattern cues, song playback/recording and MIDI clock/transport;
+- motion lanes and step callbacks;
+- FM6 note-on/note-off events routed through the same audio engine sink.
+
+The FM6 part is `TRK_FM6`; its pattern is stored in `pattern_t.fm6`. Therefore a second sequencer or a new clock is neither needed nor desirable.
+
+### 2. The FM6 step data model is narrower than the 303 model
+
+303 uses `bstep_t`:
+- note;
+- REST / NOTE / TIE gate;
+- per-step accent;
+- slide into the next step.
+
+FM6 uses `fm6_step_t`:
+- up to six note slots (a chord);
+- one velocity for the chord;
+- one gate fraction for the chord.
+
+Both parts already have independent 64-step length, rate, direction and transpose settings. FM6's six-note chord representation must be retained.
+
+### 3. Current FM6 playback behavior
+
+`fire_fm6()` releases the previous chord at every step, then starts the next chord and schedules note-off from the step gate fraction (default 192/255).
+
+Consequences:
+- a chord cannot continue across a TIE step;
+- there is no legato transition between adjacent steps;
+- FM6 has no per-step accent flag; velocity is shared by the whole chord;
+- the sequencer's shared timing features are present, but the 303's note articulation semantics are not.
+
+A literal copy of 303 slide behavior is not automatically appropriate for FM synthesis. FM6 note glide/portamento must not be invented without confirming that the underlying engine supports a musically correct transition. The first parity target is reliable NOTE / REST / TIE gate behavior and per-step velocity/accent.
+
+### 4. Current UI is a separate chord editor, not the 303 live workflow
+
+In `ui.c`:
+- 303 step press creates/previews a note; tap toggles it off; holding a step allows edits; pressing a later step while holding can write a tie/length.
+- FM6 step press selects a chord slot and creates a default C4 note if empty; tap removes the selected slot.
+- FM6 live recording writes keyboard notes into the current sequencer step, filling up to six chord slots.
+- FM6 has a dedicated chord-slot display and step/chord selection behavior.
+
+This is useful for chord editing but does not provide the same straightforward 303 step-entry and articulation workflow. The UI should be unified around the 303 interaction grammar while preserving FM6's chord-slot editing as an additional operation.
+
+## Accepted implementation direction
+
+1. Keep the existing common sample-accurate sequencer, part clock, pattern/song model and audio command queue. Do not create a second FM6 sequencer.
+2. Keep six FM6 note slots per step and retain the current chord preview/record capability.
+3. Extend FM6 step metadata with a backward-compatible articulation representation for REST / NOTE / TIE, plus per-step velocity (or accent mapped to velocity). Do not repurpose existing note, velocity or gate fields.
+4. Change FM6 event handling so TIE sustains the prior chord without retriggering; REST releases; NOTE triggers the new chord. Define deterministic behavior for changed chord tones at a tie boundary and test it.
+5. Add a 303-style step workflow to FM6: tap to toggle a step, hold to edit, live record to the step under the playhead, and a clear visible indication of held/tied steps. Keep chord slot selection available as a secondary edit mode.
+6. Reuse existing FM6 length/rate/direction/transpose, pattern cue, song, swing, motion and MIDI transport behavior. Do not fork these controls.
+7. Keep 303 and TR-909 DSP paths unchanged. Any shared sequencer change must pass existing 303 and 909 scenario/golden tests.
+8. Add project migration tests before changing the serialized pattern layout. Old projects must load with the current FM6 gate behavior and default NOTE/REST interpretation; no existing chord may be lost.
+9. Add sequencer tests for FM6 NOTE, REST, TIE, gate expiry, chord changes, mute, reverse/ping-pong/random direction, swing, pattern switch, song playback and MIDI note-off cleanup.
+10. Build and measure target RAM/POOL before producing a flashable package. The current target has very little static RAM headroom; no unmeasured static buffers or large per-step tables.
+
+## Immediate next implementation step
+
+Inspect project serialization/versioning and all FM6 pattern editing tests, then add a format-safe FM6 articulation field with migration coverage. Only after that should `fire_fm6()` and the UI be changed. Do not change FM6 synthesis or LFO while doing this sequencer work.
+
+## Validation boundary
+
+This audit is based on the current `work` source:
+- `firmware/src/seq/sequencer.h`, `sequencer.c`, `pattern.h`, `pattern.c`;
+- `firmware/src/app/engine.c`, `engine.h`, `ui.c`.
+
+No code tests or target build were run as part of this documentation-only audit. No firmware artifact is produced or approved by this entry.
