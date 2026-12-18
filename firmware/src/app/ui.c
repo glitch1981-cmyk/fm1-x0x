@@ -2424,19 +2424,76 @@ static void bass_step_key(int white, int down)
     }
 }
 
+/* A chord lasts through the FM6 TIE steps after it, like a 303 note's tied tail. */
+static int fm6_note_len(const fm6part_t *fp, int from)
+{
+    int len = fp->len ? fp->len : 16, n = 1;
+    while (n < len && (fp->step[(from + n) % len].velocity & FM6_STEP_TIE))
+        ++n;
+    return n;
+}
+
+/* Holding a chord step and pressing a later step writes a tied chord tail. */
+static void fm6_tie_to(fm6part_t *fp, int from, int to)
+{
+    int len = fp->len ? fp->len : 16, s, n, k;
+    fm6_step_t *src;
+    if (to <= from || to >= len)
+        return;
+    src = &fp->step[from];
+    for (k = 0; k < FM6_CHORD_NOTES; ++k)
+        if (src->note[k] != 0xffu)
+            break;
+    if (k == FM6_CHORD_NOTES)
+        return;
+    n = fm6_note_len(fp, from);
+    if (from + n - 1 == to)
+        to = from;                                  /* pressing its current tail shortens it to one step */
+    for (s = from + 1; s <= to; ++s) {
+        fm6_step_t *dst = &fp->step[s];
+        for (k = 0; k < FM6_CHORD_NOTES; ++k)
+            dst->note[k] = src->note[k];
+        dst->velocity = (uint8_t)((src->velocity & FM6_STEP_VELOCITY_MASK) | FM6_STEP_TIE);
+        dst->gate = src->gate;
+    }
+    for (; s < len && (fp->step[s].velocity & FM6_STEP_TIE); ++s) {
+        for (k = 0; k < FM6_CHORD_NOTES; ++k)
+            fp->step[s].note[k] = 0xffu;
+        fp->step[s].velocity &= FM6_STEP_VELOCITY_MASK;
+    }
+    ui.step_edited = 1;
+    mark_dirty();
+    {
+        char t[16];
+        put_i(put_s(t, "LENGTH "), fm6_note_len(fp, from));
+        say(t, 0);
+    }
+}
+
 static void fm6_step_key(int white, int down)
 {
     int step = ui.spage * 16 + white;
+    fm6part_t *fp = &cur_pat()->fm6;
     fm6_step_t *st;
     uint8_t note;
     if (step >= NSTEPS)
         return;
-    st = &cur_pat()->fm6.step[step];
+    st = &fp->step[step];
+    if (down && ui.view == V_SEQ && ui.held_step >= 0 && ui.held_step != step) {
+        fm6_tie_to(fp, ui.held_step, step);
+        return;
+    }
     if (down) {
         ui.cursor = (uint8_t)step;
         ui.fm6_step = (uint8_t)step;
         ui.held_step = (int8_t)step;
         ui.step_edited = 0;
+        if (st->velocity & FM6_STEP_TIE) {
+            ui.step_created = 0;
+            ui.fm6_preview_note = 0xffu;
+            ui.step_preview = 0;
+            return;
+        }
         note = st->note[ui.fm6_slot];
         ui.step_created = note == 0xffu;
         if (ui.step_created) {
@@ -2448,12 +2505,20 @@ static void fm6_step_key(int white, int down)
         ui.fm6_preview_note = note;
         ui.step_preview = (uint8_t)(key_sounds() && !seq.playing);
         if (ui.step_preview)
-            engine_fm6_note_on(note, st->velocity ? st->velocity : 100);
+            engine_fm6_note_on(note, (st->velocity & FM6_STEP_VELOCITY_MASK) ?
+                               (st->velocity & FM6_STEP_VELOCITY_MASK) : 100);
     } else if (ui.held_step == step) {
-        if (!ui.step_created && !ui.step_edited && key_tap_ms < STEP_TAP_MS &&
-            st->note[ui.fm6_slot] != 0xffu) {
-            st->note[ui.fm6_slot] = 0xffu;
-            mark_dirty();
+        if (!ui.step_created && !ui.step_edited && key_tap_ms < STEP_TAP_MS) {
+            if (st->velocity & FM6_STEP_TIE) {
+                int k;
+                for (k = 0; k < FM6_CHORD_NOTES; ++k)
+                    st->note[k] = 0xffu;
+                st->velocity &= FM6_STEP_VELOCITY_MASK;
+                mark_dirty();
+            } else if (st->note[ui.fm6_slot] != 0xffu) {
+                st->note[ui.fm6_slot] = 0xffu;
+                mark_dirty();
+            }
         }
         if (ui.step_preview && ui.fm6_preview_note != 0xffu)
             engine_fm6_note_off(ui.fm6_preview_note);
@@ -3741,7 +3806,8 @@ static void draw_fm6(int band)
                 q = put_i(q, root);
                 *q = 0;
                 text_c(x + 6, 10, &FONT_XS, t, !active ? C_DIM : step == ui.fm6_step ? C_BLACK : C_WHITE);
-                text_c(x + 6, 20, &FONT_XS, n == 1 ? "1" : n == 2 ? "2" : n == 3 ? "3" :
+                text_c(x + 6, 20, &FONT_XS, (fp->step[step].velocity & FM6_STEP_TIE) ? "T" :
+                       n == 1 ? "1" : n == 2 ? "2" : n == 3 ? "3" :
                        n == 4 ? "4" : n == 5 ? "5" : "6",
                        !active ? C_DIM : step == ui.fm6_step ? C_BLACK : C_WHITE);
             } else
@@ -3769,7 +3835,9 @@ static void draw_fm6(int band)
             q = put_s(q, "STEP ");
             q = put_i(q, step + 1);
             q = put_s(q, " V");
-            q = put_i(q, fp->step[step].velocity);
+            q = put_i(q, fp->step[step].velocity & FM6_STEP_VELOCITY_MASK);
+            if (fp->step[step].velocity & FM6_STEP_TIE)
+                q = put_s(q, " TIE");
             q = put_s(q, " G");
             put_i(q, fp->step[step].gate);
             text_c(120, 30, &FONT_XS, t, step < fp->len ? C_GRAY : C_DIM);
