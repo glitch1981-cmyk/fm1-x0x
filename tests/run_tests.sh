@@ -113,6 +113,7 @@ else
     echo "  skip update-path tests (no build/x0x.fwsc: run ./build.sh)"
 fi
 run host-build sh host/build_host.sh
+run fm6-master-stress python3 tests/host/fm6_master_stress_test.py build/host/x0x_host build/host/fm6_master_stress
 # the MIDI CC map (engine.c): the drum voices' pots by name, every CC its pot's own (or an alias), a value out and
 # back in unchanged (after the host build: the engine needs its generated tables)
 ENG_U="$(echo firmware/src/dsp/drum909.c firmware/src/dsp/bass303.c \
