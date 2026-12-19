@@ -21,6 +21,7 @@ on:
       - "host/**"
       - "tools/build.py"
       - "tests/host/fm6_*"
+      - "tests/scenarios/fm6_master_stress.x0x"
       - "tests/run_tests.sh"
       - "tools/gen_fm6_tables.py"
       - "tools/gen_fm6_patches.py"
