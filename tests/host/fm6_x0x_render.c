@@ -23,6 +23,10 @@ int main(int argc, char **argv)
         fprintf(stderr, "factory patch index out of range\n");
         return 2;
     }
+    /* Felucca's patch LFO is replaced by the shared X0X LFO. Neutralize
+     * pitch and amplitude LFO depths for the engine-only baseline. */
+    patch[137] = 0; /* FP_LPMD */
+    patch[138] = 0; /* FP_LAMD */
     p = fopen(argv[2], "wb");
     if (!p || fwrite(patch, 1, sizeof patch, p) != sizeof patch) {
         fprintf(stderr, "cannot write patch\n");
