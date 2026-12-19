@@ -1,0 +1,47 @@
+# FM6 integrated stress: six-note chord through FM6 part sends, ROOM, delay and master.
+# 909 and 303 are active at the same time to exercise the shared engine mix.
+master 4096
+param 3 2 0 127
+param 3 2 1 127
+param 3 2 2 127
+param 3 2 3 64
+param 2 0 7 127
+param 2 0 11 110
+param 2 0 9 90
+param 2 0 10 90
+param 4 0 0 54
+param 4 0 1 9
+param 4 0 2 70
+param 4 0 3 85
+param 4 0 4 48
+param 4 0 5 127
+param 4 0 6 72
+param 4 0 7 0
+param 4 0 11 1
+wait 300
+wav fm6_master_stress.wav
+# 909 kick and snare on its default channel 10.
+midi 99 24 7F
+wait 40
+midi 99 26 70
+# 303 bass note on its default channel 2.
+midi 91 24 70
+# Six simultaneous FM6 notes on default channel 6.
+midi 95 3C 64
+midi 95 40 64
+midi 95 43 64
+midi 95 47 64
+midi 95 4A 64
+midi 95 4D 64
+wait 700
+midi 85 3C 00
+midi 85 40 00
+midi 85 43 00
+midi 85 47 00
+midi 85 4A 00
+midi 85 4D 00
+midi 81 24 00
+# Add another kick under the long reverb/delay tails.
+midi 99 24 7F
+wait 2600
+wavstop
