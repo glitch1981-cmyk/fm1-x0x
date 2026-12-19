@@ -87,6 +87,18 @@ jobs:
             build/fm6_felucca_render "build/fm6_paired/patch-$index.bin" "build/fm6_paired/felucca-chord-$index.i32" chord
             python3 tests/host/fm6_paired_compare.py "build/fm6_paired/felucca-chord-$index.i32" "build/fm6_paired/x0x-chord-$index.f32" | tee "build/fm6_paired/metrics-chord-$index.txt"
           done
+          for note in 36 60 84; do
+            for velocity in 32 80 127; do
+              for index in 0 1 2 3 4 5 6 7; do
+                patch="build/fm6_paired/patch-$index-n$note-v$velocity.bin"
+                upstream="build/fm6_paired/felucca-$index-n$note-v$velocity.i32"
+                x0x="build/fm6_paired/x0x-$index-n$note-v$velocity.f32"
+                FM6_NOTE="$note" FM6_VELOCITY="$velocity" build/fm6_x0x_render "$index" "$patch" "$x0x"
+                FM6_NOTE="$note" FM6_VELOCITY="$velocity" build/fm6_felucca_render "$patch" "$upstream"
+                python3 tests/host/fm6_paired_compare.py "$upstream" "$x0x" | tee "build/fm6_paired/metrics-$index-n$note-v$velocity.txt"
+              done
+            done
+          done
 
       - name: Preserve paired raw traces and comparison metrics
         if: always()
