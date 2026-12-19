@@ -58,6 +58,24 @@ The apparently large WOOD BARS release percentage again comes from a nearly sile
 
 Across all eight patches, six-note chord correlation is at least 0.999999789 and whole-trace NRMSE is at most 0.0650%. This supports close parity of the six-voice summed render before the X0X mixer and master chain.
 
+## Note and velocity matrix
+
+The harness was then expanded to test every factory patch at three pitches and three velocities:
+- MIDI notes: 36, 60, 84;
+- velocities: 32, 80, 127;
+- all 8 factory patches;
+- 72 additional single-note timelines, each with the same 44,160-sample render and note-off event.
+
+GitHub Actions run: https://github.com/glitch1981-cmyk/fm1-x0x/actions/runs/50460708605
+
+Across all 72 cases:
+- minimum correlation: 0.999999786;
+- maximum whole-trace NRMSE: 0.0654%;
+- worst case: WOOD BARS, MIDI 84, velocity 32;
+- fitted X0X-to-upstream gain remains approximately 32,768.
+
+The worst case remains a small absolute waveform residual; it does not indicate a large level or pitch divergence. This expands the evidence beyond the default middle-register, velocity-100 test.
+
 ## Interpretation
 
 - The full-wrapper baseline now compiles and passes in CI.
