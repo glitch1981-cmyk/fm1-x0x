@@ -76,6 +76,27 @@ Across all 72 cases:
 
 The worst case remains a small absolute waveform residual; it does not indicate a large level or pitch divergence. This expands the evidence beyond the default middle-register, velocity-100 test.
 
+## Retrigger and voice-steal comparisons
+
+Two more event timelines were added for every factory patch. The retrigger case starts one note, retriggers that same note while it is held, then releases it. The steal case starts six held notes, adds a seventh note after 11,008 samples (forcing one of the six voices to be replaced), then releases all notes.
+
+GitHub Actions run: https://github.com/glitch1981-cmyk/fm1-x0x/actions/runs/50460884865
+
+| Factory patch | Retrigger NRMSE | Retrigger correlation | Steal NRMSE | Steal correlation |
+|---|---:|---:|---:|---:|
+| 1 — TINE EP | 0.0067% | 0.999999998 | 0.0166% | 0.999999986 |
+| 2 — BELL | 0.0132% | 0.999999991 | 0.0359% | 0.999999936 |
+| 3 — ROUND BASS | 0.0093% | 0.999999996 | 0.0237% | 0.999999972 |
+| 4 — BRASS SECT | 0.0115% | 0.999999993 | 0.0259% | 0.999999967 |
+| 5 — SOFT PAD | 0.0723% | 0.999999738 | 0.0404% | 0.999999918 |
+| 6 — WOOD BARS | 0.0225% | 0.999999975 | 0.0603% | 0.999999818 |
+| 7 — DRAWBARS | 0.0105% | 0.999999994 | 0.0229% | 0.999999974 |
+| 8 — NYLON PICK | 0.0157% | 0.999999988 | 0.0449% | 0.999999899 |
+
+The worst whole-trace NRMSE is 0.0723% in the retrigger test and 0.0603% in the voice-steal test. Correlation remains above 0.9999997 for all tested patches. Some release-window percentages are elevated where the released signal is very quiet; the whole-trace residual remains small.
+
+These results support close parity for same-note retrigger and six-voice allocation/steal behavior in the tested timeline. They do not yet cover repeated steals, stealing a released voice, multiple simultaneous releases at different times, or a held bass note protected through a long sequence of steals.
+
 ## Interpretation
 
 - The full-wrapper baseline now compiles and passes in CI.
