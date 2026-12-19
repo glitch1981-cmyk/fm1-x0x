@@ -37,6 +37,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
+      - name: Install host simulator image dependency
+        run: python -m pip install Pillow
       - name: Compile and run isolated FM6 DSP tests
         shell: bash
         run: |
