@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Baseline audio parity neutralizes original patch LFO depths; shared LFO is tested separately.
+# Baseline audio parity neutralizes original patch LFO depths in the paired renderer; shared LFO is tested separately.
 name: Pinned Felucca FM6 reference tests
 
 on:
