@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Baseline audio parity neutralizes FP_LPMD/FP_LAMD; CI compares factory notes at three pitches and velocities plus six-note chords; shared LFO is tested separately.
+# Baseline parity covers factory notes, six-note chords, three pitch/velocity pairs and retrigger/steal timelines; shared LFO is tested separately.
 name: Pinned Felucca FM6 reference tests
 
 on:
