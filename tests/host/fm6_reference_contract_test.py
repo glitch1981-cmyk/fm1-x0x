@@ -25,6 +25,9 @@ required = (
     "build/fm6_felucca_render",
     "build/fm6_x0x_render",
     "fm6_paired_compare.py",
+    "x0x-chord-$index.f32",
+    "felucca-chord-$index.i32",
+    "metrics-chord-$index.txt",
 )
 missing = [item for item in required if item not in workflow]
 renderer = Path("tests/host/fm6_x0x_render.c").read_text()
