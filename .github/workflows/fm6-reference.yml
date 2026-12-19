@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Baseline audio parity neutralizes FP_LPMD/FP_LAMD; single-note and six-note chord renders are compared, with shared LFO tested separately.
+# Baseline audio parity neutralizes FP_LPMD/FP_LAMD; single-note and six-note chord renders are compared, with shared LFO tested separately. Render harness includes standard C headers.
 name: Pinned Felucca FM6 reference tests
 
 on:
