@@ -83,6 +83,9 @@ jobs:
             build/fm6_x0x_render "$index" "build/fm6_paired/patch-$index.bin" "build/fm6_paired/x0x-$index.f32"
             build/fm6_felucca_render "build/fm6_paired/patch-$index.bin" "build/fm6_paired/felucca-$index.i32"
             python3 tests/host/fm6_paired_compare.py "build/fm6_paired/felucca-$index.i32" "build/fm6_paired/x0x-$index.f32" | tee "build/fm6_paired/metrics-$index.txt"
+            build/fm6_x0x_render "$index" "build/fm6_paired/patch-$index.bin" "build/fm6_paired/x0x-chord-$index.f32" chord
+            build/fm6_felucca_render "build/fm6_paired/patch-$index.bin" "build/fm6_paired/felucca-chord-$index.i32" chord
+            python3 tests/host/fm6_paired_compare.py "build/fm6_paired/felucca-chord-$index.i32" "build/fm6_paired/x0x-chord-$index.f32" | tee "build/fm6_paired/metrics-chord-$index.txt"
           done
 
       - name: Preserve paired raw traces and comparison metrics
