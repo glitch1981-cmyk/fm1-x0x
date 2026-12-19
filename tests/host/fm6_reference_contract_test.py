@@ -28,7 +28,7 @@ required = (
 )
 missing = [item for item in required if item not in workflow]
 renderer = Path("tests/host/fm6_x0x_render.c").read_text()
-lfo_baseline = ("patch[137] = 0; /* FP_LPMD */", "patch[138] = 0; /* FP_LAMD */")
+lfo_baseline = ("patch[FM6_FP_LPMD] = 0;", "patch[FM6_FP_LAMD] = 0;")
 missing_renderer = [item for item in lfo_baseline if item not in renderer]
 if missing or missing_renderer:
     raise SystemExit("FM6 reference CI contract missing: " + ", ".join(missing + missing_renderer))
