@@ -1,0 +1,59 @@
+# FM6 paired audio comparison — baseline result
+
+Date: 2026-12-19  
+Repository: `glitch1981-cmyk/fm1-x0x`  
+Branch: `work`  
+Tested code commit: `21923c8f4afb36d2900cfa7ca3cdbed6bb279087`  
+GitHub Actions run: https://github.com/glitch1981-cmyk/fm1-x0x/actions/runs/50460310459
+
+## Purpose and method
+
+This is the first paired sample-by-sample render comparison between the complete pinned Felucca FM6 wrapper/voice manager and the X0X FM6 adapter.
+
+Both executables receive the same 155-byte patch and the same event timeline:
+- MIDI note 60, velocity 100;
+- 44,160 mono samples at 44.1 kHz;
+- note-off at sample 22,048;
+- 32-sample render blocks.
+
+The eight X0X factory patches are tested. For this engine-only baseline, only the original Felucca patch LFO pitch and amplitude depths (`FP_LPMD`, `FP_LAMD`) are set to zero before the shared patch bytes are supplied to both renderers. This isolates the voice engine from the intentionally replaced Felucca patch LFO. The X0X shared LFO is disabled for this baseline and remains a separate feature to test.
+
+The upstream renderer writes int32 samples; X0X writes float samples. The comparator fits one global scale factor before calculating correlation and normalized RMS error. The fitted scale is approximately 32,768 for every patch, consistent with the different raw output formats.
+
+## Results
+
+| Factory patch | Correlation | Whole-trace NRMSE | Attack NRMSE | Held NRMSE | Release NRMSE |
+|---|---:|---:|---:|---:|---:|
+| 1 — TINE EP | 0.999999997 | 0.00726% | 0.00453% | 0.00527% | 0.0412% |
+| 2 — BELL | 0.999999985 | 0.0174% | 0.00857% | 0.0140% | 0.0367% |
+| 3 — ROUND BASS | 0.999999994 | 0.0113% | 0.00810% | 0.0110% | 0.0878% |
+| 4 — BRASS SECT | 0.999999993 | 0.0117% | 0.00721% | 0.00886% | 0.0477% |
+| 5 — SOFT PAD | 0.999999971 | 0.0239% | 0.556% | 0.0234% | 0.0232% |
+| 6 — WOOD BARS | 0.999999960 | 0.0283% | 0.00883% | 0.0472% | 27.03% |
+| 7 — DRAWBARS | 0.999999994 | 0.0105% | 0.0104% | 0.0103% | 0.0479% |
+| 8 — NYLON PICK | 0.999999978 | 0.0212% | 0.00816% | 0.0232% | 0.707% |
+
+The large relative release error for WOOD BARS is in a nearly silent tail: upstream release RMS is approximately 1.10 int32 units and the fitted absolute error RMS is approximately 0.30 units. Its whole-trace NRMSE is 0.0283%. This should remain visible in the report, but it is not evidence of a large audible mismatch by itself.
+
+SOFT PAD has a 0.556% relative error in the first 2,048 attack samples; its held, release and whole-trace errors remain low. This needs a targeted attack-window check in the next test expansion.
+
+## Interpretation
+
+- The full-wrapper baseline now compiles and passes in CI.
+- All eight factory patches have correlation above 0.99999996 after one global scale fit.
+- Whole-trace NRMSE ranges from 0.00726% to 0.0283%.
+- No FM6 DSP source was modified for this test; this commit series adds the paired harness, comparator and CI wiring only.
+- The earlier exploratory run with original LFO depths active showed large differences on LFO-bearing patches. The baseline now neutralizes the correct named patch fields (`FP_LPMD` and `FP_LAMD`), so the remaining results are not explained by the original patch LFO.
+
+This is strong evidence that the single-note factory-patch voice render path is closely aligned with Felucca when the intentionally replaced patch LFO is excluded. It is not yet proof of full instrument parity.
+
+## Remaining comparison work
+
+1. Repeat the baseline at multiple MIDI notes and velocities, including low velocity and maximum velocity.
+2. Compare six-note chords and the summed output, then test note-off, retrigger and voice stealing under polyphony.
+3. Add custom patches that exercise all 32 algorithms, fixed-frequency operators, key scaling, velocity sensitivity and pitch-envelope extremes.
+4. Test the shared X0X LFO separately against its own specified behavior; do not compare it as though it were the original Felucca patch LFO.
+5. Compare the FM6 part output through the X0X mixer, effects, master limiter and final codec scaling.
+6. Re-measure target RAM, DSP POOL and worst-case CPU after any DSP change, then perform physical FM-1 listening and control tests.
+
+No physical FM-1 listening or control test is claimed.
