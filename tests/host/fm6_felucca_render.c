@@ -19,10 +19,13 @@ int main(int argc, char **argv)
     uint32_t velocity = getenv("FM6_VELOCITY") ? (uint32_t)strtoul(getenv("FM6_VELOCITY"), 0, 10) : 100u;
     FILE *p, *out;
 
-    int chord = argc > 3 && strcmp(argv[3], "chord") == 0;
+    const char *mode = argc > 3 ? argv[3] : "single";
+    int chord = strcmp(mode, "chord") == 0;
+    int retrigger = strcmp(mode, "retrigger") == 0;
+    int steal = strcmp(mode, "steal") == 0;
     static const uint8_t chord_notes[6] = {60, 64, 67, 71, 74, 77};
-    if (argc < 3 || argc > 4) {
-        fprintf(stderr, "usage: %s PATCH.bin OUTPUT.i32 [chord]\n", argv[0]);
+    if (argc < 3 || argc > 4 || (!chord && !retrigger && !steal && strcmp(mode, "single"))) {
+        fprintf(stderr, "usage: %s PATCH.bin OUTPUT.i32 [chord|retrigger|steal]\n", argv[0]);
         return 2;
     }
     p = fopen(argv[1], "rb");
@@ -47,7 +50,7 @@ int main(int argc, char **argv)
     trk[0].p[P_VOICE] = V_POLY;
     trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
     trk[0].p[P_LEVEL] = 127;
-    if (chord) {
+    if (chord || steal) {
         for (i = 0; i < 6u; ++i)
             trk_note_on(&trk[0], chord_notes[i], 100);
     } else {
@@ -60,10 +63,16 @@ int main(int argc, char **argv)
         return 2;
     }
     for (at = 0; at < samples; at += CTL) {
+        if (retrigger && at == 11008u)
+            trk_note_on(&trk[0], note, velocity);
+        if (steal && at == 11008u)
+            trk_note_on(&trk[0], 79, 100);
         if (at == release_at) {
-            if (chord) {
+            if (chord || steal) {
                 for (i = 0; i < 6u; ++i)
                     trk_note_off(&trk[0], chord_notes[i]);
+                if (steal)
+                    trk_note_off(&trk[0], 79);
             } else {
                 trk_note_off(&trk[0], note);
             }
