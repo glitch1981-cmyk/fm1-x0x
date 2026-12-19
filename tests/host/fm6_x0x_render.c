@@ -12,6 +12,8 @@ int main(int argc, char **argv)
     uint8_t patch[FM6_FP_SIZE];
     float block[32];
     uint32_t samples = 44160u, release_at = 22048u, at, i;
+    uint32_t note = getenv("FM6_NOTE") ? (uint32_t)strtoul(getenv("FM6_NOTE"), 0, 10) : 60u;
+    uint32_t velocity = getenv("FM6_VELOCITY") ? (uint32_t)strtoul(getenv("FM6_VELOCITY"), 0, 10) : 100u;
     unsigned index;
     FILE *p, *out;
 
@@ -44,7 +46,7 @@ int main(int argc, char **argv)
         for (i = 0; i < 6u; ++i)
             fm6_note_on(&fm, chord_notes[i], 100);
     } else {
-        fm6_note_on(&fm, 60, 100);
+        fm6_note_on(&fm, (uint8_t)note, (uint8_t)velocity);
     }
     out = fopen(argv[3], "wb");
     if (!out) {
@@ -57,7 +59,7 @@ int main(int argc, char **argv)
                 for (i = 0; i < 6u; ++i)
                     fm6_note_off(&fm, chord_notes[i]);
             } else {
-                fm6_note_off(&fm, 60);
+                fm6_note_off(&fm, (uint8_t)note);
             }
         }
         fm6_render(&fm, block, 32u);
