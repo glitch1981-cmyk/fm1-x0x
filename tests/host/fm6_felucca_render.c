@@ -17,8 +17,10 @@ int main(int argc, char **argv)
     uint32_t samples = 44160u, release_at = 22048u, at, i;
     FILE *p, *out;
 
-    if (argc != 3) {
-        fprintf(stderr, "usage: %s PATCH.bin OUTPUT.i32\n", argv[0]);
+    int chord = argc > 3 && strcmp(argv[3], "chord") == 0;
+    static const uint8_t chord_notes[6] = {60, 64, 67, 71, 74, 77};
+    if (argc < 3 || argc > 4) {
+        fprintf(stderr, "usage: %s PATCH.bin OUTPUT.i32 [chord]\n", argv[0]);
         return 2;
     }
     p = fopen(argv[1], "rb");
@@ -43,7 +45,12 @@ int main(int argc, char **argv)
     trk[0].p[P_VOICE] = V_POLY;
     trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
     trk[0].p[P_LEVEL] = 127;
-    trk_note_on(&trk[0], 60, 100);
+    if (chord) {
+        for (i = 0; i < 6u; ++i)
+            trk_note_on(&trk[0], chord_notes[i], 100);
+    } else {
+        trk_note_on(&trk[0], 60, 100);
+    }
 
     out = fopen(argv[2], "wb");
     if (!out) {
@@ -51,8 +58,14 @@ int main(int argc, char **argv)
         return 2;
     }
     for (at = 0; at < samples; at += CTL) {
-        if (at == release_at)
-            trk_note_off(&trk[0], 60);
+        if (at == release_at) {
+            if (chord) {
+                for (i = 0; i < 6u; ++i)
+                    trk_note_off(&trk[0], chord_notes[i]);
+            } else {
+                trk_note_off(&trk[0], 60);
+            }
+        }
         track_render(&trk[0], block, CTL);
         if (fwrite(block, sizeof block[0], CTL, out) != CTL) {
             fclose(out);
