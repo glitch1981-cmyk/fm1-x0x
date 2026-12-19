@@ -99,6 +99,16 @@ jobs:
               done
             done
           done
+          for mode in retrigger steal; do
+            for index in 0 1 2 3 4 5 6 7; do
+              patch="build/fm6_paired/patch-$index-$mode.bin"
+              upstream="build/fm6_paired/felucca-$index-$mode.i32"
+              x0x="build/fm6_paired/x0x-$index-$mode.f32"
+              build/fm6_x0x_render "$index" "$patch" "$x0x" "$mode"
+              build/fm6_felucca_render "$patch" "$upstream" "$mode"
+              python3 tests/host/fm6_paired_compare.py "$upstream" "$x0x" | tee "build/fm6_paired/metrics-$index-$mode.txt"
+            done
+          done
 
       - name: Preserve paired raw traces and comparison metrics
         if: always()
