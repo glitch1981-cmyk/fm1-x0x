@@ -20,8 +20,6 @@ required = (
     "tests/host/fm6_felucca_render.c",
     "tests/host/fm6_x0x_render.c",
     "tests/host/fm6_paired_compare.py",
-    "patch[137] = 0; /* FP_LPMD */",
-    "patch[138] = 0; /* FP_LAMD */",
     "tools/gen_fm6_tables.py build/x0x_gen/fm6_tables.h",
     "tools/gen_fm6_patches.py build/x0x_gen/fm6_patches.h",
     "build/fm6_felucca_render",
@@ -29,6 +27,9 @@ required = (
     "fm6_paired_compare.py",
 )
 missing = [item for item in required if item not in workflow]
-if missing:
-    raise SystemExit("FM6 reference CI contract missing: " + ", ".join(missing))
-print("FM6 reference CI contract: exact upstream and submodule revisions, generated inputs, and original test: ok")
+renderer = Path("tests/host/fm6_x0x_render.c").read_text()
+lfo_baseline = ("patch[137] = 0; /* FP_LPMD */", "patch[138] = 0; /* FP_LAMD */")
+missing_renderer = [item for item in lfo_baseline if item not in renderer]
+if missing or missing_renderer:
+    raise SystemExit("FM6 reference CI contract missing: " + ", ".join(missing + missing_renderer))
+print("FM6 reference CI contract: pinned upstream, render endpoints, and neutral original-LFO baseline: ok")
