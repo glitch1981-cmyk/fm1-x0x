@@ -72,6 +72,7 @@ jobs:
           cc -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Ifirmware/src/seq -o build/host/seq_test tests/host/seq_test.c firmware/src/seq/sequencer.c firmware/src/seq/tb3po.c firmware/src/seq/pattern.c
           build/host/seq_test
           sh host/build_host.sh
+          python3 tests/host/fm6_master_stress_test.py build/host/x0x_host build/host/fm6_master_stress
       - name: Upload integrated FM6 stress render
         uses: actions/upload-artifact@v4
         with:
