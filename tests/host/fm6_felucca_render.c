@@ -15,6 +15,8 @@ int main(int argc, char **argv)
     uint8_t patch[FP_SIZE + 1u];
     int32_t block[CTL];
     uint32_t samples = 44160u, release_at = 22048u, at, i;
+    uint32_t note = getenv("FM6_NOTE") ? (uint32_t)strtoul(getenv("FM6_NOTE"), 0, 10) : 60u;
+    uint32_t velocity = getenv("FM6_VELOCITY") ? (uint32_t)strtoul(getenv("FM6_VELOCITY"), 0, 10) : 100u;
     FILE *p, *out;
 
     int chord = argc > 3 && strcmp(argv[3], "chord") == 0;
@@ -49,7 +51,7 @@ int main(int argc, char **argv)
         for (i = 0; i < 6u; ++i)
             trk_note_on(&trk[0], chord_notes[i], 100);
     } else {
-        trk_note_on(&trk[0], 60, 100);
+        trk_note_on(&trk[0], note, velocity);
     }
 
     out = fopen(argv[2], "wb");
@@ -63,7 +65,7 @@ int main(int argc, char **argv)
                 for (i = 0; i < 6u; ++i)
                     trk_note_off(&trk[0], chord_notes[i]);
             } else {
-                trk_note_off(&trk[0], 60);
+                trk_note_off(&trk[0], note);
             }
         }
         track_render(&trk[0], block, CTL);
