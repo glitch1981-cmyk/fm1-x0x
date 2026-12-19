@@ -37,6 +37,27 @@ The large relative release error for WOOD BARS is in a nearly silent tail: upstr
 
 SOFT PAD has a 0.556% relative error in the first 2,048 attack samples; its held, release and whole-trace errors remain low. This needs a targeted attack-window check in the next test expansion.
 
+## Six-note chord comparison
+
+A second pass renders six simultaneous notes (60, 64, 67, 71, 74, 77), all at velocity 100, with all six released together at sample 22,048. It uses the same eight factory patches and the same neutral original-LFO baseline.
+
+GitHub Actions run: https://github.com/glitch1981-cmyk/fm1-x0x/actions/runs/50460546478
+
+| Factory patch | Correlation | Whole-chord NRMSE | Held NRMSE | Release NRMSE |
+|---|---:|---:|---:|---:|
+| 1 — TINE EP | 0.999999986 | 0.0168% | 0.0122% | 0.1105% |
+| 2 — BELL | 0.999999928 | 0.0380% | 0.0309% | 0.0796% |
+| 3 — ROUND BASS | 0.999999970 | 0.0245% | 0.0240% | 0.1989% |
+| 4 — BRASS SECT | 0.999999967 | 0.0258% | 0.0202% | 0.1302% |
+| 5 — SOFT PAD | 0.999999925 | 0.0386% | 0.0535% | 0.0312% |
+| 6 — WOOD BARS | 0.999999789 | 0.0650% | 0.1175% | 58.92% |
+| 7 — DRAWBARS | 0.999999975 | 0.0225% | 0.0220% | 0.1023% |
+| 8 — NYLON PICK | 0.999999884 | 0.0482% | 0.0538% | 1.632% |
+
+The apparently large WOOD BARS release percentage again comes from a nearly silent tail: upstream release RMS is approximately 1.93 int32 units and fitted absolute error RMS is approximately 1.14 units. NYLON PICK's release error is approximately 1.78 int32 units RMS. These are small absolute residuals, despite the relative percentage.
+
+Across all eight patches, six-note chord correlation is at least 0.999999789 and whole-trace NRMSE is at most 0.0650%. This supports close parity of the six-voice summed render before the X0X mixer and master chain.
+
 ## Interpretation
 
 - The full-wrapper baseline now compiles and passes in CI.
