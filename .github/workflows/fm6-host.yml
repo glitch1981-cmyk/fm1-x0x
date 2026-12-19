@@ -80,7 +80,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: fm6-integrated-master-stress
-          path: build/host/fm6_master_stress/fm6_master_stress.wav
+          path: build/host/fm6_master_stress/
           if-no-files-found: error
 
   emulator-ui:
