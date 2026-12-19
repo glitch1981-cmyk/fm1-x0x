@@ -14,8 +14,10 @@ int main(int argc, char **argv)
     unsigned index;
     FILE *p, *out;
 
-    if (argc != 4) {
-        fprintf(stderr, "usage: %s FACTORY_INDEX PATCH.bin OUTPUT.f32\n", argv[0]);
+    int chord = argc > 4 && strcmp(argv[4], "chord") == 0;
+    static const uint8_t chord_notes[6] = {60, 64, 67, 71, 74, 77};
+    if (argc < 4 || argc > 5) {
+        fprintf(stderr, "usage: %s FACTORY_INDEX PATCH.bin OUTPUT.f32 [chord]\n", argv[0]);
         return 2;
     }
     index = (unsigned)strtoul(argv[1], 0, 10);
@@ -37,15 +39,26 @@ int main(int argc, char **argv)
 
     fm6_init(&fm);
     fm6_patch_set(&fm, patch);
-    fm6_note_on(&fm, 60, 100);
+    if (chord) {
+        for (i = 0; i < 6u; ++i)
+            fm6_note_on(&fm, chord_notes[i], 100);
+    } else {
+        fm6_note_on(&fm, 60, 100);
+    }
     out = fopen(argv[3], "wb");
     if (!out) {
         perror(argv[3]);
         return 2;
     }
     for (at = 0; at < samples; at += 32u) {
-        if (at == release_at)
-            fm6_note_off(&fm, 60);
+        if (at == release_at) {
+            if (chord) {
+                for (i = 0; i < 6u; ++i)
+                    fm6_note_off(&fm, chord_notes[i]);
+            } else {
+                fm6_note_off(&fm, 60);
+            }
+        }
         fm6_render(&fm, block, 32u);
         for (i = 0; i < 32u; ++i) {
             if (fwrite(&block[i], sizeof block[i], 1, out) != 1) {
