@@ -58,6 +58,40 @@ jobs:
             -o build/host/fm6_test tests/fm6_test.c -lm
           build/host/fm6_test build/fm6_reference_demo 2>&1 | tee build/host/fm6_reference.log
 
+      - name: Generate the X0X FM6 reference inputs
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/x0x_gen build/fm6_paired
+          python3 tools/gen_fm6_tables.py build/x0x_gen/fm6_tables.h
+          python3 tools/gen_fm6_patches.py build/x0x_gen/fm6_patches.h
+
+      - name: Compile the X0X and upstream FM6 render endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          cc -O2 -w -Iupstream/felucca/build/gen -Iupstream/felucca/firmware/src -Iupstream/felucca/firmware/hal -Iupstream/felucca/firmware/bsp/chip -Iupstream/felucca/firmware/bsp/boards/fm1 -Iupstream/felucca/tests -o build/fm6_felucca_render tests/host/fm6_felucca_render.c -lm
+          cc -O2 -Wall -Wextra -Werror -Ifirmware/src/dsp -Ibuild/x0x_gen -o build/fm6_x0x_render tests/host/fm6_x0x_render.c firmware/src/dsp/fm6.c -lm
+
+      - name: Compare factory-patch note, hold and release traces sample by sample
+        shell: bash
+        run: |
+          set -euo pipefail
+          for index in 0 1 2 3 4 5 6 7; do
+            build/fm6_x0x_render "$index" "build/fm6_paired/patch-$index.bin" "build/fm6_paired/x0x-$index.f32"
+            build/fm6_felucca_render "build/fm6_paired/patch-$index.bin" "build/fm6_paired/felucca-$index.i32"
+            python3 tests/host/fm6_paired_compare.py "build/fm6_paired/felucca-$index.i32" "build/fm6_paired/x0x-$index.f32" | tee "build/fm6_paired/metrics-$index.txt"
+          done
+
+      - name: Preserve paired raw traces and comparison metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fm6-paired-audio-comparison
+          path: build/fm6_paired/
+          if-no-files-found: warn
+
       - name: Preserve original-engine logs and render demonstrations
         if: always()
         uses: actions/upload-artifact@v4
