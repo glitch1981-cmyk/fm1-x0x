@@ -413,6 +413,56 @@ def mmio_check():
     return errors
 
 
+
+def report_memory_map():
+    """Print the largest linked RAM owners and symbols on every successful target build."""
+    map_path = OUT / "x0x.map"
+    if not map_path.exists():
+        print("memory map: missing")
+        return
+    rx = re.compile(r"^\\s+\\.(data|bss|pool)(?:\\.[^\\s]+)?\\s+0x[0-9a-fA-F]+\\s+0x([0-9a-fA-F]+)\\s+(.+)$")
+    rows = []
+    for line in map_path.read_text(errors="replace").splitlines():
+        m = rx.match(line)
+        if m:
+            rows.append((int(m.group(2), 16), m.group(1), m.group(3).strip()))
+    if not rows:
+        print("memory map: no input-section rows found")
+        return
+    print("RAM/POOL input sections (largest first):")
+    for size, section, owner in sorted(rows, reverse=True)[:30]:
+        print(f"  .{section:4s} {size:7d} B  {owner}")
+
+    owners = []
+    for _, _, owner in sorted(rows, reverse=True):
+        if owner not in owners and (SRC / owner).is_file():
+            owners.append(owner)
+        if len(owners) == 8:
+            break
+    for owner in owners:
+        try:
+            symbols = tc("common/bin/objdump", "-t", SRC / owner)
+        except SystemExit:
+            print(f"  symbol report unavailable: {owner}")
+            continue
+        sized = []
+        for line in symbols.splitlines():
+            parts = line.split()
+            for i, part in enumerate(parts[:-2]):
+                if part in (".data", ".bss", ".pool") or part.startswith((".data.", ".bss.", ".pool.")):
+                    try:
+                        size = int(parts[i + 1], 16)
+                    except ValueError:
+                        continue
+                    sized.append((size, part, " ".join(parts[i + 2:])))
+                    break
+        if sized:
+            print(f"largest RAM symbols in {owner}:")
+            for size, section, name in sorted(sized, reverse=True)[:12]:
+                print(f"  {section:16s} {size:7d} B  {name}")
+
+
+
 def main():
     global PRODUCT, VERSION
     ap = argparse.ArgumentParser()
@@ -442,6 +492,7 @@ def main():
         ota = ldr.result()
     img, syms, dis, rt = build_app()
     errors, notes = check(img, syms, dis, rt)
+    report_memory_map()
     hal_err = mmio_check()
     errors += hal_err
     if not hal_err:
