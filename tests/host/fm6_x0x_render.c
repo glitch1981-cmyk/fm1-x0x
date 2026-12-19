@@ -17,10 +17,13 @@ int main(int argc, char **argv)
     unsigned index;
     FILE *p, *out;
 
-    int chord = argc > 4 && strcmp(argv[4], "chord") == 0;
+    const char *mode = argc > 4 ? argv[4] : "single";
+    int chord = strcmp(mode, "chord") == 0;
+    int retrigger = strcmp(mode, "retrigger") == 0;
+    int steal = strcmp(mode, "steal") == 0;
     static const uint8_t chord_notes[6] = {60, 64, 67, 71, 74, 77};
-    if (argc < 4 || argc > 5) {
-        fprintf(stderr, "usage: %s FACTORY_INDEX PATCH.bin OUTPUT.f32 [chord]\n", argv[0]);
+    if (argc < 4 || argc > 5 || (!chord && !retrigger && !steal && strcmp(mode, "single"))) {
+        fprintf(stderr, "usage: %s FACTORY_INDEX PATCH.bin OUTPUT.f32 [chord|retrigger|steal]\n", argv[0]);
         return 2;
     }
     index = (unsigned)strtoul(argv[1], 0, 10);
@@ -42,7 +45,7 @@ int main(int argc, char **argv)
 
     fm6_init(&fm);
     fm6_patch_set(&fm, patch);
-    if (chord) {
+    if (chord || steal) {
         for (i = 0; i < 6u; ++i)
             fm6_note_on(&fm, chord_notes[i], 100);
     } else {
@@ -54,10 +57,16 @@ int main(int argc, char **argv)
         return 2;
     }
     for (at = 0; at < samples; at += 32u) {
+        if (retrigger && at == 11008u)
+            fm6_note_on(&fm, (uint8_t)note, (uint8_t)velocity);
+        if (steal && at == 11008u)
+            fm6_note_on(&fm, 79, 100);
         if (at == release_at) {
-            if (chord) {
+            if (chord || steal) {
                 for (i = 0; i < 6u; ++i)
                     fm6_note_off(&fm, chord_notes[i]);
+                if (steal)
+                    fm6_note_off(&fm, 79);
             } else {
                 fm6_note_off(&fm, (uint8_t)note);
             }
