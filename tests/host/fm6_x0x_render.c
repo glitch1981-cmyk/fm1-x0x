@@ -25,8 +25,8 @@ int main(int argc, char **argv)
     }
     /* Felucca's patch LFO is replaced by the shared X0X LFO. Neutralize
      * pitch and amplitude LFO depths for the engine-only baseline. */
-    patch[137] = 0; /* FP_LPMD */
-    patch[138] = 0; /* FP_LAMD */
+    patch[FM6_FP_LPMD] = 0;
+    patch[FM6_FP_LAMD] = 0;
     p = fopen(argv[2], "wb");
     if (!p || fwrite(patch, 1, sizeof patch, p) != sizeof patch) {
         fprintf(stderr, "cannot write patch\n");
