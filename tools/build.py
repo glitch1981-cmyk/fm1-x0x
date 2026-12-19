@@ -420,7 +420,7 @@ def report_memory_map():
     if not map_path.exists():
         print("memory map: missing")
         return
-    rx = re.compile(r"^\\s+\\.(data|bss|pool)(?:\\.[^\\s]+)?\\s+0x[0-9a-fA-F]+\\s+0x([0-9a-fA-F]+)\\s+(.+)$")
+    rx = re.compile(r"^\s+\.(data|bss|pool)(?:\.[^\s]+)?\s+0x[0-9a-fA-F]+\s+0x([0-9a-fA-F]+)\s+(.+)$")
     rows = []
     for line in map_path.read_text(errors="replace").splitlines():
         m = rx.match(line)
