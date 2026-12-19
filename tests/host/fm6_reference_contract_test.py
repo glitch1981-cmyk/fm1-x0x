@@ -17,6 +17,14 @@ required = (
     "-Ifirmware/bsp/boards/fm1",
     "cc -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1",
     "tests/fm6_test.c",
+    "tests/host/fm6_felucca_render.c",
+    "tests/host/fm6_x0x_render.c",
+    "tests/host/fm6_paired_compare.py",
+    "tools/gen_fm6_tables.py build/x0x_gen/fm6_tables.h",
+    "tools/gen_fm6_patches.py build/x0x_gen/fm6_patches.h",
+    "build/fm6_felucca_render",
+    "build/fm6_x0x_render",
+    "fm6_paired_compare.py",
 )
 missing = [item for item in required if item not in workflow]
 if missing:
