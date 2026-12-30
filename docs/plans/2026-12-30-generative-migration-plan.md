@@ -81,3 +81,38 @@ The branch contains the X0X application tree, including:
 - Do not delete code solely because it is adjacent to the sequencer; preserve shared infrastructure.
 - No claim of successful build, simulator run, or hardware test without actually running it.
 - Each implementation stage must update this plan with changes, commit IDs, and test evidence.
+
+## Expanded dependency audit (2026-12-30)
+
+This is a source inventory, not a claim that removal has been implemented.
+
+### Breakbeat dependency closure
+
+- `engine.c`: global player state, parameter dispatch, pattern-to-player synchronization, live key paths, render/mix gating, status accessors, loop-bank loading, initialization.
+- `ui.c`: BRK selector entry, parameter/slot undo records, pattern copy/clear/performance paths, BRK parameter page, BRK step lane and editing.
+- `project.c`: legacy BRK pattern fields and project conversion/serialization.
+- `seq/pattern.h` and `pattern.c`: BRK part structure, step/slice state, parameter defaults.
+- `dsp/breaks.c/h`: complete DSP/player and loop-bank implementation.
+- `tools/build.py`: BRK DSP compilation and built-in break-bank generation.
+- `tests/run_tests.sh`, BRK host tests/scenarios, break upload/generation tools and web uploader: test/build/tooling dependencies.
+- Platform scheduling, mixer sends, storage and generated assets still require closure before deleting the BRK module.
+
+### Native sequencer / TB-3PO / Motion coupling
+
+- `engine.c` owns `seq_t` and `motion_t`; advances sequencer state in the render path; routes drum/bass/BRK/MIDI/UI callbacks; derives FX BPM from sequencer tempo; and handles MIDI realtime clock/start/continue/stop.
+- `ui.c` uses pattern/song/lane state in navigation, pattern copy/clear, arrangement, undo, performance benchmarking and step pages. The SEQ instrument/voice selector must be separated from these workflows.
+- `project.c` contains versioned pattern/song/motion representation and old-format conversion. Remove obsolete records while retaining current sound/settings persistence.
+- `pattern.c` includes TB-3PO defaults and initializes bass step data. `pattern.h` embeds TB-3PO configuration and BRK state.
+- `tools/build.py` compiles sequencer, TB-3PO, pattern and Motion units. `tests/run_tests.sh` compiles their tests and includes them in the engine source list.
+
+### Safe implementation order refined
+
+1. Define and test master transport independently of pattern/song state, including MIDI realtime clock and FX BPM.
+2. Define generator-to-engine event queues and preserve manual/live drum and bass commands.
+3. Split retained instrument/voice selection state from `seq_t` and pattern/song UI state.
+4. Remove BRK from UI, engine/mixer, command paths, project representation, build, tests, generated assets and web tooling as one dependency-closed change.
+5. Remove TB-3PO and Motion with their pattern/project/UI/test/build references.
+6. Remove native pattern/song runtime and storage while retaining SEQ selector UI and existing sound editing.
+7. Add Grids/Marbles implementations and ARP generator page against the new contracts.
+
+No source files were changed by this audit update. No build or test result is claimed.
