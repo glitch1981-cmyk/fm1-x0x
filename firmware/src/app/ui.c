@@ -34,7 +34,7 @@ enum { ACT_NONE, ACT_SAVE, ACT_CLEAR_PART, ACT_CLEAR_PAT, ACT_COPY, ACT_RESET, A
        ACT_SONG_DEL, ACT_SONG_CLR, ACT_PERF, ACT_PERF_TEST };
 
 typedef struct {
-    uint8_t view, part, prev_view;
+    uint8_t view, part, prev_view, seq_context;
     uint8_t sel[NKIT];
     uint8_t page[NVIEWS][NPARTS];
     uint8_t spage;                     /* the 16 steps the white keys show: 0 = 1-16 .. 3 = 49-64 */
@@ -2598,6 +2598,7 @@ static void button_tap(int b)
             open_list_of_pages();
         break;
     case B_EDIT:
+        ui.seq_context = 0;
         if (ui.view == V_PART && ui.overlay == O_NONE)
             *page_of(V_PART) = (uint8_t)((cur_page() + 1) % pg.n);
         else
@@ -2633,11 +2634,13 @@ static void button_tap(int b)
             open_global();
         }
         break;
-    case B_SEQ:                                       /* the part's steps; again: the next page */
-        if (ui.view == V_SEQ && ui.overlay == O_NONE)
-            *page_of(V_SEQ) = (uint8_t)((cur_page() + 1) % pg.n);
-        else
-            set_view(V_SEQ);
+    case B_SEQ:                                       /* instrument context; again: its next sound page */
+        if (ui.view == V_PART && ui.seq_context && ui.overlay == O_NONE)
+            *page_of(V_PART) = (uint8_t)((cur_page() + 1) % pg.n);
+        else {
+            set_view(V_PART);
+            ui.seq_context = 1;
+        }
         break;
     case B_SAVE: save_project(); break;
     case B_OCTUP:
@@ -3254,9 +3257,8 @@ static void draw_header(void)
         x = w + 6;
         if (ui.view == V_GEN)
             x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, "TB-3PO", C_HI) + 6;
-        else if (ui.view == V_SEQ)
-            x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, !kbd_on() ? "SEQ" : ui.rec ? "SEQ KEYS" : "FREE PLAY",
-                        kbd_on() ? C_AMB : C_HI) + 6;
+        else if (ui.seq_context)
+            x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, "SEQ", C_HI) + 6;
         else if (kbd_on())                            /* REC: KEYS (written); FREE PLAY: said so */
             x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, ui.rec ? "KEYS" : "FREE PLAY", C_AMB) + 6;
     } else {
@@ -4356,9 +4358,9 @@ static void leds(void)
         b |= 1u << B_REC;
     if (ui.view == V_HOME || ui.view == V_SONG || (seq.song_on && blink))
         b |= 1u << B_HOME;
-    if (ui.view == V_SEQ)
+    if (ui.view == V_PART && ui.seq_context)
         b |= 1u << B_SEQ;
-    if (ui.view == V_PART)
+    if (ui.view == V_PART && !ui.seq_context)
         b |= 1u << B_EDIT;
     if (ui.view == V_GEN)
         b |= 1u << B_ARP;
