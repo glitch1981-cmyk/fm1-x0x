@@ -21,6 +21,14 @@ This document is a migration plan and source-audit record. It does not claim tha
 - Preserve live audition/manual input, sound editing, kits, mixer/master/FX, audio rendering, and platform infrastructure unless a dependency audit proves an item is sequencer-specific.
 - Do not assume shared FX is an acceptable replacement for per-instrument individuality without a separate design decision.
 
+## Storage and compatibility policy
+
+- There are no legacy user projects that need to be preserved.
+- Do not build a compatibility or migration layer for the old Native Sequencer, pattern/song, TB-3PO, or Motion project data.
+- Remove obsolete serialization fields and old-format migration code as part of the dependency-closed source cleanup.
+- Keep only the new project representation required by the generative instrument and current sound/settings state. Do not delete unrelated storage, settings, or platform services.
+- This policy does not waive dependency checks: every removed field, API, UI action, test, and build reference must be accounted for before the cleanup commit.
+
 ## Repository/source baseline
 
 The `808` branch was created from the fork's `main` at:
@@ -56,7 +64,7 @@ The branch contains the X0X application tree, including:
 
 ## Staged implementation sequence
 
-- Stage 0 — dependency, UI, storage, build, test, and licensing audit (current).
+- Stage 0 — dependency, UI, storage, build, test, and licensing audit (source audit in progress; no source cleanup committed yet).
 - Stage 1 — define transport/timebase and generator event contracts; add host-testable interfaces.
 - Stage 2 — integrate Grids A/B behind the new event interface; verify deterministic scheduling and drum output.
 - Stage 3 — integrate one Marbles engine with two independent streams to Open303 A/B; verify gate/accent/slide and independent state.
