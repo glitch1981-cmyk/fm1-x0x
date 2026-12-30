@@ -13,12 +13,13 @@ This document is a migration plan and source-audit record. It does not claim tha
 ## Product decisions
 
 - Remove the Native pattern/song sequencer as a product subsystem; do not retain its pattern playback as a secondary mode.
-- Keep the existing UI and established interactions. Add the generator controls as a new page under ARP, not as a replacement for existing ARP functions and not under SEQ.
+- Keep the existing UI and established interactions. Keep the SEQ interface as voice/instrument selection and context indication; remove Native Sequencer runtime, pattern editing/playback, and step-playhead behavior behind it. Add generator controls as a new page under ARP, not as a replacement for existing ARP functions and not under SEQ.
 - Grids A drives the TR-909; Grids B drives the TR-808.
 - One shared Marbles engine supplies two independent event streams to Open303 A and Open303 B.
 - Remove native sequencer LENGTH/RATE controls. Grids own drum event density/structure; Marbles owns the two bass streams.
 - Retain a compact master transport/clock service for BPM, swing, start/stop/reset, tap tempo, and supported internal/external sync.
-- Preserve live audition/manual input, sound editing, kits, mixer/master/FX, audio rendering, and platform infrastructure unless a dependency audit proves an item is sequencer-specific.
+- Preserve live audition/manual input, sound editing, kits, the mixer/master/FX for the retained instruments, audio rendering, and platform infrastructure unless a dependency audit proves an item is sequencer-specific.
+- Remove Breakbeat (BRK) completely, including its DSP/player, voice and mixer channels/sends, UI and live input, command/event paths, project storage, sample/loop assets, second-core jobs, tests, and build references. Do not leave an empty BRK mixer strip or compatibility placeholder.
 - Do not assume shared FX is an acceptable replacement for per-instrument individuality without a separate design decision.
 
 ## Storage and compatibility policy
@@ -48,7 +49,7 @@ The branch contains the X0X application tree, including:
 - MIDI input contains direct note handling as well as realtime transport/clock handling. Preserve useful note input while migrating realtime clock ownership into the master transport abstraction.
 - Motion is a separate module but its playback is pattern/part/step-driven. It cannot simply remain active after native pattern playback is removed. Decide explicitly whether to remove it or redesign it as generator/transport-driven modulation.
 - TB-3PO is coupled to native bass pattern structures and step data. It is not the desired Marbles event path; remove it only after UI, project, tests, and all references are closed.
-- Breakbeat is coupled across DSP, mixer, live input, command queue, pattern data, project loop slots/storage, UI, tests, and optional second-core scheduling. Defer removal until dependency closure is complete.
+- Breakbeat is coupled across DSP, mixer, live input, command queue, pattern data, project loop slots/storage, UI, tests, and optional second-core scheduling. It is now explicitly out of scope and must be removed completely; close this dependency set before deleting files.
 - Project serialization stores pattern/song/motion data in a versioned raw stream. Struct changes require an explicit format migration/compatibility policy; do not alter structs casually.
 - Build and tests require external JieLi toolchain/AC79 SDK and several reference repositories. Source inspection alone is not a build result.
 
@@ -70,7 +71,7 @@ The branch contains the X0X application tree, including:
 - Stage 3 — integrate one Marbles engine with two independent streams to Open303 A/B; verify gate/accent/slide and independent state.
 - Stage 4 — add the generator page under ARP without redesigning existing UI interactions.
 - Stage 5 — migrate or remove native sequencer, TB-3PO, pattern/song editor, native LENGTH/RATE, and sequencer-specific UI/storage in dependency-closed increments.
-- Stage 6 — resolve motion lanes and breakbeat disposition; remove only after all references, storage, UI, tests, and build paths are handled.
+- Stage 6 — remove Motion and Breakbeat completely, including all UI, storage, audio/mixer, command, test, and build references; preserve SEQ only as voice/instrument selection UI.
 - Stage 7 — run host tests, simulator scenarios, target build, memory/pool checks, and hardware validation when the required environment/device is available.
 
 ## Guardrails
