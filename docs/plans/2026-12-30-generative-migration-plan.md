@@ -130,9 +130,20 @@ Added `firmware/src/seq/generator_event.h/.c` and a focused host test.
 - Queue capacity is 32 entries. The producer must submit events in nondecreasing frame order.
 - Full-queue policy is explicit: reject the newest event, retain queued events, and increment a dropped-event counter.
 - Release/acquire atomics publish event records safely between the producer and audio consumer. Initialization/reset is only valid while both sides are stopped.
-- The interface is not yet connected to the audio engine or a generator implementation. Native sequencer, TB-3PO, Motion, and BRK are not yet removed.
+- The interface is connected to the audio engine render loop. Generator events are dispatched at their absolute frame deadlines; rendering is split at the next queued generator deadline.
+- The engine producer API validates payload ranges and rejects out-of-order deadlines (wrap-safe, nondecreasing producer contract). Native sequencer, TB-3PO, Motion, and BRK are not yet removed.
 
 Validation:
 - The new host test was compiled with `cc -std=c99 -O2 -Wall -Wextra -Werror` and run locally in the available container: PASS.
 - GitHub Actions workflow definitions were added for focused clock and event-queue tests, but GitHub did not report workflow runs for these commits; no CI result is claimed.
 - Full firmware build and the broader host/scenario suite remain unrun.
+
+
+### Stage 1 — master clock and audio event integration update
+
+- Master tempo, external MIDI clock measurement, transport requests, and outgoing MIDI clock phase are owned by `master_clock_t`, embedded in `seq_t` for the current transition. Sequencer-facing tempo and transport APIs delegate to this service.
+- The engine now owns the bounded generator event queue and consumes it from the audio render loop. It splits render spans at generator event deadlines and dispatches drum hits and Open303 note on/off events.
+- The public producer API validates event type and payload bounds. It rejects decreasing deadlines so one out-of-order event cannot block later queued events.
+- Project I/O and the host simulator now reference the clock service fields instead of removed `seq_t` fields.
+- The host build workflow installs Pillow and builds the complete host simulator. GitHub Actions run `52923585269` for commit `365f1a18a8f8e95f0c75093f5ff9621d331273d5` completed successfully.
+- The successful host build confirms the integrated engine compiles in the host environment. It does not confirm target-toolchain lock-free atomics or hardware real-time behavior; those remain open validation items.
