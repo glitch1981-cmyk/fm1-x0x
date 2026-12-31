@@ -965,8 +965,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         if (ui.view == V_MIX) L("HOME + BLACK KEY: MUTE");
         if (is_303()) { L("HOLD + KEY: A SLIDE"); if (kbd) L("HOLD + OCT: A TIE"); }
         break;
-    case B_EDIT: L("THE PART'S SOUND"); L("AGAIN: THE NEXT PAGE"); L("HOLD A STEP + KNOB: P-LOCK");
-        L("HOLD A STEP + SELECT: ITS CHANCE"); break;
+    case B_EDIT: L("INSTRUMENT SOUND CONTROLS"); L("AGAIN: THE NEXT PAGE"); break;
     case B_GLO: L("SETTINGS, SAVE, CLEAR,"); L("FACTORY RESET, PERFORMANCE"); L("AGAIN: CLOSE"); break;
     case B_HOME:
         L("THE PATTERN: ALL FIVE PARTS"); L("AGAIN: THE SONG   + SELECT: TEMPO"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
@@ -986,8 +985,8 @@ static int help_lines(int b, const char *l[HELP_LINES])
         L("AGAIN: THE NEXT PAGE");
         break;
     case B_SEQ:
-        L("THE PART'S STEPS: LENGTH, RATE"); L("AGAIN: THE NEXT PAGE"); L("HOLD A STEP + SELECT: ITS CHANCE");
-        L("HOME + SEQ, IN TIME: TAP TEMPO");
+        L("INSTRUMENT AND VOICE SELECTOR"); L("BLACK KEY: SELECT DRUM VOICE"); L("AGAIN: NEXT SOUND PAGE");
+        L("HOME + SEQ: TAP TEMPO");
         break;
     case B_PLAY: L("START / STOP"); L("HOME + PLAY: REDO"); break;
     case B_REC:
@@ -3328,10 +3327,13 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
     } else if (ui.view == V_FX || ui.view == V_MIX) {
         *a = "AGAIN: NEXT PAGE";
         *b = "SEL: ALL AS A LIST";
+    } else if (part_view() && ui.seq_context) {
+        *a = "BLACK: SELECT VOICE";
+        *b = "KNOBS: SOUND";
+        *c = "AGAIN: NEXT PAGE";
     } else if (is_drum()) {
         *a = "BLACK: TRACK";
-        *b = "WHITE: STEP";
-        *c = "HOME+BLK: MUTE";
+        *b = "HOME+BLK: MUTE";
     } else if (is_303() && ui.rec) {
         *a = "KEYS WRITE NOTES";
         *b = "ENV+OCT: REST";
@@ -3358,6 +3360,41 @@ static void draw_footer(void)
     segs(4, vc(&FONT_T, FOOT_Y, 9), &FONT_T, col, FOOT_GAP, a, b, c, 0);
 }
 
+/* SEQ is the retained instrument/voice selector, not a step editor. */
+static void draw_part_context(int band)
+{
+    char t[24];
+    if (band == 0) {
+        cv_text(8, 10, &FONT_XS, "INSTRUMENT", C_GRAY);
+        cv_text(8, 27, &FONT_L, PART_N[ui.part], part_col());
+        if (is_drum()) {
+            const char *name = engine_voice_name(ui.part == PART_909 ? T_909 : T_808, ui.sel[ui.part]);
+            cv_text(8, 53, &FONT_B, "SELECTED VOICE", C_DIM);
+            cv_text(8, 82, &FONT_L, name, C_WHITE);
+            put_i(put_s(t, "VOICE "), ui.sel[ui.part] + 1);
+            cv_text(8, 111, &FONT_S, t, C_HI);
+        } else {
+            cv_text(8, 62, &FONT_B, "BASS SYNTH", C_WHITE);
+            cv_text(8, 88, &FONT_S, "303 A / B: INDEPENDENT VOICE", C_GRAY);
+        }
+    } else if (is_drum()) {
+        int v;
+        cv_text(8, 3, &FONT_XS, "BLACK KEYS SELECT A DRUM VOICE", C_GRAY);
+        for (v = 0; v < NDRUM; v++) {
+            int x = 5 + v * 21;
+            int selected = v == ui.sel[ui.part];
+            put_i(t, v + 1);
+            box(x, 24, 18, 27, selected ? part_col() : C_LINE);
+            text_c(x + 9, vc(&FONT_S, 24, 27), &FONT_S, t, selected ? C_BLACK : C_GRAY);
+        }
+        cv_text(8, 57, &FONT_XS, "BLACK KEY: SELECT  |  PRESS AGAIN: AUDITION", C_DIM);
+    } else {
+        cv_text(8, 3, &FONT_XS, "303 INSTRUMENT", C_GRAY);
+        cv_text(8, 27, &FONT_M, PART_N[ui.part], C_WHITE);
+        cv_text(8, 55, &FONT_S, "KEYBOARD PLAY IS AVAILABLE WITH REC", C_DIM);
+    }
+}
+
 static void draw_main(void)
 {
     int band, readout = ui.touched >= 0 && (int32_t)(ui.touch_until - plat_ms()) > 0 && ui.overlay == O_NONE;
@@ -3382,6 +3419,8 @@ static void draw_main(void)
             draw_song(band);
         else if (ui.view == V_PERF)
             draw_perf(band);
+        else if (part_view() && ui.seq_context)
+            draw_part_context(band);
         else if (is_drum())
             draw_drum(band);
         else if (is_303())
