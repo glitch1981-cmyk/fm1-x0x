@@ -774,7 +774,6 @@ static void build_pages(void)
             pg_grp = GR_NONE;                          /* (not the pattern's: no P1 in its name) */
             add_page("KEYS", PR(R_FREEPLAY, b, 0, 0), NONE, NONE, NONE);
         }
-        }
         break;
     case V_PART:                                       /* the part's sound */
         if (is_drum()) {
