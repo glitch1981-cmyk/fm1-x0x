@@ -59,13 +59,13 @@ static bpart_t *bpart(const seq_t *s, int b) { return &s->pat[s->ppat[TRK_BASS0 
 
 int seq_part_len(const seq_t *s, int t)
 {
-    int n = is_drum(t) ? dpart(s, t)->len : t == TRK_BRK ? 16 : bpart(s, t - TRK_BASS0)->len;
+    int n = is_drum(t) ? dpart(s, t)->len : bpart(s, t - TRK_BASS0)->len;
     return n < 1 ? 1 : n > NSTEPS ? NSTEPS : n;
 }
 
 static int part_rate(const seq_t *s, int t)
 {
-    return (is_drum(t) ? dpart(s, t)->rate : t == TRK_BRK ? RATE_16 : bpart(s, t - TRK_BASS0)->rate) & 3;
+    return (is_drum(t) ? dpart(s, t)->rate : bpart(s, t - TRK_BASS0)->rate) & 3;
 }
 
 /* swing offset of a step, Q8: odd 16ths / 32nds come late; triplets are never swung */
@@ -340,7 +340,7 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
     }
     if (wrapped && bass)
         auto_mutate(s, t - TRK_BASS0);
-    if (wrapped && (t == TRK_BRK || is_drum(t)))   /* (the 303s count theirs in auto_mutate) */
+    if (wrapped && is_drum(t))   /* (the 303s count theirs in auto_mutate) */
         tr->bars++;
     if (changed & 1u)                                /* the 909's new pattern: its passes from 1 again, as */
         tr->bars = 0;                                /* restart() does for the others (probability cycles) */
@@ -349,7 +349,7 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
         o->step(o->ctx, t, p);                       /* below must hear (a drum takes its tune as it fires) */
     if (is_drum(t))
         fire_drum(s, t, p, o);
-    else if (t != TRK_BRK)
+    else
         fire_bass(s, t - TRK_BASS0, p, L, carry, o);
     if (s->clock.external) {
         tr->to_next = NEVER;                         /* the clock arms the next one */

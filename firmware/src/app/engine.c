@@ -90,7 +90,7 @@ static void guard_apply(void)
 /* mixer: per part Level, Rev send, Dly send (a drum machine's add to its voices' own sends) */
 static const x0x_param_t MIX_P[MX_NPARAMS] = {{"LEVEL", 127, 100, 0}, {"REV", 127, 0, 0}, {"DLY", 127, 0, 0},
                                                {"PAN", 127, 64, 0}};
-static const char *const PART_NAMES[NPARTS] = {"909", "808", "303 A", "303 B", ""};
+static const char *const PART_NAMES[NPARTS] = {"909", "808", "303 A", "303 B"};
 static float mix_level[NPARTS], mix_rev[NPARTS], mix_dly[NPARTS];
 /* pan: a balance law. Centre is full level on both sides (a centred mix is the mono one exactly);
  * turning toward a side fades the other out along a quarter cosine, the near side stays at 1 */
@@ -942,7 +942,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         PROF_T(pb);
         idle[b] = b303[b].idle;                           /* idle: the render writes zeros */
         bass303_render(&b303[b], bb[b], (int)n);
-        PROF_ADD(2 + b, pb);
+        PROF_ADD(PR_303A + b, pb);
     }
     pt = plat_cycles();
 #if X0X_DEBUG
@@ -985,7 +985,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
     {
         PROF_T(pf);
         fxbus_process_st(&fx, dry_l, dry_r, rev, dly, out_l, out_r, (int)n);
-        PROF_ADD(5, pf);
+        PROF_ADD(PR_FX, pf);
     }
 }
 
@@ -1012,7 +1012,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
             motion_tick(&mot, n);
         fxbus_set_bpm(&fx, seq_tempo_steady(&seq));   /* (an external clock's, held steady: #51) */
         seq_advance(&seq, 0, &SINK);
-        PROF_ADD(7, pt);
+        PROF_ADD(PR_SEQ, pt);
     }
     while (done < n) {
         uint32_t k;
@@ -1037,7 +1037,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
     {
         PROF_T(pt);
         master_process_st(&mst, out_l, out_r, (int)n, vol);
-        PROF_ADD(6, pt);
+        PROF_ADD(PR_MST, pt);
     }
     for (i = 0; i < n; i++) {
         float l = out_l[i], r = out_r[i];            /* (out_scale: NORMAL 2^22, Felucca's; LOUD 2^23) */

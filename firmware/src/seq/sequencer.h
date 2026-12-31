@@ -53,11 +53,9 @@
 #define FS 44100u
 #define TRK_DRUM 0                    /* + kit: 0 = 909, 1 = 808 */
 #define TRK_BASS0 NKIT
-#define TRK_BRK (NKIT + NBASS)
-#define NTRACKS (NKIT + NBASS + 1)
-/* mute bits: kit k voice v = k * NDRUM + v; then 303 A, 303 B, BREAK */
+#define NTRACKS (NKIT + NBASS)
+/* mute bits: kit k voice v = k * NDRUM + v; then 303 A, 303 B */
 #define MUTE_BASS0 (NKIT * NDRUM)
-#define MUTE_BRK (MUTE_BASS0 + NBASS)
 
 /* the mute bits of part p (a drum machine: all its voices) */
 static inline uint32_t seq_part_mask(int p)
@@ -137,7 +135,7 @@ typedef struct {
     volatile uint32_t vmute;          /* drum tracks muted on their own (bit k * NDRUM + v): kept apart from
                                        * the part mutes, which the song and HOME set as a whole */
     volatile uint8_t accent_q7;       /* drum velocity of a non-accented hit, of 127 */
-    seq_track_t t[NTRACKS];           /* TRK_DRUM, TRK_BASS0.., TRK_BRK */
+    seq_track_t t[NTRACKS];           /* TRK_DRUM, TRK_BASS0.. */
     master_clock_t clock;             /* independent master tempo and external sync service */
     uint32_t mut_rng[NBASS];          /* auto-mutate random streams */
     uint8_t bass_notes_out[NBASS];    /* note echoed on MIDI, for the note off */
