@@ -77,6 +77,10 @@ void engine_bass_off(int part);
  * Accepted deadlines must be nondecreasing (32-bit wrap-safe, < 2^31 frames apart). */
 int engine_generator_event(const generator_event_t *event);
 uint32_t engine_audio_frame(void);
+void engine_motion_enable(int on); /* temporary UI compatibility until P-lock UI removal */
+void engine_motion_reset(void);
+int engine_motion_part(int target, int voice);
+int engine_motion_value(int lane);
 float engine_gr_db(void);                                   /* master compressor gain reduction (UI meter) */
 void engine_master_format(int i, char *buf);                /* a master pot in its unit */
 /* MIDI CC (the fixed map: docs/MANUAL.md section 16). A role is a part (PART_*), its CCs on its own channel,
