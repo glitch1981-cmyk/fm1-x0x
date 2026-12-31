@@ -3,13 +3,10 @@ on:
   push:
     branches: [808]
     paths:
-      - "firmware/src/app/engine.c"
-      - "firmware/src/app/engine.h"
-      - "firmware/src/app/project.c"
-      - "host/x0x_host.c"
-      - "firmware/src/seq/generator_event.*"
-      - "host/build_host.sh"
-      - "tools/build.py"
+      - "firmware/src/**"
+      - "host/**"
+      - "tools/**"
+      - "tests/host/**"
       - ".github/workflows/engine-host-build.yml"
   workflow_dispatch:
 jobs:
