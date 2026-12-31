@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* X0X audio engine: the four parts, the mixer, the send FX and the master, driven by
- * the sequencer. engine_render() runs in the audio ISR; everything else is called
+ * the master clock and generator events. engine_render() runs in the audio ISR; everything else is called
  * from the main loop and reaches the ISR only through the command queue, so the
  * engines' state is only ever touched by one context.
  *
@@ -35,7 +35,7 @@ typedef struct {
     uint8_t v[NTARGETS][NVOICES_MAX][NPARAMS_MAX];
 } sound_t;
 
-extern seq_t seq;                      /* native sequencer runtime (being retired) */
+extern seq_t seq;                      /* legacy pattern runtime (being retired) */
 extern master_clock_t master_clock;    /* global transport/timebase, independent of sequencer state */
 /* render stages (the PERF screen): 909, 808, 303 A, 303 B, FX, MASTER, SEQ */
 enum { PR_909, PR_808, PR_303A, PR_303B, PR_FX, PR_MST, PR_SEQ, ENG_PROF_N };

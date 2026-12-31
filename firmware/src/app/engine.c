@@ -584,10 +584,10 @@ static void midi_in(uint32_t pkt)
     uint8_t ch = st & 0x0F, ty = st & 0xF0;
     int k, v;
     switch (st) {
-    case 0xF8: seq_ext_clock(&seq); return;
-    case 0xFA: seq_start(&seq); return;
-    case 0xFB: seq_continue(&seq); return;
-    case 0xFC: seq_stop(&seq); return;
+    case 0xF8: clock_external_tick(&master_clock); return;
+    case 0xFA: clock_request_start(&master_clock); return;
+    case 0xFB: clock_request_continue(&master_clock); return;
+    case 0xFC: clock_request_stop(&master_clock); return;
     default: break;
     }
     if (ty == 0xB0) {
@@ -906,7 +906,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
     {
         PROF_T(pt);
         drain();
-        fxbus_set_bpm(&fx, seq_tempo_steady(&seq));   /* (an external clock's, held steady: #51) */
+        fxbus_set_bpm(&fx, clock_tempo_steady(&master_clock));   /* external tempo held steady for delay time */
         seq_advance(&seq, 0, &SINK);
         PROF_ADD(PR_SEQ, pt);
     }

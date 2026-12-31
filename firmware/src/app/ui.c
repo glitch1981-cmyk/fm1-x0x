@@ -1265,7 +1265,7 @@ static void perf_test_start(void)
     perf.bpm = master_clock.bpm;
     perf_build();
     if (seq.playing)
-        seq_stop(&seq);
+        clock_request_stop(&master_clock);
     perf.test = 0;
     perf.phase = 0;
     for (p = 0; p < 3; p++)
@@ -1274,7 +1274,7 @@ static void perf_test_start(void)
 
 static void perf_test_abort(void)
 {
-    seq_stop(&seq);
+    clock_request_stop(&master_clock);
     perf.phase = 3;
     perf.test = 0;
     say("PERF TEST STOPPED", 0);
@@ -1303,7 +1303,7 @@ static void perf_test_tick(void)
         engine_sound_defaults(&perf_snd);
         engine_apply_sound(&perf_snd);
         engine_guard_enable(0);
-        seq_start(&seq);
+        clock_request_start(&master_clock);
         perf.phase = 1;
         perf.test_t0 = now;
         break;
@@ -1337,7 +1337,7 @@ static void perf_test_tick(void)
                 perf.phase = 1;
                 perf.test_t0 = now;
             } else {
-                seq_stop(&seq);
+                clock_request_stop(&master_clock);
                 perf.phase = 3;
             }
         }
@@ -1925,10 +1925,10 @@ static void button_tap(int b)
             break;
         }
         if (seq.playing)
-            seq_stop(&seq);
+            clock_request_stop(&master_clock);
         else {
             seq.song_start = ui.song_sel < song()->len ? ui.song_sel : 0;
-            seq_start(&seq);
+            clock_request_start(&master_clock);
         }
         break;
     case B_REC:
@@ -2071,7 +2071,7 @@ static void tap_tempo(void)
     if (n < TAP_MIN)
         return;
     if (seq.playing)
-        seq_sync(&seq);
+        clock_request_sync(&master_clock);
     if (now > t[0]) {
         float bpm = 60000.0f * (float)(n - 1) / (float)(now - t[0]);
         bpm = bpm < 20.0f ? 20.0f : bpm > 275.0f ? 275.0f : bpm;
@@ -2602,7 +2602,7 @@ static void draw_header(void)
          * display averages it over about a second, and moves only when that is half a BPM away */
         static float avg;
         static int shown;
-        float t = seq_tempo(&seq);
+        float t = clock_tempo(&master_clock);
         if (!master_clock.external || avg < 1.0f)
             avg = t;
         avg += (t - avg) * 0.03f;

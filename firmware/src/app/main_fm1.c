@@ -513,7 +513,7 @@ static void fm1_main(void)
         backup_service(ota_service());              /* M-UPGRADE handshake; backup and restore */
         if (usb.ota_req) {
             usb.ota_req = 0;
-            seq_stop(&seq);
+            clock_request_stop(&master_clock);
             if (flash_ok)
                 ota_session();                      /* returns only if nothing was committed */
             lcd_fill(0, 0, 240, 240, C_BLACK);
