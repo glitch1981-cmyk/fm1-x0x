@@ -328,9 +328,7 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
         L = seq_step_q8(s, rate);
         p = 0;
     }
-    if (wrapped && bass)
-        auto_mutate(s, t - TRK_BASS0);
-    if (wrapped && is_drum(t))   /* (the 303s count theirs in auto_mutate) */
+    if (wrapped && is_drum(t))
         tr->bars++;
     if (changed & 1u)                                /* the 909's new pattern: its passes from 1 again, as */
         tr->bars = 0;                                /* restart() does for the others (probability cycles) */
