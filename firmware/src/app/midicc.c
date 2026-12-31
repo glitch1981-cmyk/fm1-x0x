@@ -39,7 +39,6 @@ static void cc_in(uint32_t pkt)
         if (nv == pref_get(r))
             continue;
         pref_set(r, nv);
-        motion_touch(r);
         for (k = 0; k < 4; k++) {               /* on the page showing: its knob lights */
             pref_t q = pg.r[cur_page()][k];
             if (q.kind == r.kind && q.a == r.a && q.b == r.b && q.c == r.c) {

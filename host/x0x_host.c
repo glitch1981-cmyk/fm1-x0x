@@ -471,7 +471,7 @@ static double now_ns(void)
 
 static void boot(void)
 {
-    engine_init(proj.pat, &proj.arr.song, proj.arr.lane, &proj.sound);
+    engine_init(proj.pat, &proj.arr.song);
     if (project_load() != 0)
         project_defaults();
     engine_apply_sound(&proj.sound);

@@ -65,6 +65,15 @@ static inline uint32_t seq_part_mask(int p)
 
 #define NSONG 192
 #define SEQ_CH_OFF 0xFFu
+#define PROB_COND 101
+#define PROB_NCOND 35
+static inline void prob_cond(int k, int *a, int *b)
+{
+    int n = 2;
+    while (k >= n) { k -= n; n++; }
+    *a = k + 1;
+    *b = n;
+}
 #define SONG_REP(b) (((b)->mute >> 5) + 1)    /* a bar plays 1-8 times: mute's bits 5-7 (the parts use 0-4) */
 typedef struct {
     uint8_t pat[NTRACKS];             /* each part's pattern */

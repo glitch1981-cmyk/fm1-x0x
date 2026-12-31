@@ -1584,6 +1584,8 @@ static void set_view(int v)
 
  on EDIT, a step held (one already there: a tap still toggles it) and a sound knob turned
  * give that step its own value, one step of the knob's lane (motion.h: the other steps keep the knob's) */
+static int has_motion(pref_t r) { (void)r; return 0; }
+static int motion_now(pref_t r) { (void)r; return -1; }
 static int lock_step(void)
 {
     if (ui.view != V_PART || ui.overlay != O_NONE)
