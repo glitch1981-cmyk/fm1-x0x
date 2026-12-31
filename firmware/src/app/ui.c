@@ -49,8 +49,7 @@ typedef struct {
     uint8_t step_created;              /* the press turned the held step on (its release keeps it) */
     int8_t hold_step;                  /* a drum machine: the step (white key) held, -1 none */
     uint8_t hold_created, hold_used;   /* drums: the press turned the step on; a knob used it */
-    uint8_t gen_stale[NBASS];          /* TB-3PO's knobs changed since the line was written */
-    uint32_t btn, keys, btn_used;
+        uint32_t btn, keys, btn_used;
     int8_t chain_first;
     uint32_t enc_t[NE];
     uint8_t enc_run[NE];               /* quick detents in a row (acceleration waits for a spin) */
@@ -112,7 +111,7 @@ static struct {
 
 static pattern_t *pat_of(int part) { return &proj.pat[seq.ppat[part]]; }
 static pattern_t *cur_pat(void) { return pat_of(ui.part); }    /* the pattern the part on screen plays */
-static int part_view(void) { return ui.view == V_PART || ui.view == V_SEQ || ui.view == V_GEN; }
+static int part_view(void) { return ui.view == V_PART || ui.view == V_SEQ || ui.view == V_ARP; }
 static int steps_view(void) { return ui.view == V_PART || ui.view == V_SEQ; }   /* the keys are the part's steps */
 static song_t *song(void) { return &proj.arr.song; }
 static int is_303(void) { return ui.part == PART_303A || ui.part == PART_303B; }
@@ -710,7 +709,7 @@ static void add_track_pages(int t, int v)
 /* where a screen's page is kept: per part on the part's screens (and TB-3PO), else one per screen */
 static uint8_t *page_of(int view)
 {
-    return &ui.page[view][view == V_PART || view == V_SEQ || view == V_GEN ? ui.part : 0];
+    return &ui.page[view][view == V_PART || view == V_SEQ || view == V_ARP ? ui.part : 0];
 }
 
 static void build_pages(void)
@@ -756,7 +755,7 @@ static void build_pages(void)
             more(PR(R_ENG, T_303, b, BASS303_ACCDEC));
         }
         break;
-    case V_GEN:
+    case V_ARP:
         pg_grp = GR_PAT;
         add_page("GENERATIVE", NONE, NONE, NONE, NONE);
         break;
@@ -1054,7 +1053,7 @@ static const char *const BTN_LABEL[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GL
 
 static int help_lines(int b, const char *l[HELP_LINES])
 {
-    int n = 0, gen = ui.view == V_GEN, kbd = is_303() && ui.rec;
+    int n = 0, kbd = is_303() && ui.rec;
 #define L(s) (l[n++] = (s))
     switch (b) {
     case B_FX: L("THE EFFECTS: REVERB, DELAY,"); L("TAPE AND KIT DRIVE"); L("AGAIN: THE NEXT PAGE"); break;
@@ -1325,9 +1324,6 @@ static void perf_build(void)
         pattern_t *p = &perf_bench[i];
         dpart_t *a = &p->drum[0], *b = &p->drum[1];
         pattern_init(p, 0x3B0u + 977u * (uint32_t)i, 0x5A1u + 613u * (uint32_t)i);
-        tb3po_generate(&p->bass[0]);
-        if (i)
-            tb3po_generate(&p->bass[1]);
         
         a->hit[DR_BD][0] = 0x1111u;
         a->hit[DR_CP][0] = 0x1010u;
@@ -2454,14 +2450,10 @@ static void button_tap(int b)
             set_view(V_PART);
         break;
     case B_ARP:
-        if (!is_303()) {
-            warn("TB-3PO: PICK 303A OR 303B", 0);
-            break;
-        }
-        if (ui.view == V_GEN && ui.overlay == O_NONE)  /* the generator; again: its next page */
-            *page_of(V_GEN) = (uint8_t)((cur_page() + 1) % pg.n);
+        if (ui.view == V_ARP && ui.overlay == O_NONE)
+            *page_of(V_ARP) = (uint8_t)((cur_page() + 1) % pg.n);
         else
-            set_view(V_GEN);
+            set_view(V_ARP);
         break;
     case B_FX:
         if (ui.view == V_FX && ui.overlay == O_NONE)
@@ -2502,22 +2494,6 @@ static void button_tap(int b)
             ui.help = 0;
         } else if (steps_view() && is_303() && !ui.rec && ui.held_step >= 0) {   /* a held step: its octave */
             held_note_by(up ? 12 : -12);
-        } else if (ui.view == V_GEN) {
-            bpart_t *bp = &cur_pat()->bass[bidx()];
-            if (up) {
-                char t[20];
-                bp->gen.seed = tb3po_new_seed(plat_ms() ^ (ui.frame << 7));
-                tb3po_generate(bp);
-                ui.gen_stale[bidx()] = 0;
-                put_hex(put_s(t, "NEW LINE "), bp->gen.seed & 0xFFFFu, 4);
-                say(t, 0);
-            } else {
-                uint32_t r = bp->gen.seed ^ plat_ms();
-                tb3po_mutate(bp, &r);
-                ui.gen_stale[bidx()] = 0;
-                say("MUTATED", 0);
-            }
-            mark_dirty();
         } else if (kbd_on() && steps_view()) {        /* the keyboard's octave */
             if (ui.btn & (1u << B_LFO)) {                 /* LFO + OCT: a tie; ENV + OCT: a rest */
                 ui.btn_used |= 1u << B_LFO;
@@ -2659,8 +2635,6 @@ static void input(void)
         } else {
             int p = ui.part + (e > 0 ? 1 : -1);
             ui.part = (uint8_t)(p < 0 ? 0 : p >= NPARTS ? NPARTS - 1 : p);
-            if (ui.view == V_GEN && !is_303())         /* TB-3PO is a 303's */
-                set_view(V_PART);
             build_pages();
             if (ui.view == V_MIX) {                   /* MIX follows: a drum machine's tracks, else that part on PARTS */
                 int k;
@@ -3103,9 +3077,7 @@ static void draw_header(void)
         box(0, 1, w, 17, part_col());
         cv_text(6, vc(&FONT_B, 1, 17), &FONT_B, PART_N[ui.part], C_BLACK);
         x = w + 6;
-        if (ui.view == V_GEN)
-            x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, "TB-3PO", C_HI) + 6;
-        else if (ui.seq_context)
+        if (ui.seq_context)
             x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, "SEQ", C_HI) + 6;
         else if (kbd_on())                            /* REC: KEYS (written); FREE PLAY: said so */
             x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, ui.rec ? "KEYS" : "FREE PLAY", C_AMB) + 6;
@@ -3218,15 +3190,14 @@ static int held_note_of(const bpart_t *bp, int s)
     return bp->step[s].note;
 }
 
-static void draw_303(int band, int gen)
+static void draw_303(int band)
 {
     int b = bidx(), c, o = band * BAND_H, n;       /* o: drawn in the screen's rows, minus the band's */
     const bpart_t *bp = &cur_pat()->bass[b];
     int ph = seq.playing ? eng_step[TRK_BASS0 + b] : -1, lo = 127, hi = 0;
     uint16_t col = part_col();
-    uint32_t lmarks = gen ? 0 : lock_marks(-1, -1, ui.spage * 16);
+    uint32_t lmarks = lock_marks(-1, -1, ui.spage * 16);
     char t[40], *q = t;
-    (void)gen;
     for (c = 0; c < bp->len && c < NSTEPS; c++)
         if (bstep_gate(&bp->step[c]) != G_REST) {
             if (bp->step[c].note < lo)
@@ -3235,13 +3206,13 @@ static void draw_303(int band, int gen)
                 hi = bp->step[c].note;
         }
     if (lo > hi)
-        lo = hi = 12 * (bp->gen.base_oct + 1) + bp->gen.root;
+        lo = hi = 33 + 12 * b;
     lo -= 2;
     hi += 2;
     if (hi - lo < 14)
         hi = lo + 14;
     for (n = lo; n <= hi; n++)                     /* the line: pitch by height, the root's octaves ruled */
-        if ((n - bp->gen.root) % 12 == 0) {
+        if ((n - (33 + 12 * b)) % 12 == 0) {
             int y = note_y(n, lo, hi) - o;
             put_note(t, n);
             cv_rect(GX, y + 2, 213, 1, C_LINE);
@@ -3291,15 +3262,7 @@ static void draw_303(int band, int gen)
         if (st->flags & BS_SLIDE)
             put_s(q, " SLIDE");
         cv_text(4, vc(&FONT_B, 122, 16) - o, &FONT_B, t, C_WHITE);
-    } else {                                           /* else the line's scale and seed */
-        char t2[16];
-        q = put_s(q, ROOT_N[bp->gen.root % 12]);
-        q = put_s(q, " ");
-        put_s(q, TB3PO_SCALE_NAMES[bp->gen.scale % TB3PO_NSCALES]);
-        put_hex(put_s(t2, "SEED "), bp->gen.seed & 0xFFFFu, 4);
-        segs(4, vc(&FONT_S, 122, 16) - o, &FONT_S, C_GRAY, 18, t, t2, 0, 0);
-    }
-}
+    }}
 
 /* a part's lane on HOME: the 16 steps of the page its playhead is on (bits: those 16, from base) */
 static void lane(int y, int p, uint32_t bits, int ph, int len, int base)
@@ -3806,7 +3769,7 @@ static void draw_help(int band)
 /* every card, on every kind of screen, fits the screen: 1 = yes (prints the first that does not) */
 static int help_fits(void)
 {
-    static const uint8_t views[] = {V_PART, V_SEQ, V_HOME, V_SONG, V_GEN, V_FX, V_MIX};
+    static const uint8_t views[] = {V_PART, V_SEQ, V_HOME, V_SONG, V_ARP, V_FX, V_MIX};
     const char *l[HELP_LINES];
     ui_t keep = ui;
     uint8_t keep_any = any_button;
@@ -3822,7 +3785,7 @@ static int help_fits(void)
                         const char *fa, *fb, *fc;
                         int32_t w;
                         ui.overlay = (uint8_t)(b % 3);           /* none, a list, a question */
-                        ui.gen_stale[0] = (uint8_t)(b & 1);
+                        
                         ui.rec = (uint8_t)(b & 2);
                         any_button = (uint8_t)(b != 0);
                         footer_text(&fa, &fb, &fc);
@@ -3881,10 +3844,6 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
     } else if (ui.view == V_FX || ui.view == V_MIX) {
         *a = "AGAIN: NEXT PAGE";
         *b = "SEL: ALL AS A LIST";
-    } else if (ui.view == V_GEN) {
-        *a = ui.gen_stale[bidx()] ? "OCT+: NEW LINE *" : "OCT+: NEW LINE";
-        *b = "OCT-: MUTATE";
-        return ui.gen_stale[bidx()] ? C_WHITE : C_AMB;
     } else if (is_drum()) {
         *a = "BLACK: TRACK";
         *b = "WHITE: STEP";
@@ -3942,9 +3901,9 @@ static void draw_main(void)
         else if (is_drum())
             draw_drum(band);
         else if (is_303())
-            draw_303(band, ui.view == V_GEN);
+            draw_303(band);
         else
-            draw_303(band, 0);
+            draw_303(band);
         if (band == 1 && readout)
             draw_readout();
     }
@@ -4148,8 +4107,6 @@ static void leds(void)
         b |= 1u << B_SEQ;
     if (ui.view == V_PART && !ui.seq_context)
         b |= 1u << B_EDIT;
-    if (ui.view == V_GEN)
-        b |= 1u << B_ARP;
     if (ui.view == V_FX)
         b |= 1u << B_FX;
     if (ui.view == V_MIX)
@@ -4298,9 +4255,7 @@ static void sp_screen(void)
     int i, pgi = cur_page();
     if (part_view()) {
         sp_cat(PART_N[ui.part]);
-        if (ui.view == V_GEN)
-            sp_cat(" TB-3PO");
-        else if (ui.view == V_SEQ)
+        if (ui.view == V_SEQ)
             sp_cat(!kbd_on() ? " SEQ" : ui.rec ? " SEQ KEYS" : " FREE PLAY");
         else if (kbd_on())
             sp_cat(ui.rec ? " KEYS" : " FREE PLAY");
@@ -4568,7 +4523,7 @@ static void speak(void)
 static void sp_print(const char *kind, const char *t) { printf("%s\t%s\n", kind, t); }
 static void speak_dump(void)
 {
-    static const uint8_t views[] = {V_PART, V_SEQ, V_GEN, V_FX, V_MIX, V_HOME, V_SONG, V_PERF};
+    static const uint8_t views[] = {V_PART, V_SEQ, V_ARP, V_FX, V_MIX, V_HOME, V_SONG, V_PERF};
     ui_t keep = ui;
     int v, p, q, i, b, x;
     for (v = 0; v < (int)sizeof views; v++)
@@ -4577,7 +4532,7 @@ static void speak_dump(void)
             ui.part = (uint8_t)p;
             ui.overlay = O_NONE;
             ui.help = 0;
-            if ((ui.view == V_GEN && !is_303()) || (!part_view() && p))
+            if ((ui.view == V_ARP && !is_303()) || (!part_view() && p))
                 continue;
             build_pages();
             for (q = 0; q < pg.n; q++) {
