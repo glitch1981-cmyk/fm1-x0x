@@ -2,10 +2,11 @@
 /* SPSC queue: release/acquire publishes complete event records across contexts. */
 #include "generator_event.h"
 #define EVENT_MASK (GENERATOR_EVENT_CAPACITY - 1u)
-/* Audio ISR and producer share 32-bit counters. Refuse targets where GCC would
- * lower these operations to a library helper that may lock or call out. */
-typedef char generator_event_atomics_must_be_lock_free[
-    __atomic_always_lock_free(sizeof(uint32_t), 0) ? 1 : -1];
+/* The queue counters are uint32_t (unsigned int on supported targets).
+ * Require GCC to report native lock-free integer atomics at compile time. */
+#if !defined(__GCC_ATOMIC_INT_LOCK_FREE) || __GCC_ATOMIC_INT_LOCK_FREE != 2
+#error "generator event queue requires lock-free 32-bit integer atomics"
+#endif
 typedef char event_capacity_is_power_of_two[(GENERATOR_EVENT_CAPACITY >= 2u &&
     (GENERATOR_EVENT_CAPACITY & (GENERATOR_EVENT_CAPACITY - 1u)) == 0u) ? 1 : -1];
 void generator_event_init(generator_event_queue_t *q)
