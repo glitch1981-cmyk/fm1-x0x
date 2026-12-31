@@ -1058,7 +1058,6 @@ void engine_render(int32_t *out_lr, uint32_t n)
 
 /* -------------------------------------------------------------- loops --- */
 /* a user loop's length in bars: 1, 2, 4 or 8, whichever puts its tempo nearest 120 BPM
- * inside 80..180 (breaks are recorded at their own tempo; the player stretches to ours) */
 float engine_gr_db(void) { return mst.gr_view; }
 void engine_master_format(int i, char *buf) { master_format(&mst, i, buf); }
 
