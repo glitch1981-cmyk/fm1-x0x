@@ -334,7 +334,7 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
         fire_drum(s, t, p, o);
     else
         fire_bass(s, t - TRK_BASS0, p, L, carry, o);
-    if (s->clock.external) {
+    if (s->clock->external) {
         tr->to_next = NEVER;                         /* the clock arms the next one */
     } else {
         /* Schedule the next step from this step's grid slot, not from when this step played, so that
@@ -379,13 +379,13 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
         tr->to_off = 0;
         /* Continue on the internal clock as an external clock's first tick would (ext_ticks): treat now
          * as the coming step's grid slot, so that an odd step still plays late by the swing. */
-        tr->swing_delay = !s->clock.external && tr->started ? next_swing_delay(s, t, tr->pos, rate, seq_step_q8(s, rate)) : 0;
-        tr->to_next = s->clock.external ? NEVER : tr->swing_delay;
+        tr->swing_delay = !s->clock->external && tr->started ? next_swing_delay(s, t, tr->pos, rate, seq_step_q8(s, rate)) : 0;
+        tr->to_next = s->clock->external ? NEVER : tr->swing_delay;
         tr->ext_ticks = (uint8_t)(TICKS_PER_STEP[rate] - 1);   /* the first clock is the downbeat */
     }
     clock_midi_reset(s->clock);
     s->playing = 1;
-    if (!s->clock.external && s->clock.send_midi_clock)
+    if (!s->clock->external && s->clock->send_midi_clock)
         midi(o, from_top ? 0xFA : 0xFB, 0, 0);
 }
 
@@ -474,7 +474,7 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
         bass_release(s, b, o);
     for (t = 0; t < NTRACKS; t++)
         s->t[t].to_next = NEVER;
-    if (!s->clock.external && s->clock.send_midi_clock)
+    if (!s->clock->external && s->clock->send_midi_clock)
         midi(o, 0xFC, 0, 0);
 }
 
@@ -497,7 +497,7 @@ static void ext_ticks(seq_t *s)
                 /* Arm the coming step. This tick marks the step's grid slot, so the step plays
                  * swing_delay after the tick. Set swing_delay as the internal clock does, so that a step
                  * still pending when the clock is lost is undone correctly. */
-                uint32_t L = s->clock.external_period ? s->clock.external_period * (uint32_t)tps : seq_step_q8(s, rate);
+                uint32_t L = s->clock->external_period ? s->clock->external_period * (uint32_t)tps : seq_step_q8(s, rate);
                 tr->swing_delay = tr->started ? next_swing_delay(s, t, tr->pos, rate, L) : 0;
                 tr->to_next = tr->swing_delay;
             }
@@ -517,7 +517,7 @@ uint32_t seq_until_event(seq_t *s, uint32_t n)
         if (s->t[t].to_off && (e = s->t[t].to_off >> 8) < m)
             m = e;
     }
-    if (!s->clock.external && s->clock.send_midi_clock && (e = clock_midi_until(s->clock) >> 8) < m)
+    if (!s->clock->external && s->clock->send_midi_clock && (e = clock_midi_until(s->clock) >> 8) < m)
         m = e;
     return m ? m : 1;
 }
@@ -543,13 +543,13 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
             do_start(s, 1, o);
         if (requests & 4u)
             do_start(s, 0, o);
-        if ((requests & 8u) && s->playing && !s->clock.external)
+        if ((requests & 8u) && s->playing && !s->clock->external)
             do_sync(s, o);
     }
-    if (s->clock.pending_ticks)
+    if (s->clock->pending_ticks)
         ext_ticks(s);
     if (!s->playing) {
-        if (!s->clock.external)
+        if (!s->clock->external)
             clock_midi_reset(s->clock);
         for (t = 0; t < NTRACKS; t++)                /* stopped: a cue takes effect at once */
             if (s->pcue[t] < NPAT) {
@@ -565,7 +565,7 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
         if (tr->to_off)
             tr->to_off = tr->to_off > dq ? tr->to_off - dq : 1;   /* 1: due, still "set" */
     }
-    if (!s->clock.external && s->clock.send_midi_clock)
+    if (!s->clock->external && s->clock->send_midi_clock)
         clock_midi_advance(s->clock, dq);
     /* fire what is due; the drum part first, since its wrap may switch the pattern */
     for (guard = 0; guard < 8; guard++) {
@@ -586,7 +586,7 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
         if (!fired)
             break;
     }
-    if (!s->clock.external && s->clock.send_midi_clock && clock_midi_until(s->clock) < 256u) {
+    if (!s->clock->external && s->clock->send_midi_clock && clock_midi_until(s->clock) < 256u) {
         midi(o, 0xF8, 0, 0);
         clock_midi_sent(s->clock, seq_step_q8(s, RATE_16) / 6u);           /* 24 ppqn */
     }
