@@ -21,7 +21,7 @@ static const int8_t KEY_WHITE[NKEYS] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6,
 static const int8_t KEY_BLACK[NKEYS] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -1, -1, 5, -1, 6, -1, 7, -1, -1, 8, -1, 9, -1, -1, 10, -1};
 static uint8_t WHITE_KEY[16], BLACK_KEY[11];
 
-enum { V_HOME, V_PART, V_GEN, V_FX, V_MIX, V_GLO, V_SONG, V_PERF, V_SEQ, NVIEWS };
+enum { V_HOME, V_PART, V_ARP, V_FX, V_MIX, V_GLO, V_SONG, V_PERF, V_SEQ, NVIEWS };
 static const char *const VIEW_N[NVIEWS] = {"HOME", "", "TB-3PO", "FX", "MIX", "GLOBAL", "SONG", "PERF", "SEQ"};
 static const uint16_t PART_COL[NPARTS] = {RGB(255, 150, 40), RGB(255, 72, 64), RGB(130, 240, 90), RGB(70, 205, 255)};
 static const char *const PART_N[NPARTS] = {"909", "808", "303A", "303B"};
@@ -175,7 +175,7 @@ static void say(const char *a, const char *b) { say_as(a, b, ANN_NOW); }
 static void warn(const char *a, const char *b) { say_as(a, b, ANN_NOW | ANN_KEEP); }
 
 /* =============================================================== param refs === */
-enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRANS, R_GEN, R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_SBAR, R_SPAT,
+enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRANS, R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_SBAR, R_SPAT,
        R_SLEN, R_STALLS, R_HDR, R_TAPE, R_MIDICH, R_OUTLOUD, R_SREP, R_BATT, R_USBFULL, R_FREEPLAY, R_CORES, R_CCOUT,
        R_MIXCH };   /* R_TAPE: FX's one-knob TAPE (DIGI .. worn tape) */          /* R_HDR: a list's section header (a = its group), never selected */
 typedef struct { uint8_t kind, a, b, c; } pref_t;
@@ -193,12 +193,6 @@ static const char *const DIR_N[] = {"FWD", "REV", "PING", "RND"};
 static const char *const ONOFF_N[] = {"OFF", "ON"};
 static const char *const ROOT_N[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const THEME_N[] = {"GREEN", "AMBER", "CYAN", "RED", "MONO"};
-enum { G_DENS, G_ACC, G_SLIDE, G_OCTS, G_ROOT, G_SCALE, G_BASE, G_MUT, NGEN };
-static const x0x_param_t GEN_P[NGEN] = {
-    {"DENS", 100, 70, 0}, {"ACCENT", 100, 40, 0}, {"SLIDE", 100, 25, 0}, {"OCTS", 2, 1, 0},
-    {"ROOT", 11, 9, ROOT_N}, {"SCALE", TB3PO_NSCALES - 1, 0, TB3PO_SCALE_NAMES}, {"OCTAVE", 4, 1, 0},
-    {"MUTATE", 16, 0, 0},
-};
 enum { SQ_SWING, SQ_DLEN, SQ_DRATE, SQ_BLEN, SQ_BRATE, SQ_BDIR, SQ_BTRANS, SQ_TEMPO, SQ_ACCENT, SQ_CLK, SQ_NOTES,
        SQ_THEME, SQ_KEYLED, SQ_KEYSOUND, SQ_AUTOSAVE, NSQ };
 static const char *const KEYSOUND_N[] = {"STOPPED", "ALWAYS"};
@@ -259,7 +253,6 @@ static const x0x_param_t *pref_desc(pref_t r)
 {
     switch (r.kind) {
     case R_ENG: return engine_param(r.a, r.b, r.c);
-    case R_GEN: return &GEN_P[r.c % NGEN];
     case R_SWING: return &SEQ_P[SQ_SWING];
     case R_DLEN: return &SEQ_P[SQ_DLEN];
     case R_DRATE: return &SEQ_P[SQ_DRATE];
@@ -313,19 +306,6 @@ static int pref_get(pref_t r)
     case R_BRATE: return pat_of(NKIT + r.a)->bass[r.a].rate;
     case R_BDIR: return pat_of(NKIT + r.a)->bass[r.a].dir;
     case R_BTRANS: return pat_of(NKIT + r.a)->bass[r.a].transpose;
-    case R_GEN: {
-        const tb3po_cfg_t *g = &p->bass[r.a].gen;
-        switch (r.c) {
-        case G_DENS: return g->density;
-        case G_ACC: return g->accent;
-        case G_SLIDE: return g->slide;
-        case G_OCTS: return g->oct_range - 1;
-        case G_ROOT: return g->root;
-        case G_SCALE: return g->scale;
-        case G_BASE: return g->base_oct;
-        default: return g->mutate_bars;
-        }
-    }
     case R_TEMPO: return (int)(seq.clock.bpm + 0.5f) - 20;
     case R_ACCENT: return seq.accent_q7;
     case R_CLKOUT: return seq.clock.send_midi_clock;
@@ -381,22 +361,6 @@ static void pref_set(pref_t r, int v)
     case R_BRATE: pat_of(NKIT + r.a)->bass[r.a].rate = (uint8_t)v; break;
     case R_BDIR: pat_of(NKIT + r.a)->bass[r.a].dir = (uint8_t)v; break;
     case R_BTRANS: pat_of(NKIT + r.a)->bass[r.a].transpose = (uint8_t)v; break;
-    case R_GEN: {
-        tb3po_cfg_t *g = &p->bass[r.a].gen;
-        switch (r.c) {
-        case G_DENS: g->density = (uint8_t)v; break;
-        case G_ACC: g->accent = (uint8_t)v; break;
-        case G_SLIDE: g->slide = (uint8_t)v; break;
-        case G_OCTS: g->oct_range = (uint8_t)(v + 1); break;
-        case G_ROOT: g->root = (uint8_t)v; break;
-        case G_SCALE: g->scale = (uint8_t)v; break;
-        case G_BASE: g->base_oct = (uint8_t)v; break;
-        default: g->mutate_bars = (uint8_t)v; break;
-        }
-        if (r.c != G_MUT)                            /* the line stays: the settings are the next NEW / MUTATE's */
-            ui.gen_stale[r.a] = 1;
-        break;
-    }
     case R_TEMPO: seq.clock.bpm = (float)(v + 20); break;
     case R_ACCENT: seq.accent_q7 = (uint8_t)v; break;
     case R_CLKOUT: seq.clock.send_midi_clock = (uint8_t)v; break;
@@ -478,7 +442,7 @@ static const char *caps_of(const char *n)
 static int in_pattern(pref_t r)
 {
     switch (r.kind) {
-    case R_SWING: case R_DLEN: case R_DRATE: case R_BLEN: case R_BRATE: case R_BDIR: case R_BTRANS: case R_GEN:
+    case R_SWING: case R_DLEN: case R_DRATE: case R_BLEN: case R_BRATE: case R_BDIR: case R_BTRANS:
     default:
         return 0;
     }
@@ -794,10 +758,7 @@ static void build_pages(void)
         break;
     case V_GEN:
         pg_grp = GR_PAT;
-        add_page("GENERATE", PR(R_GEN, b, 0, G_DENS), PR(R_GEN, b, 0, G_ACC), PR(R_GEN, b, 0, G_SLIDE),
-                 PR(R_GEN, b, 0, G_OCTS));
-        add_page("SCALE", PR(R_GEN, b, 0, G_ROOT), PR(R_GEN, b, 0, G_SCALE), PR(R_GEN, b, 0, G_BASE),
-                 PR(R_GEN, b, 0, G_MUT));
+        add_page("GENERATIVE", NONE, NONE, NONE, NONE);
         break;
     case V_FX:                                         /* (each part's sends: MIX's PARTS) */
         add_page("REVERB", PR(R_ENG, T_FX, 0, FX_RV_DECAY), PR(R_ENG, T_FX, 0, FX_RV_TONE), NONE, NONE);
