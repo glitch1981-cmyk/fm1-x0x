@@ -536,7 +536,6 @@ static void boot(void)
     ui_init();
 }
 
-static uint8_t last_pat = 0xFF;
 static void run_ms(uint32_t ms)
 {
     static int32_t blk[512];
