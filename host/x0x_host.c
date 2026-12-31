@@ -530,7 +530,7 @@ static void boot(void)
     if (project_load() != 0)
         project_defaults();
     engine_apply_sound(&proj.sound);
-    seq.bpm = (float)proj.set.bpm_x10 / 10.0f;
+    seq.clock.bpm = (float)proj.set.bpm_x10 / 10.0f;
     seq.accent_q7 = proj.set.accent_q7;
     project_apply_io();                             /* clock and notes out, the MIDI channels, the output */
     engine_brk_loops();
@@ -815,7 +815,7 @@ static int sim_restore(const char *path)
         return 1;
     n = fread(sim_img, 1, sizeof sim_img, f);
     fclose(f);
-    if (seq.playing || seq.req_stop)
+    if (seq.playing || clock_stop_pending(&seq.clock))
         return 10;                                /* STOP FIRST */
     if (n < 16 + 6 * 8 + 4 || memcmp(sim_img, "X0XB", 4) || sim_img[4] != 1 || sim_img[5] || sim_img[6] != 6 ||
         sim_img[7] || sim_rd32(sim_img + 12) != sim_crc32(0, sim_img, 12))
@@ -943,7 +943,7 @@ static int expect(const char *what, const char *val)
     else if (!strcmp(what, "view"))
         got = ui.view;
     else if (!strcmp(what, "tempo"))
-        got = (int)(seq.bpm + 0.5f);
+        got = (int)(seq.clock.bpm + 0.5f);
     else if (!strcmp(what, "clocks_out"))
         got = (int)clock_out_count;
     else if (!strcmp(what, "noteons"))
