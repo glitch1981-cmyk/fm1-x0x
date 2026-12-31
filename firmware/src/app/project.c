@@ -287,14 +287,8 @@ typedef struct {
     tb3po_cfg_t gen;
 } bpart1_t;
 typedef struct {
-    uint32_t steps;
-    uint8_t set[BRK_NSET];
-    uint8_t slot_a, slot_b, rsv[2];
-} brkpart1_t;
-typedef struct {
     dpart1_t drum[NKIT];
     bpart1_t bass[NBASS];
-    brkpart1_t brk;
     uint8_t swing, rsv[3];
 } pattern1_t;
 typedef struct {
@@ -324,11 +318,6 @@ static void pattern_from1(pattern_t *p, const pattern1_t *o)
         p->bass[k].transpose = o->bass[k].transpose;
         p->bass[k].gen = o->bass[k].gen;
     }
-    p->brk.steps = o->brk.steps;
-    for (k = 0; k < BRK_NSET; k++)
-        p->brk.set[k] = o->brk.set[k];
-    p->brk.slot_a = o->brk.slot_a;
-    p->brk.slot_b = o->brk.slot_b;
     p->swing = o->swing;
 }
 
@@ -555,8 +544,6 @@ int project_load(void)
         sound_rev1();
     if (sound_ok && proj.set.snd_rev < 2)             /* before the one-knob COMP, FILTER, TAPE */
         sound_rev2();
-    if (sound_ok && proj.set.snd_rev < 5)             /* before the break's FILTER: off (its pot held a 0) */
-        proj.sound.v[T_BRK][0][2] = engine_param(T_BRK, 0, 2)->def;
     if (sound_ok && proj.set.snd_rev < 6)             /* before PING WIDTH: PING-PONG on is full width, off 0 */
         proj.sound.v[T_FX][FX_VOICE(FX_DL_WIDTH)][FX_INDEX(FX_DL_WIDTH)] =
             proj.sound.v[T_FX][0][FX_DL_PING] ? 127 : 0;
