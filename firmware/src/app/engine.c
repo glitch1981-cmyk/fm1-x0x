@@ -862,6 +862,29 @@ static void mix_targets(int p, float g)                     /* g: the part level
 volatile uint32_t eng_dbg_wait, eng_dbg_nsub;  /* 24 MHz ticks waiting for core 1, stretches */
 #endif
 
+/* Generator events cross from the single control producer to the audio ISR. */
+#include "../seq/generator_event.h"
+static generator_event_queue_t generator_events;
+static volatile uint32_t audio_frame;
+static void generator_dispatch_due(void)
+{
+    generator_event_t event;
+    while (generator_event_peek(&generator_events, &event) &&
+           (int32_t)(event.frame - __atomic_load_n(&audio_frame, __ATOMIC_RELAXED)) <= 0) {
+        generator_event_pop(&generator_events, &event);
+        if (event.type == GENERATOR_DRUM_HIT && event.part < 2u &&
+            event.voice < NDRUM && event.velocity <= 127u)
+            s_drum(0, event.part, event.voice, (float)event.velocity / 127.0f);
+        else if (event.type == GENERATOR_BASS_ON && event.part < NBASS &&
+                 event.note <= 127u && event.velocity <= 127u)
+            bass303_note_on(&b303[event.part], event.note,
+                            (event.flags & GENERATOR_ACCENT) != 0,
+                            (event.flags & GENERATOR_SLIDE) != 0);
+        else if (event.type == GENERATOR_BASS_OFF && event.part < NBASS)
+            bass303_note_off(&b303[event.part]);
+    }
+}
+
 /* the mix of one stretch between two events: dry left and right, the reverb and delay sends;
  * t0..tr the 808's scratch, kbuf the break's, mono the 909's kit send */
 static float dry_l[256], dry_r[256], rev[256], dly[256], t0[256], t1[256], t2[256], tr[256], kbuf[256], mono[256];
@@ -1036,8 +1059,15 @@ void engine_render(int32_t *out_lr, uint32_t n)
         PROF_ADD(7, pt);
     }
     while (done < n) {
-        uint32_t k = seq_until_event(&seq, n - done);
+        uint32_t k;
+        generator_dispatch_due();
+        k = seq_until_event(&seq, n - done);
+        k = generator_event_frames_until(&generator_events,
+                __atomic_load_n(&audio_frame, __ATOMIC_RELAXED), k);
+        if (!k)
+            continue;
         render_sub(out_l + done, out_r + done, k);
+        __atomic_add_fetch(&audio_frame, k, __ATOMIC_RELAXED);
         {
             PROF_T(pt);
             seq_advance(&seq, k, &SINK);
@@ -1244,6 +1274,8 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     master_init(&mst);
     seq_init(&seq, patterns);
     seq.song = song;
+    generator_event_init(&generator_events);
+    __atomic_store_n(&audio_frame, 0u, __ATOMIC_RELAXED);
     motion_init(&mot, lanes);
     mot.base = mot_base;
     mot.apply = mot_apply;
