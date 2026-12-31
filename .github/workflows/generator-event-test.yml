@@ -1,0 +1,26 @@
+name: Generator event queue host test
+
+on:
+  push:
+    branches: [808]
+    paths:
+      - 'firmware/src/seq/generator_event.c'
+      - 'firmware/src/seq/generator_event.h'
+      - 'tests/host/generator_event_test.c'
+      - '.github/workflows/generator-event-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generator-event-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 808
+      - name: Compile
+        run: cc -std=c99 -O2 -Wall -Wextra -Werror -Ifirmware/src/seq -o /tmp/generator_event_test tests/host/generator_event_test.c firmware/src/seq/generator_event.c
+      - name: Run
+        run: /tmp/generator_event_test
