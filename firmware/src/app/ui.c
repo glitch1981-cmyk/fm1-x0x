@@ -1072,7 +1072,6 @@ static int help_lines(int b, const char *l[HELP_LINES])
     }
     case B_ARP:
         L("GENERATIVE CONTROL PAGE"); L("909, 808 AND 303 STREAMS");
-        if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
         L("AGAIN: THE NEXT PAGE");
         break;
     case B_SEQ:
