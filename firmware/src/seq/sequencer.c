@@ -328,10 +328,6 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
         L = seq_step_q8(s, rate);
         p = 0;
     }
-    if (wrapped && is_drum(t))
-        tr->bars++;
-    if (changed & 1u)                                /* the 909's new pattern: its passes from 1 again, as */
-        tr->bars = 0;                                /* restart() does for the others (probability cycles) */
     tr->pos = (uint8_t)p;
     if (is_drum(t))
         fire_drum(s, t, p, o);
@@ -363,7 +359,6 @@ static void restart(seq_t *s, uint32_t parts)  /* parts whose pattern switched: 
         s->t[t].to_next = 0;                         /* at once, on the clock too: this tick is their step 1 (a */
         s->t[t].swing_delay = 0;                     /* NEVER here cancelled the step the tick had armed, and they */
         s->t[t].ext_ticks = 0;                       /* played a tick after the 909 from then on: fm1-x0x#26) */
-        s->t[t].bars = 0;
         s->t[t].pp_dir = 1;
     }
 }
@@ -378,7 +373,6 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
         int rate = part_rate(s, t);
         if (from_top) {
             tr->started = 0;
-            tr->bars = 0;
             tr->pp_dir = 1;
         }
         tr->to_off = 0;

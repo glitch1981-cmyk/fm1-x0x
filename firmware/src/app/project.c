@@ -263,8 +263,8 @@ static int load_stream(int n, uint32_t prev)
 
 /* ---- load, save ----------------------------------------------------------------------------- */
 
-/* the 909 SD gained DECAY at pot 3: what was 3.. (LEVEL, DRIVE, DIST, REV, DLY, PAN) moves up one,
- * the knobs' motion with it, and DECAY takes its default (9W9's 340 ms) */
+/* The 909 SD gained DECAY at pot 3: the controls from LEVEL onward move up one,
+ * and DECAY takes its default (9W9's 340 ms). */
 static void sound_rev1(void)
 {
     uint8_t *sd = proj.sound.v[T_909][DR_SD];

@@ -295,7 +295,6 @@ static const x0x_param_t *pref_desc(pref_t r)
 
 static int pref_get(pref_t r)
 {
-    pattern_t *p = cur_pat();
     switch (r.kind) {
     case R_ENG: return proj.sound.v[r.a][r.b][r.c];
     case R_SWING: return pat_of(PART_909)->swing;
@@ -337,7 +336,6 @@ static int pref_get(pref_t r)
 
 static void pref_set(pref_t r, int v)
 {
-    pattern_t *p = cur_pat();
     const x0x_param_t *d = pref_desc(r);
     if (!d || r.kind == R_ACT)
         return;
