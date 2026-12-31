@@ -1130,7 +1130,6 @@ static void undo_tick(void)
 static void undo_changed(uint32_t off, uint32_t len)
 {
     const uint32_t s0 = __builtin_offsetof(project_t, sound), s1 = s0 + sizeof(sound_t);
-    const uint32_t l0 = __builtin_offsetof(project_t, arr) + __builtin_offsetof(arrange_t, lane);
     uint32_t a = off + UNDO_OFF, k;
     for (k = a; k < a + len; k++) {
         if (k >= s0 && k < s1) {
@@ -1138,16 +1137,14 @@ static void undo_changed(uint32_t off, uint32_t len)
                      i = x % NPARAMS_MAX;
             if ((int)v < engine_nvoices((int)t) && (int)i < engine_nparams((int)t, (int)v))
                 engine_set((int)t, (int)v, (int)i, proj.sound.v[t][v][i]);
-        } else if (k >= l0) {
         }
     }
 }
 
-/* what an undo step touched, in words: "909 P3", "SOUND", "SONG", "MOTION" */
+/* what an undo step touched, in words: "909 P3", "SOUND", "SONG" */
 static void undo_name(uint32_t lo, uint32_t hi, char *t)
 {
-    const uint32_t p0 = __builtin_offsetof(project_t, pat), a0 = __builtin_offsetof(project_t, arr),
-                   l0 = a0 + __builtin_offsetof(arrange_t, lane);
+    const uint32_t p0 = __builtin_offsetof(project_t, pat), a0 = __builtin_offsetof(project_t, arr);
     uint32_t a = lo + UNDO_OFF, b = hi + UNDO_OFF;
     if (b < p0) {
         put_s(t, "SOUND");
@@ -1162,10 +1159,8 @@ static void undo_name(uint32_t lo, uint32_t hi, char *t)
         put_i(put_s(q, " P"), (int)pi + 1);
     } else if (a >= p0 && b < a0) {
         put_s(t, "PATTERNS");
-    } else if (a >= a0 && b < l0) {
+    } else if (a >= a0) {
         put_s(t, "SONG");
-    } else if (a >= l0) {
-        put_s(t, "ARRANGEMENT");
     } else {
         put_s(t, "CHANGES");
     }

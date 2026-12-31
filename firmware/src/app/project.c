@@ -267,6 +267,7 @@ static int load_stream(int n, uint32_t prev)
  * and DECAY takes its default (9W9's 340 ms). */
 static void sound_rev1(void)
 {
+    int i;
     uint8_t *sd = proj.sound.v[T_909][DR_SD];
     int n = engine_nparams(T_909, DR_SD);
     for (i = n - 1; i > 3; i--)

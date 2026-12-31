@@ -185,7 +185,7 @@ void plat_midi_out(uint32_t pkt)
 /* flash: one buffer per object and the one before (storage.c's A/B copies), kept across a simulated
  * reboot; "tearsave N": the next save stops after N more object writes (a power cut mid-save) */
 static uint8_t store[OBJ_NOBJ][PLAT_STORE_MAX], store_prev[OBJ_NOBJ][PLAT_STORE_MAX];
-static int store_len[OBJ_NOBJ] = {-1, -1, -1, -1, -1, -1, -1}, store_prev_len[OBJ_NOBJ] = {-1, -1, -1, -1, -1, -1, -1};
+static int store_len[OBJ_NOBJ] = {-1, -1, -1, -1, -1}, store_prev_len[OBJ_NOBJ] = {-1, -1, -1, -1, -1};
 static uint32_t store_writes;
 static int store_tear = -1;                          /* object writes left before the cut; -1 none */
 int plat_store_load(uint32_t obj, void *dst, uint32_t max)
@@ -598,8 +598,8 @@ static uint32_t sim_crc32(uint32_t c, const uint8_t *p, size_t n)
 }
 static void sim_wr32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8), p[2] = (uint8_t)(v >> 16), p[3] = (uint8_t)(v >> 24); }
 static uint32_t sim_rd32(const uint8_t *p) { return p[0] | p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
-static const uint8_t SIM_OBJ[6] = {OBJ_SET, OBJ_SOUND, OBJ_PAT0, OBJ_PAT1, OBJ_SONG, OBJ_MOTION};
-static uint8_t sim_img[16 + 6 * (8 + PLAT_STORE_MAX) + 4];
+static const uint8_t SIM_OBJ[5] = {OBJ_SET, OBJ_SOUND, OBJ_PAT0, OBJ_PAT1, OBJ_SONG};
+static uint8_t sim_img[16 + 5 * (8 + PLAT_STORE_MAX) + 4];
 static int sim_backup(const char *path)
 {
     size_t n = 16;
@@ -608,10 +608,10 @@ static int sim_backup(const char *path)
     if (!seq.playing)
         ui_flush();
     memcpy(sim_img, "X0XB", 4);
-    sim_img[4] = 1, sim_img[5] = 0, sim_img[6] = 6, sim_img[7] = 0;
+    sim_img[4] = 1, sim_img[5] = 0, sim_img[6] = 5, sim_img[7] = 0;
     sim_wr32(sim_img + 8, (uint32_t)ui_dirty());
     sim_wr32(sim_img + 12, sim_crc32(0, sim_img, 12));
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < 5; i++) {
         uint32_t o = SIM_OBJ[i], len = store_len[o] > 0 ? (uint32_t)store_len[o] : 0;
         uint8_t *r = sim_img + n;
         r[0] = (uint8_t)o, r[1] = 0, r[2] = (uint8_t)len, r[3] = (uint8_t)(len >> 8);
@@ -638,7 +638,7 @@ static int sim_restore(const char *path)
     fclose(f);
     if (seq.playing || clock_stop_pending(&seq.clock))
         return 10;                                /* STOP FIRST */
-    if (n < 16 + 6 * 8 + 4 || memcmp(sim_img, "X0XB", 4) || sim_img[4] != 1 || sim_img[5] || sim_img[6] != 6 ||
+    if (n < 16 + 5 * 8 + 4 || memcmp(sim_img, "X0XB", 4) || sim_img[4] != 1 || sim_img[5] || sim_img[6] != 5 ||
         sim_img[7] || sim_rd32(sim_img + 12) != sim_crc32(0, sim_img, 12))
         return 3;
     for (i = 0; i < 6; i++) {                     /* all checked before anything changes */
@@ -1034,8 +1034,6 @@ int main(int argc, char **argv)
                 }
             }
             proj.arr.song.len = 0;
-            for (i = 0; i < NLANE; i++)
-                proj.arr.lane[i].used = 0;
         } else if (!strcmp(cmd, "cpu2")) {              /* cpu2 0|1: the simulated second core */
             plat_cpu2_set(atoi(a));
         } else if (!strcmp(cmd, "fillrandom")) {        /* fillrandom SEED: every pattern's drum hits at random
