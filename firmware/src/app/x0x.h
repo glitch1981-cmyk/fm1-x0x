@@ -7,7 +7,6 @@
 #include "engine.h"
 #include "../seq/pattern.h"
 #include "../seq/sequencer.h"
-#include "../seq/tb3po.h"
 #include "../seq/motion.h"
 #include "../dsp/fxbus.h"            /* FX_* param indices (the send pages) */
 

@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* X0X sequencer; see sequencer.h for the model. */
 #include "sequencer.h"
-#include "tb3po.h"
 
 #define NEVER 0xFFFFFFFFu
 
@@ -303,15 +302,6 @@ static uint32_t bar_end(seq_t *s, int start)
             changed |= 1u << t;
         }
     return changed;
-}
-
-static void auto_mutate(seq_t *s, int b)
-{
-    bpart_t *bp = bpart(s, b);
-    seq_track_t *tr = &s->t[TRK_BASS0 + b];
-    tr->bars++;
-    if (bp->gen.mutate_bars && tr->bars % bp->gen.mutate_bars == 0)
-        tb3po_mutate(bp, &s->mut_rng[b]);
 }
 
 /* fire track t's next step now; returns the parts whose pattern changed (the 909 wrapping) */
