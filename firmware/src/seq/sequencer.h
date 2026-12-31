@@ -126,6 +126,7 @@ typedef struct {
     uint8_t bass_notes_out[NBASS];    /* note echoed on MIDI, for the note off */
 } seq_t;
 
+/* The clock is initialized and owned by the application; the sequencer only borrows it. */
 void seq_init(seq_t *s, pattern_t *patterns, master_clock_t *clock);
 uint32_t seq_until_event(seq_t *s, uint32_t n);
 void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o);

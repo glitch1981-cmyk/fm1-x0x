@@ -51,6 +51,7 @@ static void reset(void)
     int i;
     for (i = 0; i < NPAT; i++)
         pattern_init(&P[i], 0x100 + i, 0x200 + i);
+    clock_init(&master_clock);
     seq_init(&S, P, &master_clock);
     S.send_clock = 0;
     nev = 0;

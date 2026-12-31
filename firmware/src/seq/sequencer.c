@@ -20,7 +20,6 @@ void seq_init(seq_t *s, pattern_t *patterns, master_clock_t *clock)
     for (i = 0; i < NTRACKS; i++)
         s->pcue[i] = 0xFF;
     s->clock = clock;
-    clock_init(s->clock);
     s->accent_q7 = 88;                /* a 909 non-accented hit sits ~3 dB under an accent */
     {
         static const uint8_t CH[NTRACKS] = {9, 10, 1, 2};   /* 909 10, 808 11, 303s 2 / 3 */

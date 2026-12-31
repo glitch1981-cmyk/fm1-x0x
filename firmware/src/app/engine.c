@@ -963,6 +963,7 @@ void engine_init(pattern_t *patterns, song_t *song)
     bass303_init(&b303[1]);
     fxbus_init(&fx, dly_buf, DLY_LEN);
     master_init(&mst);
+    clock_init(&master_clock);
     seq_init(&seq, patterns, &master_clock);
     seq.song = song;
     generator_event_init(&generator_events);
