@@ -706,16 +706,7 @@ static void build_pages(void)
         add_page("PERFORM", PR(R_TEMPO, 0, 0, 0), PR(R_SWING, 0, 0, 0), PR(R_ENG, T_MST, 0, MST_DJF),
                  PR(R_ENG, T_MST, 0, MST_PUMP));
         break;
-    case V_SEQ:                                        /* the part's steps: how its pattern runs */
-        pg_grp = GR_PAT;
-        if (is_drum())
-            add_page("SEQUENCE", PR(R_DLEN, p, 0, 0), PR(R_DRATE, p, 0, 0), NONE, NONE);   /* (the swing: HOME's, all parts') */
-        else if (is_303())
-        {
-            add_page("SEQUENCE", PR(R_BLEN, b, 0, 0), PR(R_BRATE, b, 0, 0), PR(R_BDIR, b, 0, 0), PR(R_BTRANS, b, 0, 0));
-            pg_grp = GR_NONE;                          /* (not the pattern's: no P1 in its name) */
-            add_page("KEYS", PR(R_FREEPLAY, b, 0, 0), NONE, NONE, NONE);
-        }
+    case V_SEQ:                                        /* retired Native Sequencer page */
         break;
     case V_PART:                                       /* the part's sound */
         if (is_drum()) {
