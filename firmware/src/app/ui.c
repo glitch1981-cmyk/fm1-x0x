@@ -1053,8 +1053,6 @@ static int part_used(const pattern_t *pt, int part)
                 return 1;
         return 0;
     }
-    if (part == PART_BRK)
-        return pt->brk.steps != 0;
     for (s = 0; s < NSTEPS; s++)
         if (bstep_gate(&pt->bass[part - NKIT].step[s]) != G_REST)
             return 1;
@@ -1063,7 +1061,7 @@ static int part_used(const pattern_t *pt, int part)
 
 static int pattern_used(const pattern_t *pt)
 {
-    int v, s, used = pt->brk.steps != 0;
+    int v, s, used = 0;
     for (v = 0; v < NDRUM; v++)
         used |= sm_any(pt->drum[0].hit[v]) | sm_any(pt->drum[1].hit[v]);
     for (s = 0; s < NSTEPS; s++)
@@ -1095,10 +1093,8 @@ static int copy_part(int dst, int src, int part)
         d->drum[part] = a->drum[part];
         if (part == PART_909)
             d->swing = a->swing;                      /* the 909 is the bar: its groove goes with it */
-    } else if (part < PART_BRK)
+    } else
         d->bass[part - NKIT] = a->bass[part - NKIT];
-    else
-        d->brk = a->brk;
     clear_lanes(dst, part);
     for (k = 0; k < NLANE; k++) {                     /* a copy lands on pattern dst: never copied again */
         const lane_t *l = &proj.arr.lane[k];
@@ -1125,13 +1121,9 @@ static void clear_part(pattern_t *p, int part)
                 p->drum[part].hit[i][w] = 0;
             p->drum[part].accent[w] = 0;
         }
-    } else if (part < PART_BRK) {
+    } else {
         for (i = 0; i < NSTEPS; i++)
             p->bass[part - NKIT].step[i].flags = G_REST;
-    } else {
-        p->brk.steps = 0;
-        for (i = 0; i < 16; i++)
-            p->brk.slice[i] = 0;
     }
 }
 
@@ -3454,7 +3446,7 @@ static void draw_home(int band)
             lane(32 + p * 16, p, bits & 0xFFFFu, eng_step[TRK_DRUM + p], d->len, base);
         }
     } else {
-        for (p = 2; p < NPARTS; p++) {
+        for (p = 2; p < PART_BRK; p++) {
             uint32_t bits = 0;
             int s;
             if (p < PART_BRK) {
@@ -3464,9 +3456,6 @@ static void draw_home(int band)
                     if (bstep_gate(&bp->step[base + s]) != G_REST)
                         bits |= 1u << s;
                 lane((p - 2) * 16 + 1, p, bits, eng_step[TRK_BASS0 + p - NKIT], bp->len, base);
-            } else {
-                lane((p - 2) * 16 + 1, p, pat_of(p)->brk.steps, eng_step[TRK_BRK], 16, 0);
-            }
         }
     }
 }
