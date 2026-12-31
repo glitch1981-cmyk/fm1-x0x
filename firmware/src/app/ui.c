@@ -342,9 +342,9 @@ static int pref_get(pref_t r)
     }
     case R_BRKSET: return p->brk.set[r.c];
     case R_BRKSLOT: return r.a ? p->brk.slot_b : p->brk.slot_a;
-    case R_TEMPO: return (int)(seq.bpm + 0.5f) - 20;
+    case R_TEMPO: return (int)(seq.clock.bpm + 0.5f) - 20;
     case R_ACCENT: return seq.accent_q7;
-    case R_CLKOUT: return seq.send_clock;
+    case R_CLKOUT: return seq.clock.send_midi_clock;
     case R_NOTEOUT: return seq.send_notes;
     case R_PALETTE: return proj.set.palette;
     case R_KEYLED: return proj.set.keyled;
@@ -422,9 +422,9 @@ static void pref_set(pref_t r, int v)
         engine_brk_loops();
         ui.outline_ok = 0;
         break;
-    case R_TEMPO: seq.bpm = (float)(v + 20); break;
+    case R_TEMPO: seq.clock.bpm = (float)(v + 20); break;
     case R_ACCENT: seq.accent_q7 = (uint8_t)v; break;
-    case R_CLKOUT: seq.send_clock = (uint8_t)v; break;
+    case R_CLKOUT: seq.clock.send_midi_clock = (uint8_t)v; break;
     case R_NOTEOUT: seq.send_notes = (uint8_t)v; break;
     case R_PALETTE: proj.set.palette = (uint8_t)v; palette_set((uint32_t)v); break;
     case R_KEYLED: proj.set.keyled = (uint8_t)v; break;
@@ -1475,7 +1475,7 @@ static void perf_restore(void)
     seq.mute = perf.mute;
     seq.song_on = perf.song_on;
     seq_chain(&seq, perf.ca, perf.cb);
-    seq.bpm = perf.bpm;
+    seq.clock.bpm = perf.bpm;
     engine_apply_sound(&proj.sound);
     engine_motion_enable(1);
     engine_guard_enable(1);
@@ -1494,7 +1494,7 @@ static void perf_test_start(void)
     perf.song_on = seq.song_on;
     perf.ca = seq.chain_a;
     perf.cb = seq.chain_b;
-    perf.bpm = seq.bpm;
+    perf.bpm = seq.clock.bpm;
     perf_build();
     if (seq.playing)
         seq_stop(&seq);
@@ -1531,7 +1531,7 @@ static void perf_test_tick(void)
         seq.mute = 0;
         seq.song_on = 0;
         seq_chain(&seq, 0, 0);
-        seq.bpm = 125.0f;
+        seq.clock.bpm = 125.0f;
         engine_sound_defaults(&perf_snd);
         engine_apply_sound(&perf_snd);
         engine_motion_enable(0);
@@ -2712,7 +2712,7 @@ static void tap_tempo(void)
     static uint8_t n;
     uint32_t now = plat_ms();
     int i;
-    if (seq.ext) {
+    if (seq.clock.external) {
         warn("TEMPO: FOLLOWING MIDI CLOCK", 0);
         return;
     }
@@ -2733,7 +2733,7 @@ static void tap_tempo(void)
     if (now > t[0]) {
         float bpm = 60000.0f * (float)(n - 1) / (float)(now - t[0]);
         bpm = bpm < 20.0f ? 20.0f : bpm > 275.0f ? 275.0f : bpm;
-        seq.bpm = (float)(int)(bpm + 0.5f);
+        seq.clock.bpm = (float)(int)(bpm + 0.5f);
         mark_dirty();
     }
 }
@@ -2791,8 +2791,8 @@ static void input(void)
         if (held_any_step() >= 0 && !(ui.btn & (1u << B_HOME))) {
             prob_turn(e);                             /* a step held: its chance */
         } else if (ui.btn & (1u << B_HOME)) {
-            float bpm = seq.bpm + (float)accel(EN_SELECT, e, 200);
-            seq.bpm = bpm < 20.0f ? 20.0f : bpm > 275.0f ? 275.0f : bpm;
+            float bpm = seq.clock.bpm + (float)accel(EN_SELECT, e, 200);
+            seq.clock.bpm = bpm < 20.0f ? 20.0f : bpm > 275.0f ? 275.0f : bpm;
             ui.btn_used |= 1u << B_HOME;
             ui.touched = 4;
             ui.touch_until = plat_ms() + 900u;
@@ -3294,14 +3294,14 @@ static void draw_header(void)
         static float avg;
         static int shown;
         float t = seq_tempo(&seq);
-        if (!seq.ext || avg < 1.0f)
+        if (!seq.clock.external || avg < 1.0f)
             avg = t;
         avg += (t - avg) * 0.03f;
-        if (!seq.ext || fm_fabsf(avg - (float)shown) > 0.6f)
+        if (!seq.clock.external || fm_fabsf(avg - (float)shown) > 0.6f)
             shown = (int)(avg + 0.5f);
         put_i(b, shown);
     }
-    text_r(212, vc(&FONT_S, 1, 17), &FONT_S, b, seq.ext ? C_AMB : C_HI);
+    text_r(212, vc(&FONT_S, 1, 17), &FONT_S, b, seq.clock.external ? C_AMB : C_HI);
     if (seq.playing)
         play_icon(217, 4, (eng_step[TRK_DRUM] & 3) == 0 ? C_WHITE : C_HI);
     if (ui.rec)
@@ -4988,7 +4988,7 @@ void app_restored(void)
     if (project_load() != 0)
         project_defaults();                      /* (as at power-on: a project that does not load whole) */
     engine_apply_sound(&proj.sound);
-    seq.bpm = (float)proj.set.bpm_x10 / 10.0f;
+    seq.clock.bpm = (float)proj.set.bpm_x10 / 10.0f;
     seq.accent_q7 = proj.set.accent_q7;
     project_apply_io();
     engine_motion_reset();

@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Master tempo and external MIDI clock measurement, independent of pattern playback. */
+#pragma once
+#include <stdint.h>
+typedef struct {
+    volatile uint8_t external;
+    volatile uint8_t send_midi_clock;
+    float bpm;
+    float external_bpm;
+    float external_bpm_steady;
+    uint32_t external_beat;
+    uint8_t external_nbeat;
+    uint32_t external_since;
+    uint32_t external_period;
+    volatile uint32_t pending_ticks;
+} master_clock_t;
+void clock_init(master_clock_t *c);
+float clock_tempo(const master_clock_t *c);
+float clock_tempo_steady(const master_clock_t *c);
+void clock_external_tick(master_clock_t *c);
+int clock_advance(master_clock_t *c, uint32_t samples);
+uint32_t clock_take_ticks(master_clock_t *c);
+void clock_consume_tick(master_clock_t *c);

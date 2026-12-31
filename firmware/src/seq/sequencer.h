@@ -48,6 +48,7 @@
 #pragma once
 #include <stdint.h>
 #include "pattern.h"
+#include "clock.h"
 
 #define FS 44100u
 #define TRK_DRUM 0                    /* + kit: 0 = 909, 1 = 808 */
@@ -131,8 +132,6 @@ typedef struct {
     volatile uint8_t song_rec;        /* with song_on: write the live state into the song */
     volatile uint16_t song_pos;       /* bar playing */
     volatile uint16_t song_start;     /* bar PLAY starts at */
-    volatile uint8_t ext;             /* 1 = following an external clock */
-    volatile uint8_t send_clock;      /* 1 = emit MIDI clock + transport when internal */
     volatile uint8_t send_notes;      /* 1 = echo the sequence on MIDI, on each part's channel */
     volatile uint8_t ch[NTRACKS];     /* each part's MIDI channel, 0-15 (in and out); SEQ_CH_OFF = none */
     uint8_t song_rep;                 /* the song bar playing: its passes still to play (SONG_REP) */
@@ -140,16 +139,9 @@ typedef struct {
     volatile uint32_t vmute;          /* drum tracks muted on their own (bit k * NDRUM + v): kept apart from
                                        * the part mutes, which the song and HOME set as a whole */
     volatile uint8_t accent_q7;       /* drum velocity of a non-accented hit, of 127 */
-    float bpm;                        /* internal tempo (UI writes; read per step) */
-    float ext_bpm;                    /* tempo measured from the external clock */
-    float ext_bpm_steady;             /* the same over whole beats, moved only past 0.4 %: the effects' (0 = none yet) */
-    uint32_t ext_beat;                /* samples in the beat being measured, and its clocks so far */
-    uint8_t ext_nbeat;
     seq_track_t t[NTRACKS];           /* TRK_DRUM, TRK_BASS0.., TRK_BRK */
+    master_clock_t clock;             /* independent master tempo and external sync service */
     uint32_t clk_to_next;             /* internal: samples to the next MIDI clock, Q8 */
-    uint32_t ext_since;               /* samples since the last external clock (tempo estimate) */
-    uint32_t ext_period;              /* smoothed samples per external clock, Q8 */
-    volatile uint32_t ext_pending;    /* external clocks received, not yet consumed */
     volatile uint8_t req_start, req_stop, req_cont; /* transport requests from the UI / MIDI */
     volatile uint8_t req_sync;        /* a tap: back to the quarter's start (seq_sync) */
     uint32_t mut_rng[NBASS];          /* auto-mutate random streams */

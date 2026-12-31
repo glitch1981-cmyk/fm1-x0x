@@ -1,0 +1,66 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Master tempo and external MIDI clock measurement. */
+#include "clock.h"
+#define CLOCK_FS 44100u
+void clock_init(master_clock_t *c)
+{
+    uint8_t *p = (uint8_t *)c;
+    uint32_t i;
+    for (i = 0; i < sizeof *c; i++) p[i] = 0;
+    c->bpm = 125.0f;
+    c->external_bpm = 125.0f;
+    c->send_midi_clock = 1;
+}
+float clock_tempo(const master_clock_t *c)
+{
+    return c->external ? c->external_bpm : c->bpm;
+}
+float clock_tempo_steady(const master_clock_t *c)
+{
+    return c->external && c->external_bpm_steady > 0.0f ? c->external_bpm_steady : clock_tempo(c);
+}
+void clock_external_tick(master_clock_t *c) { c->pending_ticks++; }
+int clock_advance(master_clock_t *c, uint32_t samples)
+{
+    c->external_since += samples;
+    if (c->pending_ticks) { c->external = 1; return 0; }
+    if (c->external && c->external_since > CLOCK_FS / 2u) {
+        c->external = 0;
+        c->external_bpm_steady = 0.0f;
+        c->external_beat = 0;
+        c->external_nbeat = 0;
+        return 1;
+    }
+    return 0;
+}
+uint32_t clock_take_ticks(master_clock_t *c)
+{
+    uint32_t n = c->pending_ticks;
+    c->pending_ticks = 0;
+    return n;
+}
+void clock_consume_tick(master_clock_t *c)
+{
+    if (c->external_since > 0 && c->external_since < CLOCK_FS) {
+        uint32_t q = c->external_since << 8;
+        c->external_period = c->external_period ?
+            c->external_period - (c->external_period >> 3) + (q >> 3) : q;
+        c->external_bpm = (float)CLOCK_FS * 60.0f * 256.0f / (24.0f * (float)c->external_period);
+    }
+    if (c->external_since < CLOCK_FS) {
+        c->external_beat += c->external_since;
+        if (++c->external_nbeat >= 24) {
+            float b = c->external_beat ? (float)CLOCK_FS * 60.0f / (float)c->external_beat : 0.0f;
+            float d = b - c->external_bpm_steady;
+            if (b > 20.0f && (c->external_bpm_steady <= 0.0f ||
+                d > c->external_bpm_steady * 0.004f || -d > c->external_bpm_steady * 0.004f))
+                c->external_bpm_steady = b;
+            c->external_beat = 0;
+            c->external_nbeat = 0;
+        }
+    } else {
+        c->external_beat = 0;
+        c->external_nbeat = 0;
+    }
+    c->external_since = 0;
+}
