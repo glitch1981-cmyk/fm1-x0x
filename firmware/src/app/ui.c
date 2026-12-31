@@ -3560,27 +3560,6 @@ static void draw_knobs(void)
     }
     draw_footer();
     for (i = 0; i < 4; i++) {
-            char v[12];
-            int cx = i * 60 + 30;
-            if (i)
-                cv_rect(i * 60, 14, 1, 50, C_LINE);
-            if (i == 0)
-                put_note(v, held_note_of(bp, ui.held_step) + bp->transpose - 24);
-            else if (i == 1 && bstep_gate(st) == G_NOTE && bass_slides_on(bp, ui.held_step))
-                put_s(v, "SLIDE");
-            else if (i == 1 && bstep_gate(st) == G_NOTE && bass_note_len(bp, ui.held_step) > 1)
-                put_i(put_s(v, "LEN"), bass_note_len(bp, ui.held_step));
-            else if (i == 1)
-                put_s(v, G[bstep_gate(st)]);
-            else
-                put_s(v, (st->flags & (i == 2 ? BS_ACCENT : BS_SLIDE)) ? "ON" : "OFF");
-            text_c(cx, vc(&FONT_XS, 13, 10), &FONT_XS, SN[i], C_GRAY);
-            text_c(cx, vc(&FONT_M, 30, 34), &FONT_M, v, C_WHITE);
-        }
-        cv_commit(3, 0, KNOB_Y);
-        return;
-    }
-    for (i = 0; i < 4; i++) {
         pref_t r = pg.r[pgi][i];
         const x0x_param_t *d = pref_desc(r);
         char num[16], unit[8];
