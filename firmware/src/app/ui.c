@@ -11,7 +11,7 @@
  * Keys: F3..G5; the 16 white keys are steps (HOME: patterns), the 11 black keys a drum
  * machine's tracks or the break's slice pads (HOME: part mutes). */
 #include "x0x.h"
-#include "../dsp/breaks.h"          /* UI-only BRK parameter and loop descriptors */
+#include "../dsp/breaks.h"          /* UI-only INSTRUMENT parameter and loop descriptors */
 #include "../dsp/fastmath.h"
 #include "../dsp/master.h"
 #include "../dsp/bass303.h"                    /* BASS303_* (the 303's pages) */
@@ -26,7 +26,7 @@ enum { V_HOME, V_PART, V_GEN, V_FX, V_MIX, V_GLO, V_SONG, V_PERF, V_SEQ, NVIEWS 
 static const char *const VIEW_N[NVIEWS] = {"HOME", "", "TB-3PO", "FX", "MIX", "GLOBAL", "SONG", "PERF", "SEQ"};
 static const uint16_t PART_COL[NPARTS] = {RGB(255, 150, 40), RGB(255, 72, 64), RGB(130, 240, 90), RGB(70, 205, 255),
                                           RGB(214, 120, 255)};
-static const char *const PART_N[NPARTS] = {"909", "808", "303A", "303B", "BREAK"};
+static const char *const PART_N[NPARTS] = {"909", "808", "303A", "303B", "INSTRUMENT"};
 static const char *const PART_S[NPARTS] = {"909", "808", "303A", "303B", "BRK"};   /* 4 chars: lane labels */
 
 /* overlays drawn over the main area */
@@ -51,7 +51,7 @@ typedef struct {
     uint8_t step_created;              /* the press turned the held step on (its release keeps it) */
     int8_t brk_held;                   /* BREAK: the white key (16th) held, -1 none */
     int8_t hold_step;                  /* a drum machine: the step (white key) held, -1 none */
-    uint8_t hold_created, hold_used;   /* drums / BREAK: the press turned the step on; a knob or a slice used it */
+    uint8_t hold_created, hold_used;   /* drums: the press turned the step on; a knob used it */
     uint16_t brk_pinkeys;              /* BREAK: black keys used to give a held step its slice (their release is not live) */
     uint8_t gen_stale[NBASS];          /* TB-3PO's knobs changed since the line was written */
     uint32_t btn, keys, btn_used;
@@ -225,7 +225,7 @@ static const x0x_param_t ACT_P[] = {
 static const x0x_param_t STALLS_P = {"STALLS", 1, 0, ONOFF_N};
 static const x0x_param_t MIDICH_P[NPARTS] = {   /* 0 = OFF (no notes in or out), 1-16 */
     {"909 MIDI CH", 16, 10, 0}, {"808 MIDI CH", 16, 11, 0}, {"303A MIDI CH", 16, 2, 0}, {"303B MIDI CH", 16, 3, 0},
-    {"BREAK MIDI CH", 16, 4, 0}};
+};
 static const char *const OUT_N[] = {"NORMAL", "LOUD"};
 static const x0x_param_t OUT_P = {"OUTPUT", 1, 0, OUT_N};
 static const char *const USBA_N[] = {"FOLLOWS KNOB", "FULL"};
@@ -241,7 +241,6 @@ static const char *const BATT_N[] = {"EMPTY", "1/3", "2/3", "FULL", "USB POWER",
 static const x0x_param_t BATT_P = {"BATTERY", 5, 0, BATT_N};   /* read only (plat_battery) */
 static const x0x_param_t SONG_P[] = {
     {"909", NPAT - 1, 0, 0}, {"808", NPAT - 1, 0, 0}, {"303A", NPAT - 1, 0, 0}, {"303B", NPAT - 1, 0, 0},
-    {"BREAK", NPAT - 1, 0, 0},
     {"LENGTH", NSONG, 0, 0},
 };
 
@@ -306,7 +305,7 @@ static const x0x_param_t *pref_desc(pref_t r)
     case R_FREEPLAY: return &FREEPLAY_P;
     case R_SREP: return &SREP_P;
     case R_BATT: return &BATT_P;
-    case R_SLEN: return &SONG_P[5];
+    case R_SLEN: return &SONG_P[4];
     case R_STALLS: return &STALLS_P;
     case R_TAPE: {
         static const x0x_param_t d = {"TAPE", 127, 72, 0};
@@ -1691,7 +1690,6 @@ static void set_view(int v)
         ui.prev_view = ui.view;
     ui.view = (uint8_t)v;
     ui.held_step = -1;
-    ui.brk_held = -1;
     ui.hold_step = -1;
     ui.overlay = O_NONE;
     build_pages();
@@ -3446,10 +3444,9 @@ static void draw_home(int band)
             lane(32 + p * 16, p, bits & 0xFFFFu, eng_step[TRK_DRUM + p], d->len, base);
         }
     } else {
-        for (p = 2; p < PART_BRK; p++) {
+        for (p = 2; p < NPARTS - 1; p++) {
             uint32_t bits = 0;
             int s;
-            if (p < PART_BRK) {
                 const bpart_t *bp = &pat_of(p)->bass[p - NKIT];
                 int base = seq.playing ? (eng_step[TRK_BASS0 + p - NKIT] & ~15) : 0;
                 for (s = 0; s < 16; s++)
