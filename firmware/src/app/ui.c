@@ -1358,7 +1358,7 @@ static uint8_t save_hold;              /* a backup over USB is reading the flash
 static void save_project(void)
 {
     int rc;
-    if (seq.playing || seq.req_stop || save_hold) {
+    if (seq.playing || clock_stop_pending(&seq.clock) || save_hold) {
         save_wait = 1;
         say(save_hold ? "SAVES AFTER THE BACKUP" : "SAVES WHEN STOPPED", 0);
         return;
@@ -1521,7 +1521,7 @@ static void perf_test_tick(void)
         return;
     switch (perf.phase) {
     case 0:                                           /* stopped: swap in the test's patterns and sound */
-        if (seq.playing || seq.req_stop)              /* (a pending stop would cancel the start below) */
+        if (seq.playing || clock_stop_pending(&seq.clock))              /* (a pending stop would cancel the start below) */
             return;
         for (p = 0; p < NPARTS; p++) {
             seq.ppat[p] = 0;
@@ -1577,7 +1577,7 @@ static void perf_test_tick(void)
         }
         break;
     default:                                          /* put everything back once stopped */
-        if (seq.playing || seq.req_stop)
+        if (seq.playing || clock_stop_pending(&seq.clock))
             return;
         perf_restore();
         perf.phase = 4;
@@ -4910,11 +4910,11 @@ static void autosave(void)
     uint32_t now = plat_ms();
     if (save_hold)
         return;
-    if (save_wait && !seq.playing && !seq.req_stop) { /* SAVE pressed while playing: now */
+    if (save_wait && !seq.playing && !clock_stop_pending(&seq.clock)) { /* SAVE pressed while playing: now */
         save_project();
         return;
     }
-    if (!ui.dirty || (proj.set.autosave_off && !ui.last_autosave) || seq.playing || seq.req_stop || ui.rec || perf_testing() ||
+    if (!ui.dirty || (proj.set.autosave_off && !ui.last_autosave) || seq.playing || clock_stop_pending(&seq.clock) || ui.rec || perf_testing() ||
         ui.overlay == O_ASK || now - ui.act_t < AUTOSAVE_QUIET || (ui.saved_t && now - ui.saved_t < AUTOSAVE_GAP))
         return;
     ui.saved_t = now;
@@ -4967,7 +4967,7 @@ void ui_warn(const char *a, const char *b) { warn(a, b); }
  * whether it worked */
 void ui_flush(void)
 {
-    if (!seq.playing && !seq.req_stop && ui.dirty && project_save() == 0) {
+    if (!seq.playing && !clock_stop_pending(&seq.clock) && ui.dirty && project_save() == 0) {
         ui.dirty = 0;
         save_wait = 0;
     }

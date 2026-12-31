@@ -64,3 +64,20 @@ void clock_consume_tick(master_clock_t *c)
     }
     c->external_since = 0;
 }
+
+void clock_request_start(master_clock_t *c) { c->req_start = 1; }
+void clock_request_stop(master_clock_t *c) { c->req_start = c->req_cont = 0; c->req_stop = 1; }
+void clock_request_continue(master_clock_t *c) { c->req_cont = 1; }
+void clock_request_sync(master_clock_t *c) { c->req_sync = 1; }
+uint8_t clock_take_transport(master_clock_t *c)
+{
+    uint8_t r = (uint8_t)((c->req_start ? 1u : 0u) | (c->req_stop ? 2u : 0u) |
+                          (c->req_cont ? 4u : 0u) | (c->req_sync ? 8u : 0u));
+    c->req_start = c->req_stop = c->req_cont = c->req_sync = 0;
+    return r;
+}
+int clock_stop_pending(const master_clock_t *c) { return c->req_stop != 0; }
+void clock_midi_reset(master_clock_t *c) { c->midi_to_next = 0; }
+uint32_t clock_midi_until(const master_clock_t *c) { return c->midi_to_next; }
+void clock_midi_advance(master_clock_t *c, uint32_t dq) { c->midi_to_next = c->midi_to_next > dq ? c->midi_to_next - dq : 0; }
+void clock_midi_sent(master_clock_t *c, uint32_t interval) { c->midi_to_next += interval; }
