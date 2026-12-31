@@ -358,14 +358,11 @@ int project_load(void)
             }
         }
     } else {
-        if (load_patterns1()) {                       /* half a set is no set: the defaults */
-            patterns_defaults();
-            bad = 1;
-        }
-        /* the song and the lanes: absent in a project saved before they existed, which is no fault */
-        if (load_arrange1())
-            arrange_defaults();
-        stored_known[OBJ_PAT0] = stored_known[OBJ_PAT1] = 0;
+        /* No migration from the retired native pattern/automation format. */
+        patterns_defaults();
+        arrange_defaults();
+        stored_known[OBJ_PAT0] = stored_known[OBJ_PAT1] = stored_known[OBJ_SONG] = 0;
+        bad = 1;
     }
     if (proj.arr.song.len > NSONG)
         proj.arr.song.len = NSONG;
@@ -414,7 +411,7 @@ void project_apply_cc(void)
                      !proj.set.mix_ch ? 0 : proj.set.mix_ch > 16 ? SEQ_CH_OFF : proj.set.mix_ch - 1);
 }
 
-/* 0 = saved and verified; -7 = the patterns, song and motion do not fit (nothing was written) */
+/* 0 = saved and verified; -7 = the patterns and song do not fit (nothing was written) */
 int project_save(void)
 {
     int p;

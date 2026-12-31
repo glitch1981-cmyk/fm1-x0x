@@ -48,9 +48,9 @@ int plat_store_load(uint32_t obj, void *dst, uint32_t max);   /* bytes loaded, <
 int plat_store_save(uint32_t obj, const void *src, uint32_t len);   /* 0 = ok */
 int plat_store_load_prev(uint32_t obj, void *dst, uint32_t max);   /* the copy before the current one, < 0 = none */
 #define PLAT_STORE_MAX 3840u           /* bytes per object */
-enum { OBJ_SET, OBJ_SOUND, OBJ_PAT0, OBJ_PAT1, OBJ_PANEL, OBJ_SONG, OBJ_MOTION, OBJ_NOBJ };
+enum { OBJ_SET, OBJ_SOUND, OBJ_PAT0, OBJ_PAT1, OBJ_PANEL, OBJ_SONG, OBJ_NOBJ };
 /* flash: OBJ_SET 0xFC000; SOUND / PAT0 / PAT1 / SONG 0x97000.. (2 sectors each); OBJ_PANEL 0xDC000,
- * OBJ_MOTION 0xDE000 (all inside Felucca's data area, 0x97000..0xDFFFF) */
+ * (all inside Felucca's data area, 0x97000..0xDFFFF) */
 
 
 /* audio load in % of the render budget, and xruns since boot (device: from the ISR) */
