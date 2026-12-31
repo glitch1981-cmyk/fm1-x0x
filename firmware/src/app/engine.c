@@ -1027,7 +1027,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
         {
             PROF_T(pt);
             seq_advance(&seq, k, &SINK);
-            PROF_ADD(7, pt);
+            PROF_ADD(PR_SEQ, pt);
         }
         done += k;
     }
