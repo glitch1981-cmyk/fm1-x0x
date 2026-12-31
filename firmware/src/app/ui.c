@@ -71,8 +71,6 @@ typedef struct {
     uint8_t help;                      /* the help card on screen: its button + 1, 0 none */
     uint32_t down_t[NB];               /* when each button went down */
     uint32_t turn_t;                   /* the last encoder turn */
-    uint8_t outline[232];              /* the break loop's outline */
-    uint8_t outline_ok, outline_slot;
     uint8_t song_sel;                  /* the SONG screen's bar */
 } ui_t;
 static ui_t ui;
@@ -1274,7 +1272,6 @@ static void do_undo(int redo)
     }
     if (undo_lanes)
         engine_motion_reset();
-    ui.outline_ok = 0;
     if (ui.song_sel > song()->len)
         ui.song_sel = song()->len;
     build_pages();
@@ -1589,7 +1586,6 @@ static void run_action(int act, int arg)
         engine_apply_sound(&proj.sound);
         palette_set(proj.set.palette);
         mark_dirty();
-        ui.outline_ok = 0;
         cc_snapshot();
         say("FACTORY SOUND + PATTERNS", 0);
         break;
@@ -2704,7 +2700,6 @@ static void input(void)
             ui.part = (uint8_t)(p < 0 ? 0 : p >= NPARTS ? NPARTS - 1 : p);
             if (ui.view == V_GEN && !is_303())         /* TB-3PO is a 303's */
                 set_view(V_PART);
-            ui.outline_ok = 0;
             build_pages();
             if (ui.view == V_MIX) {                   /* MIX follows: a drum machine's tracks, else that part on PARTS */
                 int k;
@@ -4709,7 +4704,6 @@ void ui_init(void)
     ui.chain_first = -1;
     ui.touched = -1;
     ui.overlay = O_NONE;
-    ui.outline_ok = 0;
     palette_set(proj.set.palette);
     for (i = 0; i < 4; i++)
         blit_hash[i] = 0;
