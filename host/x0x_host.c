@@ -708,6 +708,7 @@ static int expect(const char *what, const char *val)
         int k, q;
         sscanf(what, "songbar%d.%d", &k, &q);
         got = q < NPARTS ? proj.arr.song.bar[k - 1].pat[q] + 1 : proj.arr.song.bar[k - 1].mute;
+    }
     else if (!strncmp(what, "playhead", 8))        /* playheadT: track T's step (1-based) */
         got = eng_step[atoi(what + 8)] + 1;
     else if (!strcmp(what, "mempct"))
@@ -1054,7 +1055,7 @@ int main(int argc, char **argv)
             host_crash = 1;
         } else if (!strcmp(cmd, "sndrev")) {           /* sndrev N: the project's sound as revision N (saved so) */
             proj.set.snd_rev = (uint8_t)atoi(a);
-        } else if (!strcmp(cmd, "tearsave"))        } else if (!strcmp(cmd, "tearsave")) {          /* tearsave N: the next save stops after N object writes */
+        } else if (!strcmp(cmd, "tearsave")) {          /* tearsave N: the next save stops after N object writes */
             store_tear = atoi(a);
         } else if (!strcmp(cmd, "reboot")) {
             store_tear = -1;                            /* the power back */
