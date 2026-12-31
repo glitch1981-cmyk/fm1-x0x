@@ -2471,7 +2471,6 @@ static void key_event(int k, int down)
         } else if (bl >= 0 && !down && (ui.brk_pinkeys & (1u << bl))) {
             ui.brk_pinkeys &= (uint16_t)~(1u << bl);
         } else if (bl >= 0)
-            engine_brk_live(bl, down);
         else if (w >= 0 && down) {                     /* as the drums: empty on at once, a tap takes it off */
             ui.brk_held = (int8_t)w;
             ui.hold_used = 0;

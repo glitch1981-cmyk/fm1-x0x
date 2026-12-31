@@ -81,7 +81,6 @@ void engine_bass_off(int part);
  * Accepted deadlines must be nondecreasing (32-bit wrap-safe, < 2^31 frames apart). */
 int engine_generator_event(const generator_event_t *event);
 uint32_t engine_audio_frame(void);
-void engine_brk_live(int key, int down);
 void engine_brk_loops(void);                                /* (re)read the A / B loops of the current pattern */
 int engine_brk_slice(void);                                 /* slice sounding now, -1 none (UI) */
 void engine_brk_state(int *slice, int *bank, int *div, int *running);

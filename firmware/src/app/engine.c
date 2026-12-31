@@ -102,7 +102,7 @@ static float mix_pl[NPARTS] = {1, 1, 1, 1, 1}, mix_pr[NPARTS] = {1, 1, 1, 1, 1};
 /* ------------------------------------------------------- command queue --- */
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR):
  * type:4 | a:8 | b:8 | c:12 */
-enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_BRK, C_NOP };
+enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_NOP };
 #define CQ 1024u
 static uint32_t cq[CQ];
 static volatile uint32_t cq_w, cq_r;
@@ -334,7 +334,6 @@ void engine_bass_on(int part, int note, int accent, int slide)
     cq_put(C_BON, (uint32_t)part, (uint32_t)note, (uint32_t)((accent ? 1 : 0) | (slide ? 2 : 0)));
 }
 void engine_bass_off(int part) { cq_put(C_BOFF, (uint32_t)part, 0, 0); }
-void engine_brk_live(int key, int down) { cq_put(C_BRK, (uint32_t)key, (uint32_t)(down != 0), 0); }
 
 /* ------------------------------------------------------- sequencer sink --- */
 /* probability: each part's (and drum track's) chance on the step playing now, set by its T_PROB lane
@@ -667,7 +666,6 @@ int engine_cc_take(uint32_t *pkt)
 
 /* ---------------------------------------------------------------- MIDI in --- */
 static volatile uint8_t bass_held[NBASS];   /* note held from MIDI, for legato = slide */
-static uint8_t brk_held POOL;          /* the break's slices held from MIDI (bit: key) */
 int engine_midi_held(int b) { return bass_held[b]; }
 
 /* the notes that came in, for the main loop to record (ui.c note_in_drain), with the step they fell on: by
@@ -715,12 +713,6 @@ static void midi_in(uint32_t pkt)
                     bass303_note_off(&b303[k]);
                     bass_held[k] = 0;
                 }
-            if (seq.ch[TRK_BRK] == ch) {
-                for (k = 0; k < 8; k++)
-                    if (brk_held >> k & 1u)
-                        breaks_live(&brk, k, 0);
-                brk_held = 0;
-            }
         } else
             cc_in_put(pkt);                             /* the main loop's (ui.c midicc.c) */
         return;
@@ -748,10 +740,6 @@ static void midi_in(uint32_t pkt)
                 bass_held[k] = 0;
             }
         }
-    if (seq.ch[TRK_BRK] == ch && (ty == 0x90 || ty == 0x80) && d1 >= 36 && d1 <= 43) {   /* the break's slices */
-        breaks_live(&brk, d1 - 36, ty == 0x90);
-        brk_held = (uint8_t)(ty == 0x90 ? brk_held | 1u << (d1 - 36) : brk_held & ~(1u << (d1 - 36)));
-    }
 }
 
 /* ---------------------------------------------------------------- render --- */
@@ -770,8 +758,6 @@ static void drain(void)
             bass303_note_on(&b303[a], (int)b, (int)(v & 1u), (int)((v >> 1) & 1u));
         else if (type == C_BOFF && a < NBASS)
             bass303_note_off(&b303[a]);
-        else if (type == C_BRK && !brk_hold)
-            breaks_live(&brk, (int)a, (int)b);
     }
     cq_r = r;
     while (guard-- && plat_midi_in(&pkt))
