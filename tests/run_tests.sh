@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# X0X host tests: the maths, the sequencer (against schwung-tb3po), each engine
+# X0X host tests: the maths, the sequencer, each engine
 # against its reference implementation, and the whole firmware app in the simulator
 # (tests/scenarios/*.x0x: UI, patterns, persistence, MIDI clock), with screenshots and
 # audio in build/scenarios/. Needs the reference sources (see tests/host/run_*.sh).

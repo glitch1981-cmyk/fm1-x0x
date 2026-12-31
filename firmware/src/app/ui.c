@@ -22,7 +22,7 @@ static const int8_t KEY_BLACK[NKEYS] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -
 static uint8_t WHITE_KEY[16], BLACK_KEY[11];
 
 enum { V_HOME, V_PART, V_ARP, V_FX, V_MIX, V_GLO, V_SONG, V_PERF, V_SEQ, NVIEWS };
-static const char *const VIEW_N[NVIEWS] = {"HOME", "", "TB-3PO", "FX", "MIX", "GLOBAL", "SONG", "PERF", "SEQ"};
+static const char *const VIEW_N[NVIEWS] = {"HOME", "", "ARP", "FX", "MIX", "GLOBAL", "SONG", "PERF", "SEQ"};
 static const uint16_t PART_COL[NPARTS] = {RGB(255, 150, 40), RGB(255, 72, 64), RGB(130, 240, 90), RGB(70, 205, 255)};
 static const char *const PART_N[NPARTS] = {"909", "808", "303A", "303B"};
 static const char *const PART_S[NPARTS] = {"909", "808", "303A", "303B"};   /* 4 chars: lane labels */
@@ -582,21 +582,6 @@ static void pref_value_of(pref_t r, int v, char *num, char *unit)
         return;
     }
     case R_SWING: put_i(num, 50 + v / 4); put_s(unit, "%"); return;
-    case R_GEN:
-        if (r.c == G_OCTS || r.c == G_BASE)
-            put_i(num, v + 1);
-        else if (r.c == G_MUT) {
-            if (!v)
-                put_s(num, "OFF");
-            else {
-                put_i(num, v);
-                put_s(unit, "bar");
-            }
-        } else {
-            put_i(num, v);
-            put_s(unit, "%");
-        }
-        return;
     case R_TEMPO: put_i(num, v + 20); put_s(unit, "bpm"); return;
     case R_SBAR: put_i(num, v + 1); return;
     case R_SPAT: num[0] = 'P'; put_i(num + 1, v + 1); return;
@@ -1086,7 +1071,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     }
     case B_ARP:
-        L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A, 303B)");
+        L("GENERATIVE CONTROL PAGE"); L("909, 808 AND 303 STREAMS");
         if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
         L("AGAIN: THE NEXT PAGE");
         break;
@@ -4107,6 +4092,8 @@ static void leds(void)
         b |= 1u << B_SEQ;
     if (ui.view == V_PART && !ui.seq_context)
         b |= 1u << B_EDIT;
+    if (ui.view == V_ARP)
+        b |= 1u << B_ARP;
     if (ui.view == V_FX)
         b |= 1u << B_FX;
     if (ui.view == V_MIX)

@@ -51,7 +51,7 @@ void project_defaults(void)
     proj.set.snd_rev = PROJ_SND_REV;
     engine_sound_defaults(&proj.sound);
     arrange_defaults();
-    /* the 303 lines start empty, like the drums: OCT+ on TB-3PO (or keyboard mode) writes one */
+    /* the 303 lines start empty, like the drums; notes are entered from the keyboard. */
     for (i = 0; i < NPAT; i++)
         pattern_init(&proj.pat[i], 0x3B0u + (uint32_t)i * 977u, 0x5A1u + (uint32_t)i * 613u);
 }

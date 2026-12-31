@@ -6,6 +6,8 @@ void pattern_init(pattern_t *p, uint32_t seed_a, uint32_t seed_b)
 {
     uint32_t i, b;
     uint8_t *z = (uint8_t *)p;
+    (void)seed_a;
+    (void)seed_b;
     for (i = 0; i < sizeof *p; i++)
         z[i] = 0;
     for (i = 0; i < NKIT; i++) {
