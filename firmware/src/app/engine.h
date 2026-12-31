@@ -17,7 +17,6 @@
 #include <stdint.h>
 #include "../dsp/x0x_param.h"
 #include "../seq/sequencer.h"
-#include "../seq/motion.h"
 #include "../seq/generator_event.h"
 
 enum { T_909, T_808, T_303, T_FX, T_MIX, T_MST, NTARGETS };
@@ -40,8 +39,6 @@ extern seq_t seq;                      /* the sequencer (its pattern pointer is 
 /* render stages (the PERF screen): 909, 808, 303 A, 303 B, FX, MASTER, SEQ */
 enum { PR_909, PR_808, PR_303A, PR_303B, PR_FX, PR_MST, PR_SEQ, ENG_PROF_N };
 extern volatile uint32_t eng_prof[ENG_PROF_N], eng_prof_frames;
-void engine_motion_enable(int on);                          /* off: lanes do not play (the PERF test) */
-void engine_motion_reset(void);                             /* lanes replaced (undo): knobs to their own values */
 /* overload guard (engine.c): the platform reports each block's load after rendering it */
 void engine_load(uint32_t pct, uint32_t frames);           /* ISR, after engine_render */
 void engine_guard_enable(int on);                           /* off: full quality always (the PERF test) */
@@ -56,7 +53,7 @@ extern volatile uint8_t eng_hit[NKIT][NDRUM]; /* each drum track's last hit, 255
 extern int16_t eng_scope[SCOPE_N];     /* the last output samples, for the screen */
 extern volatile uint32_t eng_scope_w;
 
-void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t *base);
+void engine_init(pattern_t *patterns, song_t *song)
 void engine_render(int32_t *out_lr, uint32_t n);   /* ISR: n stereo frames, 24-bit in int32 */
 
 /* parameter descriptors (UI) */
@@ -80,9 +77,6 @@ void engine_bass_off(int part);
  * Accepted deadlines must be nondecreasing (32-bit wrap-safe, < 2^31 frames apart). */
 int engine_generator_event(const generator_event_t *event);
 uint32_t engine_audio_frame(void);
-/* motion (seq/motion.h): lanes play into the engine, never into the sound_t mirror */
-int engine_motion_part(int target, int voice);              /* the part a parameter's lane follows */
-int engine_motion_value(int lane);                          /* what the lane plays now, -1 none */
 float engine_gr_db(void);                                   /* master compressor gain reduction (UI meter) */
 void engine_master_format(int i, char *buf);                /* a master pot in its unit */
 /* MIDI CC (the fixed map: docs/MANUAL.md section 16). A role is a part (PART_*), its CCs on its own channel,

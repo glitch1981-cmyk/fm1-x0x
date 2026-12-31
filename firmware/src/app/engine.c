@@ -37,9 +37,7 @@ static const sound_t *mot_base_snd;    /* the knobs' own values (the project's m
 static uint8_t mot_playing;
 static volatile uint8_t mot_on = 1;
 static uint8_t mot_was_on = 1;
-void engine_motion_enable(int on) { mot_on = (uint8_t)(on != 0); }   /* the ISR releases the knobs */
 static volatile uint8_t mot_release_req;
-void engine_motion_reset(void) { mot_release_req = 1; }   /* lanes changed under it (undo): knobs back */
 
 /* overload guard: past the CPU (a block over 92%, or 85% on average) the two 303s drop their
  * oversampling (~12% of the CPU: a little aliasing on bright notes) and the 808's voices end at
@@ -326,33 +324,7 @@ void engine_bass_on(int part, int note, int accent, int slide)
 void engine_bass_off(int part) { cq_put(C_BOFF, (uint32_t)part, 0, 0); }
 
 /* ------------------------------------------------------- sequencer sink --- */
-/* probability: each part's (and drum track's) chance on the step playing now, set by its T_PROB lane
- * before the step fires (motion_step runs first); 100 = always */
-static uint8_t prob[NPARTS][NDRUM];
-static uint32_t prob_rng = 0x2545F491u;
-static int prob_skip(int part, int v)                 /* ISR: 1 = this hit does not play */
-{
-    uint32_t p = prob[part][v];
-    if (p > 100u && p < PROB_COND + PROB_NCOND) {      /* A:B: the A-th of every B passes (seq_track_t.bars) */
-        int a, b;
-        prob_cond((int)p - PROB_COND, &a, &b);
-        return (int)(seq.t[part].bars % (uint32_t)b) != a - 1;
-    }
-    if (p >= 100u)
-        return 0;
-    prob_rng ^= prob_rng << 13;
-    prob_rng ^= prob_rng >> 17;
-    prob_rng ^= prob_rng << 5;
-    return prob_rng % 100u >= p;
-}
-static void s_drum(void *x, int kit, int v, float vel);
-static int s_drum_seq(void *x, int kit, int v, float vel)
-{
-    if (prob_skip(kit, v))
-        return 0;
-    s_drum(x, kit, v, vel);
-    return 1;
-}
+static int s_drum_seq(void *x, int kit, int v, float vel);
 static void s_drum(void *x, int kit, int v, float vel)
 {
     (void)x;
@@ -589,11 +561,6 @@ int engine_cc_send(int t, int v, int i, int val)
     return cc_out(t, v, i, val, &key, 0);
 }
 
-/* ALL: the lanes' CCs, at most CC_LANES_BLOCK a block and only with room for the notes left; the last
- * CC_ECHO_N sent, so a DAW sending them back is not taken for a hand on the knob */
-#define CC_LANES_BLOCK 4
-#define CC_ECHO_N 16u
-static uint8_t cc_lanes_sent POOL;
 static volatile uint32_t cc_echo[CC_ECHO_N] POOL;
 static uint8_t cc_echo_w POOL;
 static void cc_motion(int t, int v, int i, int val)    /* ISR */
@@ -999,17 +966,10 @@ void engine_render(int32_t *out_lr, uint32_t n)
         n = 256u;
     eng_prof_frames += n;
     cc_lanes_sent = 0;
-    if ((mot_was_on && !mot_on) || mot_release_req) {   /* motion off, or its lanes replaced: knobs back */
-        mot_release_req = 0;
-        motion_release(&mot);
-    }
-    mot_was_on = mot_on;
     guard_apply();
     {
         PROF_T(pt);
         drain();
-        if (mot_on)
-            motion_tick(&mot, n);
         fxbus_set_bpm(&fx, seq_tempo_steady(&seq));   /* (an external clock's, held steady: #51) */
         seq_advance(&seq, 0, &SINK);
         PROF_ADD(PR_SEQ, pt);
@@ -1031,9 +991,6 @@ void engine_render(int32_t *out_lr, uint32_t n)
         }
         done += k;
     }
-    if (mot_playing && !seq.playing)                     /* stopped: every knob back to its own value */
-        motion_release(&mot);
-    mot_playing = seq.playing;
     {
         PROF_T(pt);
         master_process_st(&mst, out_l, out_r, (int)n, vol);
@@ -1060,11 +1017,9 @@ float engine_gr_db(void) { return mst.gr_view; }
 void engine_master_format(int i, char *buf) { master_format(&mst, i, buf); }
 
 
-void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t *base)
+void engine_init(pattern_t *patterns, song_t *song)
 {
     int p;
-    for (p = 0; p < NPARTS * NDRUM; p++)
-        prob[p / NDRUM][p % NDRUM] = 100;             /* every step plays, until a lane says */
     drum909_init(&d909);
     drum808_init(&d808);
     bass303_init(&b303[0]);
@@ -1077,10 +1032,6 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     generator_last_frame = 0;
     generator_has_frame = 0;
     __atomic_store_n(&audio_frame, 0u, __ATOMIC_RELAXED);
-    motion_init(&mot, lanes);
-    mot.base = mot_base;
-    mot.apply = mot_apply;
-    mot_base_snd = base;
     for (p = 0; p < NPARTS; p++) {
         mix_level[p] = 1.0f;
         mix_rev[p] = mix_dly[p] = 0.0f;
