@@ -2453,41 +2453,6 @@ static void key_event(int k, int down)
             bass_kbd(k, down);
         else if (w >= 0)
             bass_step_key(w, down);
-    } else {
-        brkpart_t *bp = &cur_pat()->brk;
-        if (bl >= 0 && bl < 8 && down && ui.brk_held >= 0) {     /* a step held + black 1-8: its own slice */
-            int st = ui.brk_held;
-            bp->slice[st] = (uint8_t)(bp->slice[st] == bl + 1 ? 0 : bl + 1);
-            bp->steps |= 1u << st;
-            ui.hold_used = 1;                          /* its release keeps the step */
-            ui.brk_pinkeys |= (uint16_t)(1u << bl);
-            mark_dirty();
-            if (bp->slice[st]) {
-                char t[24];
-                put_i(put_s(put_i(put_s(t, "STEP "), st + 1), ": SLICE "), bl + 1);
-                say(t, 0);
-            } else
-                say("STEP: THE GENERATOR'S SLICE", 0);
-        } else if (bl >= 0 && !down && (ui.brk_pinkeys & (1u << bl))) {
-            ui.brk_pinkeys &= (uint16_t)~(1u << bl);
-        } else if (bl >= 0)
-        else if (w >= 0 && down) {                     /* as the drums: empty on at once, a tap takes it off */
-            ui.brk_held = (int8_t)w;
-            ui.hold_used = 0;
-            ui.hold_created = !((bp->steps >> w) & 1u);
-            if (ui.hold_created) {
-                bp->steps |= 1u << w;
-                mark_dirty();
-            }
-        } else if (w >= 0 && ui.brk_held == w) {
-            if (!ui.hold_created && !ui.hold_used && key_tap_ms < STEP_TAP_MS) {
-                bp->steps &= ~(1u << w);
-                mark_dirty();
-            }
-            if (ui.hold_used)
-                lock_release();
-            ui.brk_held = -1;
-        }
     }
 }
 
