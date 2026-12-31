@@ -32,7 +32,7 @@ seq_test() {
     else
         echo "(no schwung-tb3po checkout at $TB3PO_REF: the TB-3PO comparison is skipped)"
         $CC -O2 -ffp-contract=off -Wall -Wextra -o $OUT/seq_test tests/host/seq_test.c \
-            firmware/src/seq/clock.c firmware/src/seq/sequencer.c firmware/src/seq/tb3po.c firmware/src/seq/pattern.c || return 1
+            firmware/src/seq/clock.c firmware/src/seq/generator_event.c firmware/src/seq/sequencer.c firmware/src/seq/tb3po.c firmware/src/seq/pattern.c || return 1
     fi
     $OUT/seq_test
 }
