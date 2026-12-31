@@ -691,7 +691,7 @@ static void add_track_pages(int t, int v)
         add_page(nm, snd[i], i + 1 < n ? snd[i + 1] : NONE, i + 2 < n ? snd[i + 2] : NONE, i + 3 < n ? snd[i + 3] : NONE);
 }
 
-/* where a screen's page is kept: per part on the part's screens (and TB-3PO), else one per screen */
+/* where a screen's page is kept: per part on the part's screens, else one per screen */
 static uint8_t *page_of(int view)
 {
     return &ui.page[view][view == V_PART || view == V_SEQ || view == V_ARP ? ui.part : 0];
