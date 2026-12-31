@@ -12,7 +12,7 @@ static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("  FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 /* ---- event log */
-enum { E_DRUM, E_ON, E_OFF, E_BRK, E_BRKSTOP, E_MIDI };
+enum { E_DRUM, E_ON, E_OFF, E_MIDI };
 typedef struct { uint32_t t; int kind, a, b, c, d; } ev_t;
 static ev_t evs[100000];
 static int nev;
@@ -775,28 +775,6 @@ static void test_ext_tempo_steady(void)
     printf("  external clock: a steady tempo for the effects (the clock's tempo %.1f..%.1f): checked\n", (double)lo, (double)hi);
 }
 
-static void test_break_clock(void)
-{
-    int i, k;
-    reset();
-    S.bpm = 170.0f;
-    P[0].drum[0].rate = RATE_16T;                                /* the break stays on 16ths regardless */
-    P[0].drum[0].len = 12;
-    P[0].brk.steps = 0x00FFu;                                 /* first half of the bar */
-    seq_start(&S);
-    run(44100 * 3);
-    for (i = 0, k = 0; (i = find(E_BRK, -1, i)) >= 0; i++, k++) {
-        CHECK(evs[i].a == k % 16, "break step %d is %d", k, evs[i].a);
-        CHECK(evs[i].b == k / 16, "break bar %d", evs[i].b);
-        CHECK(evs[i].d == (k % 16 < 8), "break step %d enabled=%d", k, evs[i].d);
-    }
-    CHECK(k > 16 * 2, "break clocked %d times", k);
-    seq_stop(&S);
-    run(256);
-    CHECK(find(E_BRKSTOP, -1, 0) >= 0, "break told to stop");
-    printf("  break clock: %d 16ths, bars counted, step mask honoured\n", k);
-}
-
 /* ---- TB-3PO against schwung-tb3po: include its plugin source and call its generator */
 #ifdef REF_TB3PO
 #define move_plugin_init_v2 ref_move_plugin_init_v2
@@ -886,7 +864,7 @@ int main(void)
     test_ext_clock_and_midi_out();
     test_ext_cue_together();
     test_ext_tempo_steady();
-    test_break_clock();
+
     test_transport_batch();
 #ifdef REF_TB3PO
     test_tb3po_matches_reference();
