@@ -116,3 +116,23 @@ This is a source inventory, not a claim that removal has been implemented.
 7. Add Grids/Marbles implementations and ARP generator page against the new contracts.
 
 No source files were changed by this audit update. No build or test result is claimed.
+
+
+## Implementation update (2026-12-31)
+
+### Stage 1 — generator event contract
+
+Added `firmware/src/seq/generator_event.h/.c` and a focused host test.
+
+- One producer in the generator/control context and one consumer in the audio ISR.
+- Events carry an absolute 32-bit audio-frame deadline, so scheduling is independent of native pattern steps and has sample-frame precision.
+- Event kinds cover drum hit, bass note-on, and bass note-off. The part/voice/note/velocity/flags fields cover the Grids 909/808 and the two Marbles-to-303 streams.
+- Queue capacity is 32 entries. The producer must submit events in nondecreasing frame order.
+- Full-queue policy is explicit: reject the newest event, retain queued events, and increment a dropped-event counter.
+- Release/acquire atomics publish event records safely between the producer and audio consumer. Initialization/reset is only valid while both sides are stopped.
+- The interface is not yet connected to the audio engine or a generator implementation. Native sequencer, TB-3PO, Motion, and BRK are not yet removed.
+
+Validation:
+- The new host test was compiled with `cc -std=c99 -O2 -Wall -Wextra -Werror` and run locally in the available container: PASS.
+- GitHub Actions workflow definitions were added for focused clock and event-queue tests, but GitHub did not report workflow runs for these commits; no CI result is claimed.
+- Full firmware build and the broader host/scenario suite remain unrun.
