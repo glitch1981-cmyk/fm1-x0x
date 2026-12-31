@@ -32,12 +32,6 @@ static fxbus_t fx POOL;
 static master_t mst;
 #define DLY_LEN 88200
 static int16_t dly_buf[DLY_LEN] POOL;
-static motion_t mot;
-static const sound_t *mot_base_snd;    /* the knobs' own values (the project's mirror) */
-static uint8_t mot_playing;
-static volatile uint8_t mot_on = 1;
-static uint8_t mot_was_on = 1;
-static volatile uint8_t mot_release_req;
 
 /* overload guard: past the CPU (a block over 92%, or 85% on average) the two 303s drop their
  * oversampling (~12% of the CPU: a little aliasing on bright notes) and the 808's voices end at
@@ -337,13 +331,15 @@ static void s_drum(void *x, int kit, int v, float vel)
     else                                 /* the 808's unaccented hit sits at D8_VEL_NORMAL, not at our 909 level */
         drum808_trigger(&d808, v, vel >= 0.999f ? 1.0f : vel * (D8_VEL_NORMAL / (88.0f / 127.0f)));
 }
+static int s_drum_seq(void *x, int kit, int v, float vel)
+{
+    s_drum(x, kit, v, vel);
+    return 1;
+}
 static void s_bon(void *x, int p, int note, int acc, int sl)
 {
     (void)x;
-    if (prob_skip(PART_303A + p, 0))                  /* skipped: a rest */
-        bass303_note_off(&b303[p]);
-    else
-        bass303_note_on(&b303[p], note, acc, sl);
+    bass303_note_on(&b303[p], note, acc, sl);
 }
 static void s_boff(void *x, int p) { (void)x; bass303_note_off(&b303[p]); }
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
@@ -356,43 +352,7 @@ static void s_step(void *x, int t, int p)
 {
     (void)x;
     eng_step[t] = (uint8_t)p;
-    if (mot_on)
-        motion_step(&mot, t, seq.ppat[t], p, seq_next_step(&seq, t, p), seq_part_len(&seq, t));
 }
-
-/* --------------------------------------------------------------- motion --- */
-static int mot_base(void *x, int t, int v, int i)
-{
-    (void)x;
-    if (t >= NTARGETS)
-        return 100;                                   /* T_PROB: always */
-    return mot_base_snd ? mot_base_snd->v[t][v][i] : 0;
-}
-static void cc_motion(int t, int v, int i, int val);
-static void mot_apply(void *x, int t, int v, int i, int val)
-{
-    (void)x;
-    if (t == T_PROB) {
-        if ((v >> 4) < NPARTS && (v & 15) < NDRUM)
-            prob[v >> 4][v & 15] = (uint8_t)val;
-    } else if (t < NTARGETS) {
-        apply_param(t, v, i, val);
-        cc_motion(t, v, i, val);                      /* CC OUT ALL: what the lane plays goes out too */
-    }
-}
-
-int engine_motion_part(int t, int v)
-{
-    switch (t) {
-    case T_909: return PART_909;
-    case T_808: return PART_808;
-    case T_303: return PART_303A + (v & 1);
-    case T_MIX: return v < NPARTS ? v : PART_909;
-    case T_PROB: return (v >> 4) < NPARTS ? v >> 4 : PART_909;
-    default: return PART_909;                     /* FX, master: the bar */
-    }
-}
-int engine_motion_value(int k) { return motion_value(&mot, k); }
 static const seq_sink_t SINK = {s_drum_seq, s_bon, s_boff, s_midi, s_step, 0};
 
 /* ------------------------------------------------------------- MIDI CC --- */
@@ -561,31 +521,7 @@ int engine_cc_send(int t, int v, int i, int val)
     return cc_out(t, v, i, val, &key, 0);
 }
 
-static volatile uint32_t cc_echo[CC_ECHO_N] POOL;
-static uint8_t cc_echo_w POOL;
-static void cc_motion(int t, int v, int i, int val)    /* ISR */
-{
-    uint32_t key = 0;
-    int n;
-    if (cc_mode != CC_OUT_ALL || cc_lanes_sent + (t == T_MIX && i == MX_LEVEL ? 2 : 1) > CC_LANES_BLOCK ||
-        plat_midi_out_room() < CC_ROOM + 2)
-        return;                                         /* (a level goes out twice: its part's 7 and 102-106) */
-    n = cc_out(t, v, i, val, &key, 1);
-    if (n) {
-        cc_lanes_sent = (uint8_t)(cc_lanes_sent + n);
-        cc_echo[cc_echo_w++ % CC_ECHO_N] = key | 1u << 24;
-    }
-}
-int engine_cc_echo(uint32_t pkt)
-{
-    uint32_t key = (pkt >> 8 & 15u) << 16 | (pkt >> 16 & 0x7Fu) << 8 | (pkt >> 24 & 0x7Fu) | 1u << 24, k;
-    if (cc_mode != CC_OUT_ALL)
-        return 0;
-    for (k = 0; k < CC_ECHO_N; k++)
-        if (cc_echo[k] == key)
-            return 1;
-    return 0;
-}
+int engine_cc_echo(uint32_t pkt) { (void)pkt; return 0; }
 
 /* the CCs that came in, for the main loop (raw USB-MIDI packets); full, the newest is dropped */
 #define CC_INQ 32u
@@ -965,7 +901,6 @@ void engine_render(int32_t *out_lr, uint32_t n)
     if (n > 256u)
         n = 256u;
     eng_prof_frames += n;
-    cc_lanes_sent = 0;
     guard_apply();
     {
         PROF_T(pt);
