@@ -21,8 +21,8 @@ static const int8_t KEY_WHITE[NKEYS] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6,
 static const int8_t KEY_BLACK[NKEYS] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -1, -1, 5, -1, 6, -1, 7, -1, -1, 8, -1, 9, -1, -1, 10, -1};
 static uint8_t WHITE_KEY[16], BLACK_KEY[11];
 
-enum { V_HOME, V_PART, V_ARP, V_FX, V_MIX, V_GLO, V_SONG, V_PERF, V_SEQ, NVIEWS };
-static const char *const VIEW_N[NVIEWS] = {"HOME", "", "ARP", "FX", "MIX", "GLOBAL", "SONG", "PERF", "SEQ"};
+enum { V_HOME, V_PART, V_ARP, V_FX, V_MIX, V_GLO, V_SONG, V_PERF, NVIEWS };
+static const char *const VIEW_N[NVIEWS] = {"HOME", "", "ARP", "FX", "MIX", "GLOBAL", "SONG", "PERF"};
 static const uint16_t PART_COL[NPARTS] = {RGB(255, 150, 40), RGB(255, 72, 64), RGB(130, 240, 90), RGB(70, 205, 255)};
 static const char *const PART_N[NPARTS] = {"909", "808", "303A", "303B"};
 static const char *const PART_S[NPARTS] = {"909", "808", "303A", "303B"};   /* 4 chars: lane labels */
@@ -111,8 +111,8 @@ static struct {
 
 static pattern_t *pat_of(int part) { return &proj.pat[seq.ppat[part]]; }
 static pattern_t *cur_pat(void) { return pat_of(ui.part); }    /* the pattern the part on screen plays */
-static int part_view(void) { return ui.view == V_PART || ui.view == V_SEQ || ui.view == V_ARP; }
-static int steps_view(void) { return ui.view == V_PART || ui.view == V_SEQ; }   /* the keys are the part's steps */
+static int part_view(void) { return ui.view == V_PART || ui.view == V_ARP; }
+static int steps_view(void) { return ui.view == V_PART; }   /* the keys are the part's steps */
 static song_t *song(void) { return &proj.arr.song; }
 static int is_303(void) { return ui.part == PART_303A || ui.part == PART_303B; }
 static int is_drum(void) { return ui.part == PART_909 || ui.part == PART_808; }
@@ -174,7 +174,7 @@ static void say(const char *a, const char *b) { say_as(a, b, ANN_NOW); }
 static void warn(const char *a, const char *b) { say_as(a, b, ANN_NOW | ANN_KEEP); }
 
 /* =============================================================== param refs === */
-enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRANS, R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_SBAR, R_SPAT,
+enum { R_NONE, R_ENG, R_SWING, R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_SBAR, R_SPAT,
        R_SLEN, R_STALLS, R_HDR, R_TAPE, R_MIDICH, R_OUTLOUD, R_SREP, R_BATT, R_USBFULL, R_FREEPLAY, R_CORES, R_CCOUT,
        R_MIXCH };   /* R_TAPE: FX's one-knob TAPE (DIGI .. worn tape) */          /* R_HDR: a list's section header (a = its group), never selected */
 typedef struct { uint8_t kind, a, b, c; } pref_t;
@@ -187,19 +187,16 @@ static void cc_in_drain(void);
 static void cc_snapshot(void);
 static void cc_snap_tick(void);
 
-static const char *const RATE_N[] = {"1/16", "1/16T", "1/32", "1/8T"};
-static const char *const DIR_N[] = {"FWD", "REV", "PING", "RND"};
 static const char *const ONOFF_N[] = {"OFF", "ON"};
 static const char *const ROOT_N[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const THEME_N[] = {"GREEN", "AMBER", "CYAN", "RED", "MONO"};
-enum { SQ_SWING, SQ_DLEN, SQ_DRATE, SQ_BLEN, SQ_BRATE, SQ_BDIR, SQ_BTRANS, SQ_TEMPO, SQ_ACCENT, SQ_CLK, SQ_NOTES,
+enum { SQ_SWING, SQ_TEMPO, SQ_ACCENT, SQ_CLK, SQ_NOTES,
        SQ_THEME, SQ_KEYLED, SQ_KEYSOUND, SQ_AUTOSAVE, NSQ };
 static const char *const KEYSOUND_N[] = {"STOPPED", "ALWAYS"};
 static const char *const LIGHTS_N[] = {"OFF", "ON", "KEYS"};   /* ON: the keys, and the unlit buttons glow */
 static const x0x_param_t SEQ_P[NSQ] = {
-    {"SWING", 100, 0, 0}, {"LENGTH", NSTEPS - 1, 15, 0}, {"RATE", 3, 0, RATE_N}, {"LENGTH", NSTEPS - 1, 15, 0},
-    {"RATE", 3, 0, RATE_N}, {"DIR", 3, 0, DIR_N}, {"TRANSP", 48, 24, 0}, {"TEMPO", 255, 105, 0},
-    {"ACCENT", 127, 88, 0}, {"CLOCK OUT", 1, 1, ONOFF_N}, {"NOTES OUT", 1, 0, ONOFF_N}, {"THEME", 4, 1, THEME_N},
+    {"SWING", 100, 0, 0}, {"TEMPO", 255, 105, 0}, {"ACCENT", 127, 88, 0},
+    {"CLOCK OUT", 1, 1, ONOFF_N}, {"NOTES OUT", 1, 0, ONOFF_N}, {"THEME", 4, 1, THEME_N},
     {"LIGHTS", 2, 1, LIGHTS_N}, {"KEY SOUND", 1, 0, KEYSOUND_N},
     {"AUTOSAVE", 1, 1, ONOFF_N},
 };
@@ -253,12 +250,6 @@ static const x0x_param_t *pref_desc(pref_t r)
     switch (r.kind) {
     case R_ENG: return engine_param(r.a, r.b, r.c);
     case R_SWING: return &SEQ_P[SQ_SWING];
-    case R_DLEN: return &SEQ_P[SQ_DLEN];
-    case R_DRATE: return &SEQ_P[SQ_DRATE];
-    case R_BLEN: return &SEQ_P[SQ_BLEN];
-    case R_BRATE: return &SEQ_P[SQ_BRATE];
-    case R_BDIR: return &SEQ_P[SQ_BDIR];
-    case R_BTRANS: return &SEQ_P[SQ_BTRANS];
     case R_TEMPO: return &SEQ_P[SQ_TEMPO];
     case R_ACCENT: return &SEQ_P[SQ_ACCENT];
     case R_CLKOUT: return &SEQ_P[SQ_CLK];
@@ -298,12 +289,6 @@ static int pref_get(pref_t r)
     switch (r.kind) {
     case R_ENG: return proj.sound.v[r.a][r.b][r.c];
     case R_SWING: return pat_of(PART_909)->swing;
-    case R_DLEN: return pat_of(r.a)->drum[r.a].len - 1;
-    case R_DRATE: return pat_of(r.a)->drum[r.a].rate;
-    case R_BLEN: return pat_of(NKIT + r.a)->bass[r.a].len - 1;
-    case R_BRATE: return pat_of(NKIT + r.a)->bass[r.a].rate;
-    case R_BDIR: return pat_of(NKIT + r.a)->bass[r.a].dir;
-    case R_BTRANS: return pat_of(NKIT + r.a)->bass[r.a].transpose;
     case R_TEMPO: return (int)(seq.clock.bpm + 0.5f) - 20;
     case R_ACCENT: return seq.accent_q7;
     case R_CLKOUT: return seq.clock.send_midi_clock;
@@ -352,12 +337,6 @@ static void pref_set(pref_t r, int v)
             master_djf_pots(v, &proj.sound.v[T_MST][0][MST_MODE], &proj.sound.v[T_MST][0][MST_CUTOFF]);
         break;
     case R_SWING: pat_of(PART_909)->swing = (uint8_t)v; break;
-    case R_DLEN: pat_of(r.a)->drum[r.a].len = (uint8_t)(v + 1); break;
-    case R_DRATE: pat_of(r.a)->drum[r.a].rate = (uint8_t)v; break;
-    case R_BLEN: pat_of(NKIT + r.a)->bass[r.a].len = (uint8_t)(v + 1); break;
-    case R_BRATE: pat_of(NKIT + r.a)->bass[r.a].rate = (uint8_t)v; break;
-    case R_BDIR: pat_of(NKIT + r.a)->bass[r.a].dir = (uint8_t)v; break;
-    case R_BTRANS: pat_of(NKIT + r.a)->bass[r.a].transpose = (uint8_t)v; break;
     case R_TEMPO: seq.clock.bpm = (float)(v + 20); break;
     case R_ACCENT: seq.accent_q7 = (uint8_t)v; break;
     case R_CLKOUT: seq.clock.send_midi_clock = (uint8_t)v; break;
@@ -436,15 +415,6 @@ static const char *caps_of(const char *n)
 }
 
 /* the value belongs to the pattern (it changes when the pattern does), not to the sound */
-static int in_pattern(pref_t r)
-{
-    switch (r.kind) {
-    case R_SWING: case R_DLEN: case R_DRATE: case R_BLEN: case R_BRATE: case R_BDIR: case R_BTRANS:
-    default:
-        return 0;
-    }
-}
-
 /* a knob's label: mixer refs name their part */
 static const char *pref_name(pref_t r)
 {
@@ -452,13 +422,8 @@ static const char *pref_name(pref_t r)
                                                          {"808", "808 RV", "808 DL", "808 PAN"},
                                                          {"303 A", "A REV", "A DLY", "A PAN"},
                                                          {"303 B", "B REV", "B DLY", "B PAN"}};
-    static const char *const PATN[6][2] = {{"909 LEN", "808 LEN"}, {"909 RATE", "808 RATE"}, {"A LEN", "B LEN"},
-                                           {"A RATE", "B RATE"}, {"A DIR", "B DIR"}, {"A TRANSP", "B TRANSP"}};
     static const char *const CHN[MX_NPARAMS] = {"LEVEL", "REV", "DLY", "PAN"};
     const x0x_param_t *d = pref_desc(r);
-    static const char *const SEQN[6] = {"LENGTH", "RATE", "LENGTH", "RATE", "DIRECTION", "TRANSP"};
-    if (r.kind >= R_DLEN && r.kind <= R_BTRANS)       /* SEQ: the part's own; a list elsewhere: whose */
-        return ui.view == V_SEQ ? SEQN[r.kind - R_DLEN] : PATN[r.kind - R_DLEN][r.a & 1];
     if (r.kind == R_ENG && r.a == T_MIX && ui.view == V_MIX && r.c < MX_NPARAMS)
         return CHN[r.c];                               /* MIX's PARTS: the picked part's */
     if (r.kind == R_ENG && (r.a == T_909 || r.a == T_808) && r.b == NDRUM && r.c == 1)
@@ -569,16 +534,6 @@ static void pref_value_of(pref_t r, int v, char *num, char *unit)
         }
         put_i(num, v);
         return;
-    case R_DLEN:
-    case R_BLEN: put_i(num, v + 1); put_s(unit, "st"); return;
-    case R_BTRANS: {
-        char *q = num;
-        if (v > 24)
-            *q++ = '+';
-        put_i(q, v - 24);
-        put_s(unit, "st");
-        return;
-    }
     case R_SWING: put_i(num, 50 + v / 4); put_s(unit, "%"); return;
     case R_TEMPO: put_i(num, v + 20); put_s(unit, "bpm"); return;
     case R_SBAR: put_i(num, v + 1); return;
@@ -692,7 +647,7 @@ static void add_track_pages(int t, int v)
 /* where a screen's page is kept: per part on the part's screens, else one per screen */
 static uint8_t *page_of(int view)
 {
-    return &ui.page[view][view == V_PART || view == V_SEQ || view == V_ARP ? ui.part : 0];
+    return &ui.page[view][view == V_PART || view == V_ARP ? ui.part : 0];
 }
 
 static void build_pages(void)
@@ -705,8 +660,6 @@ static void build_pages(void)
     case V_GLO:
         add_page("PERFORM", PR(R_TEMPO, 0, 0, 0), PR(R_SWING, 0, 0, 0), PR(R_ENG, T_MST, 0, MST_DJF),
                  PR(R_ENG, T_MST, 0, MST_PUMP));
-        break;
-    case V_SEQ:                                        /* retired Native Sequencer page */
         break;
     case V_PART:                                       /* the part's sound */
         if (is_drum()) {
@@ -862,10 +815,7 @@ static void open_list_of_pages(void)
         list_add(PR(R_ACT, ACT_SONG_DEL, 0, 0));
         list_add(PR(R_ACT, ACT_SONG_CLR, 0, 0));
     }
-    if (ui.view == V_SEQ)
-        put_s(put_s(list_title, PART_N[ui.part]), " SEQ");
-    else
-        put_s(list_title, ui.view == V_PART ? PART_N[ui.part] : VIEW_N[ui.view]);
+    put_s(list_title, ui.view == V_PART ? PART_N[ui.part] : VIEW_N[ui.view]);
     ui.list_sel = ui.list_top = 0;
     while (list_skip(ui.list_sel))
         ui.list_sel++;
@@ -3181,11 +3131,6 @@ static const char *readout_name(pref_t *rp)
     if (track_page()) {
         put_s(put_s(put_s(t, engine_voice_name(ui.part == PART_909 ? T_909 : T_808, ui.sel[ui.part])), "  "), nm);
         nm = t;
-    } else if (in_pattern(r)) {                          /* (it changes with the pattern) */
-        int pp = r.kind == R_DLEN || r.kind == R_DRATE ? r.a : r.kind >= R_BLEN && r.kind <= R_BTRANS ? NKIT + r.a
-                 : r.kind == R_SWING ? PART_909 : part_view() ? ui.part : PART_909;
-        put_s(put_s(put_i(put_s(t, "P"), seq.ppat[pp] + 1), "  "), nm);
-        nm = t;
     }
     return nm;
 }
@@ -3308,7 +3253,7 @@ static void draw_help(int band)
 /* every card, on every kind of screen, fits the screen: 1 = yes (prints the first that does not) */
 static int help_fits(void)
 {
-    static const uint8_t views[] = {V_PART, V_SEQ, V_HOME, V_SONG, V_ARP, V_FX, V_MIX};
+    static const uint8_t views[] = {V_PART, V_HOME, V_SONG, V_ARP, V_FX, V_MIX};
     const char *l[HELP_LINES];
     ui_t keep = ui;
     uint8_t keep_any = any_button;
@@ -3508,9 +3453,7 @@ static void knob_tag(char *t)
 {
     int g = pg.group[cur_page()], dm = drum_mix_page();
     const char *ti = pg.title[cur_page()];
-    if (ui.view == V_SEQ && is_303() && ui.held_step >= 0)
-        put_i(put_s(put_s(t, PART_N[ui.part]), " STEP "), ui.held_step + 1);
-    else if (dm >= 0)
+    if (dm >= 0)
         put_s(put_s(put_s(t, ti), ": "), engine_voice_name(dm ? T_808 : T_909, ui.sel[dm]));
     else if (ui.view == V_MIX && cur_page() == 0)
         put_s(put_s(t, "PARTS: "), PART_N[ui.mixsel]);
@@ -3579,7 +3522,7 @@ static void draw_knobs(void)
                 box(cx - w0 / 2 + k * (pw + gap), 33, pw, 9, k == val ? col : C_LINE);
         } else {
             arc(cx, 38, 12, d->max ? (float)val / (float)d->max : 0.0f, C_LINE, col,
-                r.kind == R_BTRANS || is_pan(r) || (r.kind == R_ENG && r.a == T_MST && r.c == MST_DJF));   /* from the middle */
+                is_pan(r) || (r.kind == R_ENG && r.a == T_MST && r.c == MST_DJF));   /* from the middle */
         }
         pref_value_of(r, val, num, unit);
         cell_value(cx, vc(&FONT_B, 53, 13), num, unit, touched ? C_WHITE : C_HI);
@@ -3752,9 +3695,7 @@ static void sp_screen(void)
     int i, pgi = cur_page();
     if (part_view()) {
         sp_cat(PART_N[ui.part]);
-        if (ui.view == V_SEQ)
-            sp_cat(!kbd_on() ? " SEQ" : ui.rec ? " SEQ KEYS" : " FREE PLAY");
-        else if (kbd_on())
+        if (kbd_on())
             sp_cat(ui.rec ? " KEYS" : " FREE PLAY");
     } else {
         sp_cat(VIEW_N[ui.view]);
@@ -4015,7 +3956,7 @@ static void speak(void)
 static void sp_print(const char *kind, const char *t) { printf("%s\t%s\n", kind, t); }
 static void speak_dump(void)
 {
-    static const uint8_t views[] = {V_PART, V_SEQ, V_ARP, V_FX, V_MIX, V_HOME, V_SONG, V_PERF};
+    static const uint8_t views[] = {V_PART, V_ARP, V_FX, V_MIX, V_HOME, V_SONG, V_PERF};
     ui_t keep = ui;
     int v, p, q, i, b, x;
     for (v = 0; v < (int)sizeof views; v++)
