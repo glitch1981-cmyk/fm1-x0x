@@ -349,11 +349,7 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
         o->step(o->ctx, t, p);                       /* below must hear (a drum takes its tune as it fires) */
     if (is_drum(t))
         fire_drum(s, t, p, o);
-    else if (t == TRK_BRK) {
-        if (o->brk)
-            o->brk(o->ctx, p, tr->bars, (float)L / 256.0f,
-                   (s->pat[s->ppat[TRK_BRK]].brk.steps >> p & 1u) && !(s->mute & (1u << MUTE_BRK)));
-    } else
+    else if (t != TRK_BRK)
         fire_bass(s, t - TRK_BASS0, p, L, carry, o);
     if (s->clock.external) {
         tr->to_next = NEVER;                         /* the clock arms the next one */
@@ -495,8 +491,6 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
     s->playing = 0;
     for (b = 0; b < NBASS; b++)
         bass_release(s, b, o);
-    if (o->brk_stop)
-        o->brk_stop(o->ctx);
     for (t = 0; t < NTRACKS; t++)
         s->t[t].to_next = NEVER;
     if (!s->clock.external && s->clock.send_midi_clock)

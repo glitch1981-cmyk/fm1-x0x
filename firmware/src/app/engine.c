@@ -385,26 +385,6 @@ static void s_bon(void *x, int p, int note, int acc, int sl)
         bass303_note_on(&b303[p], note, acc, sl);
 }
 static void s_boff(void *x, int p) { (void)x; bass303_note_off(&b303[p]); }
-static uint8_t brk_applied[BRK_NSET];  /* the pattern settings the break was last given */
-static void s_brk(void *x, int s16, int bar, float spb, int en)
-{
-    const brkpart_t *bp = &seq.pat[seq.ppat[TRK_BRK]].brk;
-    int i;
-    if (en && prob_skip(PART_BRK, 0))
-        en = 0;
-    (void)x;
-    if (brk_hold)
-        return;
-    breaks_set_quiet(&brk, bp->steps == 0 || (seq.mute & (1u << MUTE_BRK)));   /* unheard: stop decoding */
-    for (i = 0; i < BRK_NSET; i++)       /* follow the playing pattern's settings (12 compares) */
-        if (bp->set[i] != brk_applied[i]) {
-            brk_applied[i] = bp->set[i];
-            breaks_set(&brk, i, bp->set[i]);
-        }
-    breaks_pin(&brk, (int)bp->slice[s16 & 15] - 1);   /* the step's own slice, if it has one */
-    breaks_step(&brk, s16, bar, spb, en);
-}
-static void s_brkstop(void *x) { (void)x; breaks_stop(&brk); }
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 {
     uint32_t cin = st >= 0xF0 ? 0x0Fu : (uint32_t)(st >> 4);
@@ -455,7 +435,7 @@ int engine_motion_part(int t, int v)
 int engine_motion_value(int k) { return motion_value(&mot, k); }
 void engine_motion_rec(int k) { motion_req_rec(&mot, k); }
 void engine_motion_hold(int k) { motion_req_hold(&mot, k); }
-static const seq_sink_t SINK = {s_drum_seq, s_bon, s_boff, s_brk, s_brkstop, s_midi, s_step, 0};
+static const seq_sink_t SINK = {s_drum_seq, s_bon, s_boff, s_midi, s_step, 0};
 
 /* ------------------------------------------------------------- MIDI CC --- */
 /* The fixed CC map (engine.h). A part's CCs on its own channel, the mixer's, the FX's and the master's on
