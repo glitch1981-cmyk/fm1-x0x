@@ -492,8 +492,7 @@ static const char *pref_name(pref_t r)
     static const char *const MIXN[NPARTS][MX_NPARAMS] = {{"909", "909 RV", "909 DL", "909 PAN"},
                                                          {"808", "808 RV", "808 DL", "808 PAN"},
                                                          {"303 A", "A REV", "A DLY", "A PAN"},
-                                                         {"303 B", "B REV", "B DLY", "B PAN"},
-                                                         {"", "", "", ""}};
+                                                         {"303 B", "B REV", "B DLY", "B PAN"}};
     static const char *const PATN[6][2] = {{"909 LEN", "808 LEN"}, {"909 RATE", "808 RATE"}, {"A LEN", "B LEN"},
                                            {"A RATE", "B RATE"}, {"A DIR", "B DIR"}, {"A TRANSP", "B TRANSP"}};
     static const char *const CHN[MX_NPARAMS] = {"LEVEL", "REV", "DLY", "PAN"};
@@ -1245,12 +1244,11 @@ static void undo_name(uint32_t lo, uint32_t hi, char *t)
         put_s(t, "SOUND");
     } else if (a >= p0 && b < a0 && (a - p0) / sizeof(pattern_t) == (b - p0) / sizeof(pattern_t)) {
         uint32_t pi = (a - p0) / sizeof(pattern_t), x = (a - p0) % sizeof(pattern_t), y = (b - p0) % sizeof(pattern_t);
+        uint32_t bass_end = __builtin_offsetof(pattern_t, bass) + sizeof(((pattern_t *)0)->bass);
         int pa = (int)(x < __builtin_offsetof(pattern_t, bass) ? x / sizeof(dpart_t)
-                       : x < __builtin_offsetof(pattern_t, brk) ? NKIT + (x - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t)
-                       : PART_303B);
+                       : x < bass_end ? NKIT + (x - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t) : PART_303B);
         int pb = (int)(y < __builtin_offsetof(pattern_t, bass) ? y / sizeof(dpart_t)
-                       : y < __builtin_offsetof(pattern_t, brk) ? NKIT + (y - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t)
-                       : NKIT + (y - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t));
+                       : y < bass_end ? NKIT + (y - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t) : PART_303B);
         char *q = put_s(t, pa == pb ? PART_N[pa] : "PATTERN");
         put_i(put_s(q, " P"), (int)pi + 1);
     } else if (a >= p0 && b < a0) {
