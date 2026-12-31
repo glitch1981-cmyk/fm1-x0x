@@ -26,5 +26,28 @@ int main(void)
     assert(!c.external);
     assert(fabsf(clock_tempo(&c) - 98.0f) < 0.01f);
     assert(fabsf(clock_tempo_steady(&c) - 98.0f) < 0.01f);
+
+    /* Transport requests belong to the clock and are consumed atomically. */
+    clock_request_start(&c);
+    clock_request_stop(&c);                 /* Stop cancels an older Start. */
+    assert(clock_stop_pending(&c));
+    assert(clock_take_transport(&c) == 2u);
+    assert(!clock_stop_pending(&c));
+    clock_request_start(&c);
+    clock_request_continue(&c);
+    assert(clock_take_transport(&c) == 5u);
+    assert(clock_take_transport(&c) == 0u);
+    clock_request_sync(&c);
+    assert(clock_take_transport(&c) == 8u);
+
+    /* Internal MIDI-clock phase is kept in Q8 samples by the master clock. */
+    clock_midi_reset(&c);
+    assert(clock_midi_until(&c) == 0u);
+    clock_midi_sent(&c, 1200u);
+    assert(clock_midi_until(&c) == 1200u);
+    clock_midi_advance(&c, 500u);
+    assert(clock_midi_until(&c) == 700u);
+    clock_midi_advance(&c, 900u);
+    assert(clock_midi_until(&c) == 0u);
     return 0;
 }

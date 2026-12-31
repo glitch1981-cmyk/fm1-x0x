@@ -560,20 +560,16 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
     }
     {
         uint8_t requests = clock_take_transport(&s->clock);
-    if (requests & 2u) {
-        if (s->playing)
-            do_stop(s, o);
-    }
-    if (requests & 1u) {
-        do_start(s, 1, o);
-    }
-    if (requests & 4u) {
-        do_start(s, 0, o);
-    }
-    if (requests & 8u) {
-        if (s->playing && !s->clock.external)
+        if (requests & 2u) {
+            if (s->playing)
+                do_stop(s, o);
+        }
+        if (requests & 1u)
+            do_start(s, 1, o);
+        if (requests & 4u)
+            do_start(s, 0, o);
+        if ((requests & 8u) && s->playing && !s->clock.external)
             do_sync(s, o);
-    }
     }
     if (s->clock.pending_ticks)
         ext_ticks(s);
