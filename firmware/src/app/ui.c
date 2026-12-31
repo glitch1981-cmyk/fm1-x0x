@@ -1582,62 +1582,7 @@ static void set_view(int v)
     build_pages();
 }
 
-/* a sound knob turned: record its lane (REC, playing), or let the knob win over the lane for a pass */
-static void motion_touch(pref_t r)
-{
-    int part, k;
-    if (r.kind != R_ENG || !seq.playing)
-        return;
-    part = engine_motion_part(r.a, r.b);
-    k = motion_find(proj.arr.lane, seq.ppat[part], part, r.a, r.b, r.c);
-    if (ui.rec) {
-        if (k < 0 && (k = motion_alloc(proj.arr.lane, seq.ppat[part], part, r.a, r.b, r.c)) < 0) {
-            warn("MOTION FULL", 0);
-            return;
-        }
-        engine_motion_rec(k);
-    } else if (k >= 0) {
-        engine_motion_hold(k);
-    }
-}
-
-/* SAVE held + a sound knob: forget its motion in this pattern */
-static void motion_forget(pref_t r)
-{
-    int part, k;
-    if (r.kind != R_ENG)
-        return;
-    part = engine_motion_part(r.a, r.b);
-    k = motion_find(proj.arr.lane, seq.ppat[part], part, r.a, r.b, r.c);
-    if (k < 0) {
-        warn("NO MOTION ON ", pref_name(r));
-        return;
-    }
-    motion_clear(proj.arr.lane, k);
-    engine_set(r.a, r.b, r.c, proj.sound.v[r.a][r.b][r.c]);
-    mark_dirty();
-    say("MOTION CLEARED: ", pref_name(r));
-}
-
-/* what a knob's lane plays now in this pattern, -1 none (the knob strip draws it) */
-static int motion_now(pref_t r)
-{
-    int part;
-    if (r.kind != R_ENG)
-        return -1;
-    part = engine_motion_part(r.a, r.b);
-    return engine_motion_value(motion_find(proj.arr.lane, seq.ppat[part], part, r.a, r.b, r.c));
-}
-static int has_motion(pref_t r)
-{
-    int part;
-    if (r.kind != R_ENG)
-        return 0;
-    part = engine_motion_part(r.a, r.b);
-    return motion_find(proj.arr.lane, seq.ppat[part], part, r.a, r.b, r.c) >= 0;
-}
-
-/* p-locks: on EDIT, a step held (one already there: a tap still toggles it) and a sound knob turned
+ on EDIT, a step held (one already there: a tap still toggles it) and a sound knob turned
  * give that step its own value, one step of the knob's lane (motion.h: the other steps keep the knob's) */
 static int lock_step(void)
 {
@@ -1796,7 +1741,6 @@ static void turn_ref(pref_t r, int e, int knob)
     cc_hand = 1;
     pref_set(r, pref_get(r) + e);
     cc_hand = 0;
-    motion_touch(r);
 }
 
 static int rec_step(int track) { return eng_step[track]; }
@@ -2663,11 +2607,6 @@ static void input(void)
             }
             continue;
         }
-        if (ui.btn & (1u << B_SAVE)) {                  /* SAVE + knob: forget that knob's motion */
-            ui.btn_used |= 1u << B_SAVE;
-            motion_forget(pg.r[cur_page()][i]);
-            continue;
-        }
         if (ui.btn & (1u << B_ENV)) {                   /* ENV + knob: back to its power-on value (#19) */
             pref_t r = pg.r[cur_page()][i];
             const x0x_param_t *d = pref_desc(r);
@@ -2676,7 +2615,6 @@ static void input(void)
                 cc_hand = 1;
                 pref_set(r, d->def);
                 cc_hand = 0;
-                motion_touch(r);
             }
         } else
             turn_ref(pg.r[cur_page()][i], e, EN_K1 + (int)i);
