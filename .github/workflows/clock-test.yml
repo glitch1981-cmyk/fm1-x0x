@@ -1,0 +1,26 @@
+name: Master Clock host test
+
+on:
+  push:
+    branches: [808]
+    paths:
+      - 'firmware/src/seq/clock.c'
+      - 'firmware/src/seq/clock.h'
+      - 'tests/host/clock_test.c'
+      - '.github/workflows/clock-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clock-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 808
+      - name: Compile Master Clock test
+        run: cc -O2 -ffp-contract=off -Wall -Wextra -Wdouble-promotion -Werror -Ifirmware/src/seq -o /tmp/clock_test tests/host/clock_test.c firmware/src/seq/clock.c
+      - name: Run Master Clock test
+        run: /tmp/clock_test
