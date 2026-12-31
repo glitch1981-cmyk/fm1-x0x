@@ -2353,9 +2353,7 @@ static void input(void)
         return;
     }
     if ((e = enc(EN_SELECT)) != 0) {             /* SELECT: move; with HOME held: tempo */
-        if (held_any_step() >= 0 && !(ui.btn & (1u << B_HOME))) {
-            /* Per-step probability was removed with Motion. */
-        } else if (ui.btn & (1u << B_HOME)) {
+        if (ui.btn & (1u << B_HOME)) {
             float bpm = seq.clock.bpm + (float)accel(EN_SELECT, e, 200);
             seq.clock.bpm = bpm < 20.0f ? 20.0f : bpm > 275.0f ? 275.0f : bpm;
             ui.btn_used |= 1u << B_HOME;

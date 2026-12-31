@@ -27,9 +27,7 @@
  *   reboot                       save nothing; re-run boot from the simulated flash (persistence test)
  *   sndrev N                     mark the project's sound as revision N (a save then loads through
  *                                the migrations after N, as one saved by that firmware would)
- *   lane T V I S VALUE           set step S of the motion lane on sound pot T V I (in the part's
  *                                current pattern) to VALUE, making the lane if need be
- *   lanefill T V I A B           every step of that lane: A on the even ones, B on the odd
  *   midiclear                    forget the CCs sent (expect ccCH.N, ccouts, ccblockmax, notedrops)
  *   midirate N                   the computer takes N MIDI packets a second (0: as fast as they come)
  *   settrunc N                   the saved settings cut to N bytes (as an older firmware saved them)
@@ -710,26 +708,6 @@ static int expect(const char *what, const char *val)
         int k, q;
         sscanf(what, "songbar%d.%d", &k, &q);
         got = q < NPARTS ? proj.arr.song.bar[k - 1].pat[q] + 1 : proj.arr.song.bar[k - 1].mute;
-    } else if (!strcmp(what, "lanes"))
-        got = motion_count(proj.arr.lane);
-    else if (!strncmp(what, "motion", 6)) {        /* motionT.V.I: what that knob's lane plays now (-1 none) */
-        int t, v, i, part;
-        sscanf(what, "motion%d.%d.%d", &t, &v, &i);
-        part = engine_motion_part(t, v);
-        got = engine_motion_value(motion_find(proj.arr.lane, seq.ppat[part], part, t, v, i));
-    } else if (!strncmp(what, "laneval", 7)) {     /* lanevalT.V.I.S: the lane's value on step S (255 none, -1 no lane) */
-        int t, v, i, st, part, k;
-        sscanf(what, "laneval%d.%d.%d.%d", &t, &v, &i, &st);
-        part = engine_motion_part(t, v);
-        k = motion_find(proj.arr.lane, seq.ppat[part], part, t, v, i);
-        got = k < 0 ? -1 : proj.arr.lane[k].val[st];
-        if (k >= 0 && getenv("X0X_LANEDUMP")) {
-            int j;
-            for (j = 0; j < 16; j++)
-                printf(" %d", proj.arr.lane[k].val[j]);
-            printf("  (lane %d)\n", k);
-        }
-    }
     else if (!strncmp(what, "playhead", 8))        /* playheadT: track T's step (1-based) */
         got = eng_step[atoi(what + 8)] + 1;
     else if (!strcmp(what, "mempct"))
@@ -1076,30 +1054,7 @@ int main(int argc, char **argv)
             host_crash = 1;
         } else if (!strcmp(cmd, "sndrev")) {           /* sndrev N: the project's sound as revision N (saved so) */
             proj.set.snd_rev = (uint8_t)atoi(a);
-        } else if (!strcmp(cmd, "lane")) {             /* lane T V I S VALUE: one step of a lane, as recorded */
-            int t = atoi(a), v = atoi(b), i = atoi(c), st = atoi(line_d), val = atoi(line_e), part, k = -1;
-            if (line_e[0] && st >= 0 && st < NSTEPS) {
-                part = engine_motion_part(t, v);
-                k = motion_find(proj.arr.lane, seq.ppat[part], part, t, v, i);
-                if (k < 0)
-                    k = motion_alloc(proj.arr.lane, seq.ppat[part], part, t, v, i);
-            }
-            if (k < 0) {
-                printf("line %d: no lane %d %d %d step %d\n", lineno, t, v, i, st);
-                return 2;
-            }
-            proj.arr.lane[k].val[st] = (uint8_t)val;
-        } else if (!strcmp(cmd, "lanefill")) {         /* lanefill T V I A B: a lane's every step, A on the even
-                                                         * ones and B on the odd (a busy lane) */
-            int t = atoi(a), v = atoi(b), i = atoi(c), part = engine_motion_part(t, v), k, st;
-            k = motion_find(proj.arr.lane, seq.ppat[part], part, t, v, i);
-            if (k < 0 && (k = motion_alloc(proj.arr.lane, seq.ppat[part], part, t, v, i)) < 0) {
-                printf("line %d: no lane %d %d %d\n", lineno, t, v, i);
-                return 2;
-            }
-            for (st = 0; st < NSTEPS; st++)
-                proj.arr.lane[k].val[st] = (uint8_t)atoi(st & 1 ? line_e : line_d);
-        } else if (!strcmp(cmd, "tearsave")) {          /* tearsave N: the next save stops after N object writes */
+        } else if (!strcmp(cmd, "tearsave"))        } else if (!strcmp(cmd, "tearsave")) {          /* tearsave N: the next save stops after N object writes */
             store_tear = atoi(a);
         } else if (!strcmp(cmd, "reboot")) {
             store_tear = -1;                            /* the power back */
