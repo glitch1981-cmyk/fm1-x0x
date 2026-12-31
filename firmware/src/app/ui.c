@@ -967,46 +967,18 @@ static int pattern_used(const pattern_t *pt)
     return used;
 }
 
-/* motion lanes of one part pattern: gone, and the knobs back to their own values */
-static void clear_lanes(int pat, int part)
-{
-    int k;
-    for (k = 0; k < NLANE; k++) {
-        lane_t *l = &proj.arr.lane[k];
-        if (l->used && l->pat == pat && l->part == part) {
-            motion_clear(proj.arr.lane, k);
-            if (l->t < NTARGETS)                      /* (T_PROB: no knob) */
-                engine_set(l->t, l->v, l->i, proj.sound.v[l->t][l->v][l->i]);
-        }
-    }
-}
-
-/* part `part` of pattern src onto pattern dst, its lanes too; 0 = done, -1 = lanes did not fit */
+/* Copy one instrument part between patterns. */
 static int copy_part(int dst, int src, int part)
 {
     pattern_t *d = &proj.pat[dst];
     const pattern_t *a = &proj.pat[src];
-    int k, rc = 0;
     if (part < NKIT) {
         d->drum[part] = a->drum[part];
         if (part == PART_909)
-            d->swing = a->swing;                      /* the 909 is the bar: its groove goes with it */
+            d->swing = a->swing;
     } else
         d->bass[part - NKIT] = a->bass[part - NKIT];
-    clear_lanes(dst, part);
-    for (k = 0; k < NLANE; k++) {                     /* a copy lands on pattern dst: never copied again */
-        const lane_t *l = &proj.arr.lane[k];
-        int n, i;
-        if (!l->used || l->pat != src || l->part != part)
-            continue;
-        if ((n = motion_alloc(proj.arr.lane, dst, part, l->t, l->v, l->i)) < 0) {
-            rc = -1;
-            break;
-        }
-        for (i = 0; i < NSTEPS; i++)
-            proj.arr.lane[n].val[i] = l->val[i];
-    }
-    return rc;
+    return 0;
 }
 
 static void clear_part(pattern_t *p, int part)
@@ -1139,13 +1111,12 @@ static void help_tick(uint32_t btn, uint32_t keys)
 
 /* ================================================================ undo === */
 /* HOME + REC undoes, HOME + PLAY redoes (undo.c): everything after the settings is undoable, the
- * sound, the patterns, the song and the knob motion. A step is one gesture: what changed between
+ * sound, the patterns and the song. A step is one gesture: what changed between
  * two quiet moments (UNDO_QUIET ms with nothing touched or held), or a whole recording pass. */
 #define UNDO_QUIET 400u
 #define UNDO_OFF __builtin_offsetof(project_t, sound)
 static undo_t undo X0X_POOL;
 static uint8_t undo_shadow[sizeof(project_t) - UNDO_OFF] X0X_POOL;
-static uint8_t undo_lanes;             /* the last undo / redo touched the knob motion */
 
 static void undo_start(void) { undo_init(&undo, (uint8_t *)&proj + UNDO_OFF, undo_shadow, sizeof undo_shadow); }
 
@@ -1170,7 +1141,6 @@ static void undo_changed(uint32_t off, uint32_t len)
             if ((int)v < engine_nvoices((int)t) && (int)i < engine_nparams((int)t, (int)v))
                 engine_set((int)t, (int)v, (int)i, proj.sound.v[t][v][i]);
         } else if (k >= l0) {
-            undo_lanes = 1;
         }
     }
 }
@@ -1197,7 +1167,7 @@ static void undo_name(uint32_t lo, uint32_t hi, char *t)
     } else if (a >= a0 && b < l0) {
         put_s(t, "SONG");
     } else if (a >= l0) {
-        put_s(t, "MOTION");
+        put_s(t, "ARRANGEMENT");
     } else {
         put_s(t, "CHANGES");
     }
@@ -1208,13 +1178,10 @@ static void do_undo(int redo)
     uint32_t lo, hi;
     char t[24];
     undo_commit(&undo);                              /* what was just done is a step too */
-    undo_lanes = 0;
     if (!(redo ? undo_redo : undo_undo)(&undo, undo_changed, &lo, &hi)) {
         say(redo ? "NOTHING TO REDO" : "NOTHING TO UNDO", 0);
         return;
     }
-    if (undo_lanes)
-        engine_motion_reset();
     if (ui.song_sel > song()->len)
         ui.song_sel = song()->len;
     build_pages();
@@ -1347,7 +1314,6 @@ static void perf_restore(void)
     seq_chain(&seq, perf.ca, perf.cb);
     seq.clock.bpm = perf.bpm;
     engine_apply_sound(&proj.sound);
-    engine_motion_enable(1);
     engine_guard_enable(1);
 }
 
@@ -1403,7 +1369,6 @@ static void perf_test_tick(void)
         seq.clock.bpm = 125.0f;
         engine_sound_defaults(&perf_snd);
         engine_apply_sound(&perf_snd);
-        engine_motion_enable(0);
         engine_guard_enable(0);
         seq_start(&seq);
         perf.phase = 1;
@@ -1468,7 +1433,6 @@ static void run_action(int act, int arg)
     case ACT_SAVE: save_project(); break;
     case ACT_CLEAR_PART:
         clear_part(pat_of(arg), arg);
-        clear_lanes(seq.ppat[arg], arg);
         mark_dirty();
         say("CLEARED ", PART_N[arg]);
         break;
@@ -1476,7 +1440,6 @@ static void run_action(int act, int arg)
         int i;
         for (i = 0; i < NPARTS; i++) {
             clear_part(pat_of(i), i);
-            clear_lanes(seq.ppat[i], i);
         }
         mark_dirty();
         say("PATTERN CLEARED", 0);
@@ -1582,155 +1545,6 @@ static void set_view(int v)
     build_pages();
 }
 
- on EDIT, a step held (one already there: a tap still toggles it) and a sound knob turned
- * give that step its own value, one step of the knob's lane (motion.h: the other steps keep the knob's) */
-static int has_motion(pref_t r) { (void)r; return 0; }
-static int motion_now(pref_t r) { (void)r; return -1; }
-static int lock_step(void)
-{
-    if (ui.view != V_PART || ui.overlay != O_NONE)
-        return -1;
-    if (is_303())
-        return ui.rec ? -1 : ui.held_step;
-    return is_drum() ? ui.hold_step : -1;
-}
-static int lockable(pref_t r) { return r.kind == R_ENG && engine_motion_part(r.a, r.b) == ui.part; }
-static int lock_of(pref_t r, int s)                  /* step s's own value of r, -1 none */
-{
-    int k;
-    if (s < 0 || !lockable(r))
-        return -1;
-    k = motion_find(proj.arr.lane, seq.ppat[ui.part], ui.part, r.a, r.b, r.c);
-    return k >= 0 && proj.arr.lane[k].val[s] != MOT_NONE ? proj.arr.lane[k].val[s] : -1;
-}
-static void lock_turn(pref_t r, int e, int role)
-{
-    int s = lock_step(), part = ui.part, k, cur, nv;
-    const x0x_param_t *d = pref_desc(r);
-    lane_t *l;
-    if (!d)
-        return;
-    if (!lockable(r)) {
-        warn("NO P-LOCK: ", caps_of(pref_name(r)));
-        return;
-    }
-    if (is_303())
-        ui.step_edited = 1;                           /* its release keeps the step */
-    else
-        ui.hold_used = 1;
-    k = motion_find(proj.arr.lane, seq.ppat[part], part, r.a, r.b, r.c);
-    if (ui.btn & (1u << B_SAVE)) {                    /* SAVE + the knob: the step's lock goes */
-        int j, any = 0;
-        ui.btn_used |= 1u << B_SAVE;
-        if (k < 0 || proj.arr.lane[k].val[s] == MOT_NONE)
-            return;
-        l = &proj.arr.lane[k];
-        l->val[s] = MOT_NONE;
-        for (j = 0; j < NSTEPS; j++)
-            any |= l->val[j] != MOT_NONE;
-        if (!any)
-            motion_clear(proj.arr.lane, k);
-        if (!seq.playing)
-            engine_set(r.a, r.b, r.c, proj.sound.v[r.a][r.b][r.c]);
-        mark_dirty();
-        say("P-LOCK CLEARED: ", caps_of(pref_name(r)));
-        return;
-    }
-    if (k < 0 && (k = motion_alloc(proj.arr.lane, seq.ppat[part], part, r.a, r.b, r.c)) < 0) {
-        warn("MOTION FULL", 0);
-        return;
-    }
-    l = &proj.arr.lane[k];
-    cur = l->val[s] != MOT_NONE ? l->val[s] : proj.sound.v[r.a][r.b][r.c];
-    e = d->names || d->max < 24 ? (e > 0 ? 1 : -1) : accel(role, e, d->max);
-    nv = cur + e;
-    nv = nv < 0 ? 0 : nv > d->max ? d->max : nv;
-    l->val[s] = (uint8_t)nv;
-    if (!seq.playing)                                 /* stopped: heard at once, until the step is let go */
-        engine_set(r.a, r.b, r.c, nv);
-    mark_dirty();
-    ui.touched = (int8_t)(role - EN_K1);
-    ui.touch_until = plat_ms() + 900u;
-}
-static void lock_release(void)                        /* the held step let go: stopped, the knobs' own back */
-{
-    int i;
-    if (seq.playing)
-        return;
-    for (i = 0; i < 4; i++) {
-        pref_t r = pg.r[cur_page()][i];
-        if (lockable(r))
-            engine_set(r.a, r.b, r.c, proj.sound.v[r.a][r.b][r.c]);
-    }
-}
-/* probability: SEQ or EDIT, a step held, SELECT sets its chance (5..100 %, a T_PROB lane: motion.h's
- * MOT_NONE = always). Drums: the selected track's step; the 303s and the break: the step */
-static int held_any_step(void)
-{
-    if (!steps_view() || ui.overlay != O_NONE)
-        return -1;
-    if (is_303())
-        return ui.rec ? -1 : ui.held_step;
-    return is_drum() ? ui.hold_step : -1;
-}
-static void prob_turn(int e)
-{
-    int s = held_any_step(), part = ui.part, v = part << 4 | (is_drum() ? ui.sel[part] : 0), k, nv, j, any = 0;
-    char t[24], *q;
-    lane_t *l;
-    if (is_303())
-        ui.step_edited = 1;
-    else
-        ui.hold_used = 1;
-    k = motion_find(proj.arr.lane, seq.ppat[part], part, T_PROB, v, 0);
-    nv = k >= 0 && proj.arr.lane[k].val[s] != MOT_NONE ? proj.arr.lane[k].val[s] : 100;
-    {   /* one line, turned down from 100 %: 95 .. 5 %, then 1:2 2:2 1:3 .. 8:8 */
-        int pos = nv > 100 ? 20 + nv - PROB_COND : (100 - nv) / 5;
-        pos += e > 0 ? -1 : 1;
-        pos = pos < 0 ? 0 : pos > 19 + PROB_NCOND ? 19 + PROB_NCOND : pos;
-        nv = pos < 20 ? 100 - 5 * pos : PROB_COND + pos - 20;
-    }
-    if (nv != 100 && k < 0 && (k = motion_alloc(proj.arr.lane, seq.ppat[part], part, T_PROB, v, 0)) < 0) {
-        warn("MOTION FULL", 0);
-        return;
-    }
-    if (k >= 0) {
-        l = &proj.arr.lane[k];
-        l->val[s] = (uint8_t)(nv != 100 ? nv : MOT_NONE);
-        for (j = 0; j < NSTEPS; j++)
-            any |= l->val[j] != MOT_NONE;
-        if (!any)
-            motion_clear(proj.arr.lane, k);
-    }
-    mark_dirty();
-    q = put_s(put_i(put_s(t, "STEP "), s + 1), ": ");
-    if (nv > 100) {
-        int a, b;
-        prob_cond(nv - PROB_COND, &a, &b);
-        put_i(put_s(put_i(q, a), ":"), b);
-    } else
-        put_s(put_i(q, nv), "%");
-    say(t, 0);
-}
-
-/* the 16 steps on the keys that have values of their own (p-locks, recorded motion) for part's lanes
- * of target t (-1: any), voice v (-1: any) */
-static uint32_t lock_marks(int t, int v, int base)
-{
-    uint32_t m = 0;
-    int k, c;
-    for (k = 0; k < NLANE; k++) {
-        const lane_t *l = &proj.arr.lane[k];
-        if (!l->used || l->part != ui.part || l->pat != seq.ppat[ui.part] || (t >= 0 && l->t != t) ||
-            (v >= 0 && l->v != v))
-            continue;
-        for (c = 0; c < 16; c++)
-            if (base + c < NSTEPS && l->val[base + c] != MOT_NONE)
-                m |= 1u << c;
-    }
-    return m;
-}
-
 static void turn_ref(pref_t r, int e, int knob)
 {
     const x0x_param_t *d = pref_desc(r);
@@ -1790,7 +1604,6 @@ static void drum_step(int white, int down)
                 sp_step(s, 0);
             }
             if (ui.hold_used)
-                lock_release();
             ui.hold_step = -1;
         }
         return;
@@ -2101,8 +1914,6 @@ static void bass_step_key(int white, int down)
         }
         if (ui.step_preview)
             engine_bass_off(b);
-        if (ui.step_edited && lock_step() >= 0)
-            lock_release();
         ui.step_preview = 0;
         ui.held_step = -1;
     }
@@ -2543,7 +2354,7 @@ static void input(void)
     }
     if ((e = enc(EN_SELECT)) != 0) {             /* SELECT: move; with HOME held: tempo */
         if (held_any_step() >= 0 && !(ui.btn & (1u << B_HOME))) {
-            prob_turn(e);                             /* a step held: its chance */
+            /* Per-step probability was removed with Motion. */
         } else if (ui.btn & (1u << B_HOME)) {
             float bpm = seq.clock.bpm + (float)accel(EN_SELECT, e, 200);
             seq.clock.bpm = bpm < 20.0f ? 20.0f : bpm > 275.0f ? 275.0f : bpm;
@@ -2589,10 +2400,6 @@ static void input(void)
     for (i = 0; i < 4; i++) {
         if ((e = enc(EN_K1 + (int)i)) == 0)
             continue;
-        if (lock_step() >= 0) {                         /* EDIT, a step held: its p-lock */
-            lock_turn(pg.r[cur_page()][i], e, EN_K1 + (int)i);
-            continue;
-        }
         if (ui.view == V_SEQ && is_303() && ui.held_step >= 0) {     /* SEQ, a held step's knobs edit it */
             bpart_t *bp = &cur_pat()->bass[bidx()];
             bstep_t *st = &bp->step[ui.held_step];
@@ -3066,8 +2873,7 @@ static void draw_drum(int band)
     const dpart_t *d = &cur_pat()->drum[k];
     int ph = seq.playing ? eng_step[TRK_DRUM + k] : -1;
     uint16_t col = part_col(), on_dim = dim(col, 8);
-    uint32_t lmarks = lock_marks(k == PART_909 ? T_909 : T_808, ui.sel[k], ui.spage * 16) |
-                      lock_marks(T_PROB, k << 4 | ui.sel[k], ui.spage * 16);
+    uint32_t lmarks = 0;
     for (v = 0; v <= NDRUM; v++) {
         int y = v * DROW + 1 - band * BAND_H, sel = v < NDRUM && v == ui.sel[k];
         const char *nm = v < NDRUM ? engine_voice_name(k == PART_909 ? T_909 : T_808, v) : "AC";
@@ -3119,7 +2925,7 @@ static void draw_303(int band)
     const bpart_t *bp = &cur_pat()->bass[b];
     int ph = seq.playing ? eng_step[TRK_BASS0 + b] : -1, lo = 127, hi = 0;
     uint16_t col = part_col();
-    uint32_t lmarks = lock_marks(-1, -1, ui.spage * 16);
+    uint32_t lmarks = 0;
     char t[40], *q = t;
     for (c = 0; c < bp->len && c < NSTEPS; c++)
         if (bstep_gate(&bp->step[c]) != G_REST) {
@@ -3855,7 +3661,6 @@ static uint32_t knobs_sig(void)
     MIXIN(pgi);
     MIXIN(ui.touched);
     MIXIN(ui.held_step);
-    MIXIN(lock_step() + 1);
     MIXIN(proj.set.palette);
     MIXIN(ui.sel[0] | ui.sel[1] << 8);
     MIXIN(seq.ppat[ui.part]);
@@ -3870,8 +3675,6 @@ static uint32_t knobs_sig(void)
         pref_t r = pg.r[pgi][i];
         MIXIN(r.kind | r.a << 8 | r.b << 16 | (uint32_t)r.c << 24);
         MIXIN(pref_get(r));
-        MIXIN(has_motion(r) | (motion_now(r) + 1) << 1);
-        MIXIN(lock_of(r, lock_step()) + 1);
     }
     if (ui.held_step >= 0) {
         const bstep_t *st = &cur_pat()->bass[bidx()].step[ui.held_step];
@@ -3895,10 +3698,7 @@ static void knob_tag(char *t)
 {
     int g = pg.group[cur_page()], dm = drum_mix_page();
     const char *ti = pg.title[cur_page()];
-    if (lock_step() >= 0)
-        put_i(put_s(put_s(t, is_drum() ? engine_voice_name(ui.part == PART_909 ? T_909 : T_808, ui.sel[ui.part])
-                                        : PART_N[ui.part]), " P-LOCK STEP "), lock_step() + 1);
-    else if (ui.view == V_SEQ && is_303() && ui.held_step >= 0)
+    if (ui.view == V_SEQ && is_303() && ui.held_step >= 0)
         put_i(put_s(put_s(t, PART_N[ui.part]), " STEP "), ui.held_step + 1);
     else if (dm >= 0)
         put_s(put_s(put_s(t, ti), ": "), engine_voice_name(dm ? T_808 : T_909, ui.sel[dm]));
@@ -3989,18 +3789,6 @@ static void draw_knobs(void)
             box(i * 60 + 2, 11, 56, 56, dim(col, 4));
         text_c(cx, vc(&FONT_XS, 13, 10), &FONT_XS, caps_of(pref_name(r)), touched ? C_WHITE : C_GRAY);
         val = pref_get(r);
-        if (lock_step() >= 0) {                        /* a held step: its own value (amber mark: locked) */
-            int lv = lock_of(r, lock_step());
-            if (lv >= 0)
-                val = lv;
-            if (lockable(r))
-                dot(i * 60 + 52, 17, 2, lv >= 0 ? C_AMB : C_LINE);
-        } else if (has_motion(r)) {                    /* recorded motion: a mark, and what it plays now */
-            int mv = motion_now(r);
-            dot(i * 60 + 52, 17, 2, mv >= 0 ? C_WHITE : C_DIM);
-            if (mv >= 0)
-                val = mv;
-        }
         if (d->names && d->max < 12) {                 /* a switch: its positions as pips (more: a ring) */
             int n = d->max + 1, k, pw = n > 6 ? 3 : 6, gap = 2, w0 = n * (pw + gap) - gap;
             for (k = 0; k < n; k++)
@@ -4324,11 +4112,6 @@ static void sp_readout(void)
     if (ui.touched < 0 || (int32_t)(ui.touch_until - plat_ms()) <= 0 || ui.overlay != O_NONE)
         return;
     nm = readout_name(&r);
-    if (lock_step() >= 0 && ui.touched < 4) {
-        sp_cat("STEP ");
-        sp_int(lock_step() + 1);
-        sp_cat(" ");
-    }
     sp_cat(nm);
     sp_cat(" ");
     sp_value(r);
@@ -4644,7 +4427,6 @@ void app_restored(void)
     seq.clock.bpm = (float)proj.set.bpm_x10 / 10.0f;
     seq.accent_q7 = proj.set.accent_q7;
     project_apply_io();
-    engine_motion_reset();
     save_wait = 0;
     ui.dirty = 0;
     ui.song_sel = 0;

@@ -948,10 +948,6 @@ void engine_render(int32_t *out_lr, uint32_t n)
     }
 }
 
-void engine_motion_enable(int on) { (void)on; }
-void engine_motion_reset(void) {}
-int engine_motion_part(int target, int voice) { (void)target; (void)voice; return PART_909; }
-int engine_motion_value(int lane) { (void)lane; return -1; }
 
 float engine_gr_db(void) { return mst.gr_view; }
 void engine_master_format(int i, char *buf) { master_format(&mst, i, buf); }
