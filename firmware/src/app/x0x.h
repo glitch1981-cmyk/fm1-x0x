@@ -7,7 +7,6 @@
 #include "engine.h"
 #include "../seq/pattern.h"
 #include "../seq/sequencer.h"
-#include "../seq/motion.h"
 #include "../dsp/fxbus.h"            /* FX_* param indices (the send pages) */
 
 #ifndef X0X_VERSION                     /* a release build passes its own (tools/build.py --release) */
@@ -45,10 +44,9 @@ typedef struct {
     uint8_t mix_ch;                      /* MIX MIDI CH: 0 = its default (1), 1-16, 17 = OFF */
 } settings_t;
 
-/* the song and the motion lanes: one blob, split across OBJ_SONG and OBJ_MOTION */
+/* Global song arrangement. */
 typedef struct {
     song_t song;
-    lane_t lane[NLANE];
 } arrange_t;
 
 typedef struct {
@@ -67,7 +65,7 @@ int project_save_settings(void);         /* the settings alone (proj.set as it i
 void project_apply_io(void);             /* the settings into the sequencer and the engine: MIDI, the output */
 void project_apply_cc(void);             /* CC OUT and MIX MIDI CH into the engine */
 int project_mem_pct(void);
-void project_flash_changed(void);        /* a restore wrote the flash: the next save writes every object */               /* how full the room for patterns, song and motion is, % */
+void project_flash_changed(void);        /* a restore wrote the flash: the next save writes every object */               /* how full the room for patterns and song is, % */
 
 void ui_init(void);
 void ui_frame(void);
