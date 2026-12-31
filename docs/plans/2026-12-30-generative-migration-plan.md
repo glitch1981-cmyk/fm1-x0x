@@ -35,7 +35,7 @@ This document is a migration plan and source-audit record. It does not claim tha
 The `808` branch was created from the fork's `main` at:
 `71ecee94916d5b3b7f498083303d015361fe338d`.
 
-The branch retains the X0X application tree (`engine.c/h`, `ui.c`, `project.c`, sequencer and pattern modules). TB-3PO source, reference assets, UI/runtime hooks, and tests have since been removed. Motion remains in `motion.c/h` and is the next dependency-closure cleanup.
+The branch retains the X0X sound engines and application shell. BRK, TB-3PO, and Motion implementation, UI/runtime hooks, project data, tests, and build references have been removed. Native pattern/song playback and storage remain under active removal.
 
 ## Confirmed source coupling to resolve before deletion
 
@@ -66,8 +66,8 @@ The branch retains the X0X application tree (`engine.c/h`, `ui.c`, `project.c`, 
 - Stage 2 — integrate Grids A/B behind the new event interface; verify deterministic scheduling and drum output.
 - Stage 3 — integrate one Marbles engine with two independent streams to Open303 A/B; verify gate/accent/slide and independent state.
 - Stage 4 — add the generator page under ARP without redesigning existing UI interactions.
-- Stage 5 — remove TB-3PO (completed); remove native sequencer, pattern/song editor, native LENGTH/RATE, and sequencer-specific UI/storage in dependency-closed increments.
-- Stage 6 — remove Motion completely, including UI, storage, audio, command, test, and build references; preserve SEQ only as voice/instrument selection UI. BRK removal is completed.
+- Stage 5 — remove TB-3PO and Motion (completed); remove native sequencer, pattern/song editor, and pattern/song storage in dependency-closed increments.
+- Stage 6 — add Grids/Marbles generator integration and the ARP generator page while preserving SEQ instrument/voice selection. BRK removal is completed.
 - Stage 7 — run host tests, simulator scenarios, target build, memory/pool checks, and hardware validation when the required environment/device is available.
 
 ## Guardrails
@@ -95,21 +95,20 @@ This is a source inventory, not a claim that removal has been implemented.
 
 ### Native sequencer / TB-3PO / Motion coupling (updated status)
 
-- `engine.c` owns `seq_t` and `motion_t`; advances sequencer state in the render path; routes drum/bass/BRK/MIDI/UI callbacks; derives FX BPM from sequencer tempo; and handles MIDI realtime clock/start/continue/stop.
-- `ui.c` uses pattern/song/lane state in navigation, pattern copy/clear, arrangement, undo, performance benchmarking and step pages. The SEQ instrument/voice selector must be separated from these workflows.
-- `project.c` contains versioned pattern/song/motion representation and old-format conversion. Remove obsolete records while retaining current sound/settings persistence.
+- `engine.c` still owns and advances the native `seq_t` pattern runtime in the render path; routes drum/bass/MIDI/UI callbacks; derives FX BPM from the clock service; and handles MIDI realtime transport.
+- `ui.c` still uses pattern/song state for HOME pattern selection, copy/clear, arrangement, undo and performance benchmarking. The SEQ instrument/voice selector is already UI-owned and remains separate from the retired `V_SEQ` page.
+- `project.c` still serializes native pattern/song objects. Motion records and old Motion migrations have been removed; remaining pattern/song records are next to be deleted while retaining sound/settings persistence.
 - TB-3PO was removed from the pattern/sequencer core, UI/runtime, build scripts, reference suite, and generator assets. The final cleanup commits are `86210f6`, `a57e0a0`, `95e3a21`, `833befb`, `7fc7499`, `d2760dc`, `3254821`, `94cad4b`, `b8995ba`, and `fd37505`.
-- Motion remains coupled to UI p-lock/probability lanes, project serialization/migrations, engine callbacks and CC output, sequencer step callbacks, and host tests/build lists. It must be removed as one dependency closure; no partial deletion of `motion.c/h` is safe.
+- Motion dependency closure is removed, including the source module, UI recording/P-lock paths, project storage and host hooks. The obsolete native step controls and LENGTH/RATE pages have also been removed.
 
 ### Safe implementation order refined
 
-1. Define and test master transport independently of pattern/song state, including MIDI realtime clock and FX BPM.
-2. Define generator-to-engine event queues and preserve manual/live drum and bass commands.
-3. Split retained instrument/voice selection state from `seq_t` and pattern/song UI state.
-4. Remove BRK from UI, engine/mixer, command paths, project representation, build, tests, generated assets and web tooling as one dependency-closed change.
-5. Remove TB-3PO and Motion with their pattern/project/UI/test/build references.
-6. Remove native pattern/song runtime and storage while retaining SEQ selector UI and existing sound editing.
-7. Add Grids/Marbles implementations and ARP generator page against the new contracts.
+1. Define and test master transport and generator event interfaces (implemented; clock is still temporarily embedded in `seq_t`).
+2. Preserve generator-to-engine event queues and manual/live drum and bass commands (interface implemented; hardware generators not yet integrated).
+3. Keep retained instrument/voice selection UI-owned (`ui.part` and `seq_context`); do not duplicate it in `seq_t`.
+4. Remove BRK, TB-3PO and Motion dependency closures (completed).
+5. Remove remaining native pattern/song runtime and storage while retaining SEQ selector UI and existing sound editing (in progress).
+6. Add Grids/Marbles implementations and the ARP generator page against the new contracts.
 
 The original audit above records the initial source inventory; subsequent implementation updates below supersede its initial status. No build or test result is claimed by the audit itself.
 
@@ -174,3 +173,12 @@ The audit confirmed direct dependencies in `pattern.h/c`, `sequencer.h/c`, `engi
 - The latest TB-3PO cleanup commit is `fd37505b9c3a928d15346d61956432265e7cff42`. Its host-build workflow run `52967068514` completed successfully.
 - Motion is not yet removed. Its lane data also implements native step p-locks and probability, so removing it requires removing those Native Sequencer features and project serialization together. This is the next dependency-closed task.
 - The successful host build validates the host build path only; it is not a target firmware build or hardware validation.
+
+
+### Native sequencer retirement — UI cleanup update (2026-12-31)
+
+- Removed the retired `V_SEQ` screen enum and its unreachable page/list/screen-reader branches. The physical SEQ button remains mapped to the existing `V_PART` instrument/voice view with `seq_context`; no new selector state was introduced.
+- Removed dead Native Sequencer LENGTH/RATE/DIRECTION/TRANSPOSE parameter IDs, descriptors, value accessors, readout labels and display formatting. These controls had already been removed from the visible page set.
+- The Native pattern/song runtime and pattern selection on HOME/SONG are not yet removed. `seq_t`, `pattern_t`, project pattern/song objects and their UI workflows remain the next dependency-closure target.
+- Commit: `0304a9ef4fe8944a28770fc9b725e0be1d341f85` (`refactor: remove retired native sequencer UI scaffolding`). GitHub Actions host-build run `53008003516` completed successfully.
+- Host build validates this cleanup in the host environment only; target firmware build and hardware validation remain outstanding.
