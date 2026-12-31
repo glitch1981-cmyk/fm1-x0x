@@ -25,7 +25,7 @@ int main(void)
     assert(generator_event_frames_until(&q, 90u, 64u) == 10u);
     assert(generator_event_frames_until(&q, 100u, 64u) == 0u);
     assert(generator_event_frames_until(&q, 110u, 64u) == 0u);
-    assert(generator_event_frames_until(&q, 110u, 8u) == 8u);
+    assert(generator_event_frames_until(&q, 90u, 8u) == 8u);
     for (i = 0; i < GENERATOR_EVENT_CAPACITY; i++) {
         assert(generator_event_pop(&q, &out));
         assert(out.frame == 100u + i * 24u && out.note == 36u + i);
