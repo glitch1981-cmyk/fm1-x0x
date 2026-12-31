@@ -395,7 +395,7 @@ void project_apply_io(void)
 {
     static const uint8_t DEF[NPARTS] = {9, 10, 1, 2};   /* 909 10, 808 11, 303s 2 / 3 */
     int p;
-    seq.clock.send_midi_clock = proj.set.clk_out;
+    master_clock.send_midi_clock = proj.set.clk_out;
     seq.send_notes = proj.set.notes_out;
     for (p = 0; p < NPARTS; p++) {
         int v = proj.set.midi_ch[p];
@@ -418,9 +418,9 @@ int project_save(void)
     int p;
     for (p = 0; p < NPARTS; p++)
         proj.set.midi_ch[p] = (uint8_t)(seq.ch[p] == SEQ_CH_OFF ? 17 : seq.ch[p] + 1);
-    proj.set.bpm_x10 = (uint16_t)(seq.clock.bpm * 10.0f + 0.5f);
+    proj.set.bpm_x10 = (uint16_t)(master_clock.bpm * 10.0f + 0.5f);
     proj.set.accent_q7 = seq.accent_q7;
-    proj.set.clk_out = seq.clock.send_midi_clock;
+    proj.set.clk_out = master_clock.send_midi_clock;
     proj.set.notes_out = seq.send_notes;
     if (save_obj(OBJ_SET, &proj.set, sizeof proj.set))
         return -1;

@@ -122,11 +122,11 @@ typedef struct {
                                        * the part mutes, which the song and HOME set as a whole */
     volatile uint8_t accent_q7;       /* drum velocity of a non-accented hit, of 127 */
     seq_track_t t[NTRACKS];           /* TRK_DRUM, TRK_BASS0.. */
-    master_clock_t clock;             /* independent master tempo and external sync service */
+    master_clock_t *clock;            /* externally owned master tempo and sync service */
     uint8_t bass_notes_out[NBASS];    /* note echoed on MIDI, for the note off */
 } seq_t;
 
-void seq_init(seq_t *s, pattern_t *patterns);
+void seq_init(seq_t *s, pattern_t *patterns, master_clock_t *clock);
 uint32_t seq_until_event(seq_t *s, uint32_t n);
 void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o);
 

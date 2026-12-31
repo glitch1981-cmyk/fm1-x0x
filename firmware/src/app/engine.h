@@ -35,7 +35,8 @@ typedef struct {
     uint8_t v[NTARGETS][NVOICES_MAX][NPARAMS_MAX];
 } sound_t;
 
-extern seq_t seq;                      /* the sequencer (its pattern pointer is the project's) */
+extern seq_t seq;                      /* native sequencer runtime (being retired) */
+extern master_clock_t master_clock;    /* global transport/timebase, independent of sequencer state */
 /* render stages (the PERF screen): 909, 808, 303 A, 303 B, FX, MASTER, SEQ */
 enum { PR_909, PR_808, PR_303A, PR_303B, PR_FX, PR_MST, PR_SEQ, ENG_PROF_N };
 extern volatile uint32_t eng_prof[ENG_PROF_N], eng_prof_frames;

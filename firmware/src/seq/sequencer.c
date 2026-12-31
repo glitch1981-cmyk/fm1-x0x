@@ -10,7 +10,7 @@ static const uint8_t GM_DRUM[NKIT][NDRUM] = {
     {36, 38, 41, 45, 50, 37, 39, 56, 49, 46, 42},   /* 808: BD SD LT MT HT RS CP CB CY OH CH */
 };
 
-void seq_init(seq_t *s, pattern_t *patterns)
+void seq_init(seq_t *s, pattern_t *patterns, master_clock_t *clock)
 {
     uint32_t i;
     uint8_t *p = (uint8_t *)s;
@@ -19,7 +19,8 @@ void seq_init(seq_t *s, pattern_t *patterns)
     s->pat = patterns;
     for (i = 0; i < NTRACKS; i++)
         s->pcue[i] = 0xFF;
-    clock_init(&s->clock);
+    s->clock = clock;
+    clock_init(s->clock);
     s->accent_q7 = 88;                /* a 909 non-accented hit sits ~3 dB under an accent */
     {
         static const uint8_t CH[NTRACKS] = {9, 10, 1, 2};   /* 909 10, 808 11, 303s 2 / 3 */
@@ -33,12 +34,12 @@ void seq_init(seq_t *s, pattern_t *patterns)
     }
 }
 
-float seq_tempo(const seq_t *s) { return clock_tempo(&s->clock); }
+float seq_tempo(const seq_t *s) { return clock_tempo(s->clock); }
 /* An external clock's tempo, tick by tick, wanders with the clock's jitter (USB MIDI's especially), and a delay whose
  * time followed it bent its echoes' pitch (fm1-x0x#51). The effects take it measured over whole beats (24 clocks: the
  * jitter of the two ends only), moved only when a beat is more than 0.4 % off: a steady clock leaves it alone, a
  * tempo change reaches it within a beat */
-float seq_tempo_steady(const seq_t *s) { return clock_tempo_steady(&s->clock); }
+float seq_tempo_steady(const seq_t *s) { return clock_tempo_steady(s->clock); }
 
 uint32_t seq_step_q8(const seq_t *s, int rate)
 {
@@ -382,7 +383,7 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
         tr->to_next = s->clock.external ? NEVER : tr->swing_delay;
         tr->ext_ticks = (uint8_t)(TICKS_PER_STEP[rate] - 1);   /* the first clock is the downbeat */
     }
-    clock_midi_reset(&s->clock);
+    clock_midi_reset(s->clock);
     s->playing = 1;
     if (!s->clock.external && s->clock.send_midi_clock)
         midi(o, from_top ? 0xFA : 0xFB, 0, 0);
@@ -481,9 +482,9 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
 static void ext_ticks(seq_t *s)
 {
     int t;
-    uint32_t n = clock_take_ticks(&s->clock);
+    uint32_t n = clock_take_ticks(s->clock);
     for (; n; n--) {
-        clock_consume_tick(&s->clock);
+        clock_consume_tick(s->clock);
         if (!s->playing)
             continue;
         for (t = 0; t < NTRACKS; t++) {
@@ -516,7 +517,7 @@ uint32_t seq_until_event(seq_t *s, uint32_t n)
         if (s->t[t].to_off && (e = s->t[t].to_off >> 8) < m)
             m = e;
     }
-    if (!s->clock.external && s->clock.send_midi_clock && (e = clock_midi_until(&s->clock) >> 8) < m)
+    if (!s->clock.external && s->clock.send_midi_clock && (e = clock_midi_until(s->clock) >> 8) < m)
         m = e;
     return m ? m : 1;
 }
@@ -525,7 +526,7 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
 {
     int t, guard;
     uint32_t dq = k << 8;
-    if (clock_advance(&s->clock, k)) {
+    if (clock_advance(s->clock, k)) {
         for (t = 0; t < NTRACKS; t++)
             if (s->playing && s->t[t].to_next == NEVER) {
                 s->t[t].to_next = 0;
@@ -533,7 +534,7 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
             }
     }
     {
-        uint8_t requests = clock_take_transport(&s->clock);
+        uint8_t requests = clock_take_transport(s->clock);
         if (requests & 2u) {
             if (s->playing)
                 do_stop(s, o);
@@ -549,7 +550,7 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
         ext_ticks(s);
     if (!s->playing) {
         if (!s->clock.external)
-            clock_midi_reset(&s->clock);
+            clock_midi_reset(s->clock);
         for (t = 0; t < NTRACKS; t++)                /* stopped: a cue takes effect at once */
             if (s->pcue[t] < NPAT) {
                 s->ppat[t] = s->pcue[t];
@@ -565,7 +566,7 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
             tr->to_off = tr->to_off > dq ? tr->to_off - dq : 1;   /* 1: due, still "set" */
     }
     if (!s->clock.external && s->clock.send_midi_clock)
-        clock_midi_advance(&s->clock, dq);
+        clock_midi_advance(s->clock, dq);
     /* fire what is due; the drum part first, since its wrap may switch the pattern */
     for (guard = 0; guard < 8; guard++) {
         int fired = 0;
@@ -585,22 +586,22 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
         if (!fired)
             break;
     }
-    if (!s->clock.external && s->clock.send_midi_clock && clock_midi_until(&s->clock) < 256u) {
+    if (!s->clock.external && s->clock.send_midi_clock && clock_midi_until(s->clock) < 256u) {
         midi(o, 0xF8, 0, 0);
-        clock_midi_sent(&s->clock, seq_step_q8(s, RATE_16) / 6u);           /* 24 ppqn */
+        clock_midi_sent(s->clock, seq_step_q8(s, RATE_16) / 6u);           /* 24 ppqn */
     }
 }
 
-void seq_start(seq_t *s) { clock_request_start(&s->clock); }
+void seq_start(seq_t *s) { clock_request_start(s->clock); }
 void seq_stop(seq_t *s)
 {
     /* Cancel older requests when Stop arrives, not newer Start/Continue
      * requests when this Stop is processed at the next audio update. */
-    clock_request_stop(&s->clock);
+    clock_request_stop(s->clock);
 }
-void seq_continue(seq_t *s) { clock_request_continue(&s->clock); }
-void seq_sync(seq_t *s) { clock_request_sync(&s->clock); }
-void seq_ext_clock(seq_t *s) { clock_external_tick(&s->clock); }
+void seq_continue(seq_t *s) { clock_request_continue(s->clock); }
+void seq_sync(seq_t *s) { clock_request_sync(s->clock); }
+void seq_ext_clock(seq_t *s) { clock_external_tick(s->clock); }
 void seq_cue(seq_t *s, int p)
 {
     int t;

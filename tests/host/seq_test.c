@@ -27,6 +27,7 @@ static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2) { (void)x; log_e
 static const seq_sink_t SINK = {s_drum, s_on, s_off, s_midi, 0, 0};
 
 static seq_t S;
+static master_clock_t master_clock;
 static pattern_t P[NPAT];
 
 /* render like the engine: block of 256, split at events */
@@ -50,7 +51,7 @@ static void reset(void)
     int i;
     for (i = 0; i < NPAT; i++)
         pattern_init(&P[i], 0x100 + i, 0x200 + i);
-    seq_init(&S, P);
+    seq_init(&S, P, &master_clock);
     S.send_clock = 0;
     nev = 0;
     now = 0;

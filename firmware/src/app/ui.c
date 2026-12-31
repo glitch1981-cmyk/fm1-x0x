@@ -289,9 +289,9 @@ static int pref_get(pref_t r)
     switch (r.kind) {
     case R_ENG: return proj.sound.v[r.a][r.b][r.c];
     case R_SWING: return pat_of(PART_909)->swing;
-    case R_TEMPO: return (int)(seq.clock.bpm + 0.5f) - 20;
+    case R_TEMPO: return (int)(master_clock.bpm + 0.5f) - 20;
     case R_ACCENT: return seq.accent_q7;
-    case R_CLKOUT: return seq.clock.send_midi_clock;
+    case R_CLKOUT: return master_clock.send_midi_clock;
     case R_NOTEOUT: return seq.send_notes;
     case R_PALETTE: return proj.set.palette;
     case R_KEYLED: return proj.set.keyled;
@@ -337,9 +337,9 @@ static void pref_set(pref_t r, int v)
             master_djf_pots(v, &proj.sound.v[T_MST][0][MST_MODE], &proj.sound.v[T_MST][0][MST_CUTOFF]);
         break;
     case R_SWING: pat_of(PART_909)->swing = (uint8_t)v; break;
-    case R_TEMPO: seq.clock.bpm = (float)(v + 20); break;
+    case R_TEMPO: master_clock.bpm = (float)(v + 20); break;
     case R_ACCENT: seq.accent_q7 = (uint8_t)v; break;
-    case R_CLKOUT: seq.clock.send_midi_clock = (uint8_t)v; break;
+    case R_CLKOUT: master_clock.send_midi_clock = (uint8_t)v; break;
     case R_NOTEOUT: seq.send_notes = (uint8_t)v; break;
     case R_PALETTE: proj.set.palette = (uint8_t)v; palette_set((uint32_t)v); break;
     case R_KEYLED: proj.set.keyled = (uint8_t)v; break;
@@ -1131,7 +1131,7 @@ static uint8_t save_hold;              /* a backup over USB is reading the flash
 static void save_project(void)
 {
     int rc;
-    if (seq.playing || clock_stop_pending(&seq.clock) || save_hold) {
+    if (seq.playing || clock_stop_pending(&master_clock) || save_hold) {
         save_wait = 1;
         say(save_hold ? "SAVES AFTER THE BACKUP" : "SAVES WHEN STOPPED", 0);
         return;
@@ -1245,7 +1245,7 @@ static void perf_restore(void)
     seq.mute = perf.mute;
     seq.song_on = perf.song_on;
     seq_chain(&seq, perf.ca, perf.cb);
-    seq.clock.bpm = perf.bpm;
+    master_clock.bpm = perf.bpm;
     engine_apply_sound(&proj.sound);
     engine_guard_enable(1);
 }
@@ -1262,7 +1262,7 @@ static void perf_test_start(void)
     perf.song_on = seq.song_on;
     perf.ca = seq.chain_a;
     perf.cb = seq.chain_b;
-    perf.bpm = seq.clock.bpm;
+    perf.bpm = master_clock.bpm;
     perf_build();
     if (seq.playing)
         seq_stop(&seq);
@@ -1289,7 +1289,7 @@ static void perf_test_tick(void)
         return;
     switch (perf.phase) {
     case 0:                                           /* stopped: swap in the test's patterns and sound */
-        if (seq.playing || clock_stop_pending(&seq.clock))              /* (a pending stop would cancel the start below) */
+        if (seq.playing || clock_stop_pending(&master_clock))              /* (a pending stop would cancel the start below) */
             return;
         for (p = 0; p < NPARTS; p++) {
             seq.ppat[p] = 0;
@@ -1299,7 +1299,7 @@ static void perf_test_tick(void)
         seq.mute = 0;
         seq.song_on = 0;
         seq_chain(&seq, 0, 0);
-        seq.clock.bpm = 125.0f;
+        master_clock.bpm = 125.0f;
         engine_sound_defaults(&perf_snd);
         engine_apply_sound(&perf_snd);
         engine_guard_enable(0);
@@ -1343,7 +1343,7 @@ static void perf_test_tick(void)
         }
         break;
     default:                                          /* put everything back once stopped */
-        if (seq.playing || clock_stop_pending(&seq.clock))
+        if (seq.playing || clock_stop_pending(&master_clock))
             return;
         perf_restore();
         perf.phase = 4;
@@ -2054,7 +2054,7 @@ static void tap_tempo(void)
     static uint8_t n;
     uint32_t now = plat_ms();
     int i;
-    if (seq.clock.external) {
+    if (master_clock.external) {
         warn("TEMPO: FOLLOWING MIDI CLOCK", 0);
         return;
     }
@@ -2075,7 +2075,7 @@ static void tap_tempo(void)
     if (now > t[0]) {
         float bpm = 60000.0f * (float)(n - 1) / (float)(now - t[0]);
         bpm = bpm < 20.0f ? 20.0f : bpm > 275.0f ? 275.0f : bpm;
-        seq.clock.bpm = (float)(int)(bpm + 0.5f);
+        master_clock.bpm = (float)(int)(bpm + 0.5f);
         mark_dirty();
     }
 }
@@ -2131,8 +2131,8 @@ static void input(void)
     }
     if ((e = enc(EN_SELECT)) != 0) {             /* SELECT: move; with HOME held: tempo */
         if (ui.btn & (1u << B_HOME)) {
-            float bpm = seq.clock.bpm + (float)accel(EN_SELECT, e, 200);
-            seq.clock.bpm = bpm < 20.0f ? 20.0f : bpm > 275.0f ? 275.0f : bpm;
+            float bpm = master_clock.bpm + (float)accel(EN_SELECT, e, 200);
+            master_clock.bpm = bpm < 20.0f ? 20.0f : bpm > 275.0f ? 275.0f : bpm;
             ui.btn_used |= 1u << B_HOME;
             ui.touched = 4;
             ui.touch_until = plat_ms() + 900u;
@@ -2603,14 +2603,14 @@ static void draw_header(void)
         static float avg;
         static int shown;
         float t = seq_tempo(&seq);
-        if (!seq.clock.external || avg < 1.0f)
+        if (!master_clock.external || avg < 1.0f)
             avg = t;
         avg += (t - avg) * 0.03f;
-        if (!seq.clock.external || fm_fabsf(avg - (float)shown) > 0.6f)
+        if (!master_clock.external || fm_fabsf(avg - (float)shown) > 0.6f)
             shown = (int)(avg + 0.5f);
         put_i(b, shown);
     }
-    text_r(212, vc(&FONT_S, 1, 17), &FONT_S, b, seq.clock.external ? C_AMB : C_HI);
+    text_r(212, vc(&FONT_S, 1, 17), &FONT_S, b, master_clock.external ? C_AMB : C_HI);
     if (seq.playing)
         play_icon(217, 4, (eng_step[TRK_DRUM] & 3) == 0 ? C_WHITE : C_HI);
     if (ui.rec)
@@ -4110,11 +4110,11 @@ static void autosave(void)
     uint32_t now = plat_ms();
     if (save_hold)
         return;
-    if (save_wait && !seq.playing && !clock_stop_pending(&seq.clock)) { /* SAVE pressed while playing: now */
+    if (save_wait && !seq.playing && !clock_stop_pending(&master_clock)) { /* SAVE pressed while playing: now */
         save_project();
         return;
     }
-    if (!ui.dirty || (proj.set.autosave_off && !ui.last_autosave) || seq.playing || clock_stop_pending(&seq.clock) || ui.rec || perf_testing() ||
+    if (!ui.dirty || (proj.set.autosave_off && !ui.last_autosave) || seq.playing || clock_stop_pending(&master_clock) || ui.rec || perf_testing() ||
         ui.overlay == O_ASK || now - ui.act_t < AUTOSAVE_QUIET || (ui.saved_t && now - ui.saved_t < AUTOSAVE_GAP))
         return;
     ui.saved_t = now;
@@ -4167,7 +4167,7 @@ void ui_warn(const char *a, const char *b) { warn(a, b); }
  * whether it worked */
 void ui_flush(void)
 {
-    if (!seq.playing && !clock_stop_pending(&seq.clock) && ui.dirty && project_save() == 0) {
+    if (!seq.playing && !clock_stop_pending(&master_clock) && ui.dirty && project_save() == 0) {
         ui.dirty = 0;
         save_wait = 0;
     }
@@ -4188,7 +4188,7 @@ void app_restored(void)
     if (project_load() != 0)
         project_defaults();                      /* (as at power-on: a project that does not load whole) */
     engine_apply_sound(&proj.sound);
-    seq.clock.bpm = (float)proj.set.bpm_x10 / 10.0f;
+    master_clock.bpm = (float)proj.set.bpm_x10 / 10.0f;
     seq.accent_q7 = proj.set.accent_q7;
     project_apply_io();
     save_wait = 0;
