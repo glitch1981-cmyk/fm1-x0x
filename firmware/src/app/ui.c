@@ -3559,12 +3559,7 @@ static void draw_knobs(void)
         }
     }
     draw_footer();
-    if (ui.view == V_SEQ && is_303() && ui.held_step >= 0) {     /* SEQ: the held step's own knobs */
-        static const char *const SN[4] = {"NOTE", "GATE", "ACCENT", "SLIDE"};
-        static const char *const G[3] = {"REST", "NOTE", "TIE"};
-        const bpart_t *bp = &cur_pat()->bass[bidx()];
-        const bstep_t *st = &bp->step[ui.held_step];
-        for (i = 0; i < 4; i++) {
+    for (i = 0; i < 4; i++) {
             char v[12];
             int cx = i * 60 + 30;
             if (i)
