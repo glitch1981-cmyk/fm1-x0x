@@ -182,3 +182,12 @@ The audit confirmed direct dependencies in `pattern.h/c`, `sequencer.h/c`, `engi
 - The Native pattern/song runtime and pattern selection on HOME/SONG are not yet removed. `seq_t`, `pattern_t`, project pattern/song objects and their UI workflows remain the next dependency-closure target.
 - Commit: `0304a9ef4fe8944a28770fc9b725e0be1d341f85` (`refactor: remove retired native sequencer UI scaffolding`). GitHub Actions host-build run `53008003516` completed successfully.
 - Host build validates this cleanup in the host environment only; target firmware build and hardware validation remain outstanding.
+
+
+### Master Clock application ownership — 2026-12-31
+
+- Application-level transport entry points now address `master_clock` directly: MIDI realtime F8/FA/FB/FC in `engine.c`, UI Start/Stop/Sync and tempo display in `ui.c`, and the OTA shutdown Stop request in `main_fm1.c`.
+- FX delay tempo now reads `clock_tempo_steady(&master_clock)` directly. The application no longer calls the legacy sequencer wrappers `seq_start/stop/continue/sync/ext_clock/tempo/tempo_steady`.
+- The legacy sequencer still consumes the Master Clock service internally through its clock pointer while its pattern runtime remains active. This commit does not claim Native Sequencer removal.
+- Commit: `f262d134e4a000a820a07f944a30abb51b258099` (`refactor: route app transport through master clock`). GitHub Actions host-build passed: https://github.com/glitch1981-cmyk/fm1-x0x/actions/runs/53038314546.
+- Target firmware build and hardware timing remain unverified.
