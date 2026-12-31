@@ -885,7 +885,24 @@ __attribute__((noinline)) static void scale_glide(float *buf, glide_t *g, uint32
     g->cur = c;
 }
 
-, from its render (L, R, voice sends; mono, its kit send) */
+/* a drum machine's mix, from its render (L, R, voice sends; mono, its kit send) */
+/* The second core renders the 808; the first core mixes it afterwards. */
+static uint8_t d808_was_active;
+static void core2_job(uint32_t arg)
+{
+    uint32_t n = arg & 0xFFu ? arg & 0xFFu : 256u, i, timed = !(arg & 0x100u);
+    uint32_t pt = timed ? plat_cycles() : 0;
+    d808_was_active = (uint8_t)drum808_active(&d808);
+    if (d808_was_active) {
+        for (i = 0; i < n; i++)
+            t0[i] = t1[i] = t2[i] = tr[i] = 0.0f;
+        drum808_render_st(&d808, t0, tr, t1, t2, (int)n);
+    } else
+        drum808_pan_settle(&d808);
+    if (timed)
+        PROF_ADD(PR_808, pt);
+}
+
 __attribute__((noinline)) static void kit_sends(int b, const float *m, uint32_t n)
 {
     add_glide(rev, m, &mix_glide[b][GL_REV], n);
@@ -894,8 +911,7 @@ __attribute__((noinline)) static void kit_sends(int b, const float *m, uint32_t 
 }
 
 /* one stretch: the 909 (into the mix, in place) and the 303s here while the second core renders the
- * 808 and the break; then those are mixed in, in the order one core always used (909, 808, 303 A,
- * 303 B, break): the same sums either way */
+ * 808; then those are mixed in, in the order one core always used (909, 808, 303 A, 303 B). */
 static void render_sub(float *out_l, float *out_r, uint32_t n)
 {
     float *bb[NBASS] = {out_l, out_r};
