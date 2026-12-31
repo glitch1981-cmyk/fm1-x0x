@@ -1769,140 +1769,7 @@ static int bass_note_len(const bpart_t *bp, int s)
     return n;
 }
 
-/* a step held, another pressed after it: the note lasts up to and including that one (TIEs in
- * between, the TIEs after it rests). Pressing its current last step again: back to one step. Only
- * forward, within the pattern. */
-static void bass_tie_to(bpart_t *bp, int from, int to)
-{
-    int len = bp->len ? bp->len : 16, s, n;
-    if (to <= from || to >= len || bstep_gate(&bp->step[from]) == G_REST)
-        return;
-    n = bass_note_len(bp, from);
-    if (from + n - 1 == to)                           /* already ends there: one step */
-        to = from;
-    for (s = from + 1; s <= to; s++)
-        bp->step[s].flags = G_TIE;
-    for (; s < len && bstep_gate(&bp->step[s]) == G_TIE; s++)
-        bp->step[s].flags = G_REST;
-    ui.step_edited = 1;                               /* (releasing the held step keeps it) */
-    mark_dirty();
-    {
-        char t[16];
-        put_i(put_s(t, "LENGTH "), bass_note_len(bp, from));
-        say(t, 0);
-    }
-}
-
-/* the held step's GATE knob walks REST, NOTE, a note 2, 3, ... steps long, TIE, and wraps.
- * State k: 0 REST, 1 NOTE, 2 and up a note k steps long, BASS_GS_TIE a tie. A length that would reach the
- * next note instead ties up to the step before it and sets SLIDE there, so it glides into that note
- * (the last length offered; a lower one clears that slide). Lengths stop at the pattern's end; TIE is
- * offered only after a step that sounds (a NOTE or a TIE) to tie to. */
-#define BASS_GS_TIE 1000                              /* above any length */
-
-/* steps from s to the next NOTE after it, or a large number when none is left in the pattern */
-static int bass_next_note(const bpart_t *bp, int s)
-{
-    int len = bp->len ? bp->len : 16, d;
-    for (d = 1; s + d < len; d++)
-        if (bstep_gate(&bp->step[s + d]) == G_NOTE)
-            return d;
-    return 99;
-}
-
-/* the note at s, a NOTE, slides into the next note at its tail's end */
-static int bass_slides_on(const bpart_t *bp, int s)
-{
-    int n = bass_note_len(bp, s);
-    return bass_next_note(bp, s) == n && (bp->step[s + n - 1].flags & BS_SLIDE);
-}
-
-/* the states step s may take, in knob order; returns how many */
-static int bass_gate_states(const bpart_t *bp, int s, int *k)
-{
-    int len = bp->len ? bp->len : 16, m = 0, n, d = bass_next_note(bp, s);
-    k[m++] = 0;
-    k[m++] = 1;
-    for (n = 2; n <= d + 1 && (n <= d ? s + n - 1 < len : 1); n++)
-        k[m++] = n;                                   /* n == d + 1: the slide into the next note */
-    if (s > 0 && bstep_gate(&bp->step[s - 1]) != G_REST)
-        k[m++] = BASS_GS_TIE;
-    return m;
-}
-
-static int bass_gate_state(const bpart_t *bp, int s)
-{
-    int g = bstep_gate(&bp->step[s]);
-    if (g == G_TIE)
-        return BASS_GS_TIE;
-    if (g == G_REST)
-        return 0;
-    return bass_note_len(bp, s) + bass_slides_on(bp, s);
-}
-
-static void bass_set_gate_state(bpart_t *bp, int s, int k)
-{
-    int len = bp->len ? bp->len : 16, i, n = k >= 2 && k != BASS_GS_TIE ? k : 1, d;
-    bstep_t *st = &bp->step[s];
-    if (bstep_gate(st) == G_NOTE && bass_slides_on(bp, s))      /* its old slide into the next note */
-        bp->step[s + bass_note_len(bp, s) - 1].flags &= (uint8_t)~BS_SLIDE;
-    for (i = s + 1; i < len && bstep_gate(&bp->step[i]) == G_TIE; i++)   /* its old tail: rests */
-        bp->step[i].flags = G_REST;
-    st->flags = (uint8_t)((st->flags & ~BS_GATE_MASK) | (k == BASS_GS_TIE ? G_TIE : k == 0 ? G_REST : G_NOTE));
-    d = bass_next_note(bp, s);
-    for (i = 1; i < n && i < d && s + i < len; i++)
-        bp->step[s + i].flags = G_TIE;
-    if (n > d)                                        /* reaches the next note: glide into it */
-        bp->step[s + d - 1].flags |= BS_SLIDE;
-}
-
-/* the GATE knob turned by e on step s */
-static void bass_gate_turn(bpart_t *bp, int s, int e)
-{
-    int k[NSTEPS + 3], m =bass_gate_states(bp, s, k), cur = bass_gate_state(bp, s), j = 0, i;
-    for (i = 0; i < m; i++)                           /* its place in the list, or the last one below it */
-        if (k[i] <= cur)
-            j = i;
-    bass_set_gate_state(bp, s, k[(j + (e > 0 ? 1 : m - 1)) % m]);
-}
-
 /* an edit sounds as the drum keys do (KEY SOUND): while stopped or recording, or always */
-static int key_sounds(void) { return proj.set.keysound || !seq.playing || ui.rec; }
-static void bass_step_key(int white, int down)
-{
-    int b = bidx(), s = ui.spage * 16 + white;
-    bpart_t *bp = &cur_pat()->bass[b];
-    if (s >= NSTEPS)
-        return;
-    if (down && ui.view == V_SEQ && ui.held_step >= 0 && ui.held_step != s) {   /* a later step: the note's length */
-        bass_tie_to(bp, ui.held_step, s);
-        return;
-    }
-    if (down) {                                       /* an empty step is on at once: hold it to edit it */
-        ui.held_step = (int8_t)s;
-        ui.step_edited = 0;
-        ui.step_created = bstep_gate(&bp->step[s]) == G_REST;
-        if (ui.step_created) {
-            bp->step[s].flags = G_NOTE;
-            mark_dirty();
-            sp_step(s, 0);
-        }
-        ui.step_preview = key_sounds();               /* as the drum keys */
-        if (ui.step_preview)
-            engine_bass_on(b, bp->step[s].note + bp->transpose - 24, (bp->step[s].flags & BS_ACCENT) != 0, 0);
-    } else if (ui.held_step == s) {
-        if (!ui.step_created && !ui.step_edited && key_tap_ms < STEP_TAP_MS) {   /* a tap takes it off */
-            bp->step[s].flags = G_REST;
-            mark_dirty();
-            sp_step(s, 0);
-        }
-        if (ui.step_preview)
-            engine_bass_off(b);
-        ui.step_preview = 0;
-        ui.held_step = -1;
-    }
-}
-
 static int all_on(int w)                               /* every part plays pattern w */
 {
     int p;
@@ -1916,24 +1783,6 @@ static const uint32_t MUTE_MASK[NPARTS] = {(1u << NDRUM) - 1u, ((1u << NDRUM) - 
 static int part_muted(int p) { return (seq.mute & MUTE_MASK[p]) == MUTE_MASK[p]; }
 
 static int perf_testing(void) { return perf.test >= 0 && perf.phase != 4; }
-
-/* the held 303 step's note, moved by `by` semitones (KNOB 1: one; OCT: twelve); a rest or a tie
- * becomes a note of its own */
-static void held_note_by(int by)
-{
-    bpart_t *bp = &cur_pat()->bass[bidx()];
-    bstep_t *st = &bp->step[ui.held_step];
-    int n = held_note_of(bp, ui.held_step) + by;
-    st->note = (uint8_t)(n < 12 ? 12 : n > 108 ? 108 : n);
-    if (bstep_gate(st) != G_NOTE)
-        st->flags = (uint8_t)((st->flags & ~BS_GATE_MASK) | G_NOTE);
-    ui.step_edited = 1;
-    mark_dirty();
-    if (key_sounds()) {                                /* as the drum keys: playing, the line is heard */
-        engine_bass_on(bidx(), st->note + bp->transpose - 24, 0, 1);
-        ui.step_preview = 1;
-    }
-}
 
 static void mute_part(int p)                         /* a whole part on / off (HOME, MIX's PARTS) */
 {
@@ -2050,13 +1899,10 @@ static void key_event(int k, int down)
     if (is_drum()) {
         if (bl >= 0)
             drum_key(bl, down);
-        else if (w >= 0)
-            drum_step(w, down);
+        /* White keys no longer edit native pattern steps. */
     } else if (is_303()) {
         if (kbd_on())                                  /* REC: the keys play and write notes; FREE PLAY: play */
             bass_kbd(k, down);
-        else if (w >= 0)
-            bass_step_key(w, down);
     }
 }
 
@@ -2216,8 +2062,6 @@ static void button_tap(int b)
             ui.pbank = (uint8_t)up;
             say(up ? "COPY TO P17-32" : "COPY TO P1-16", 0);
             ui.help = 0;
-        } else if (steps_view() && is_303() && !ui.rec && ui.held_step >= 0) {   /* a held step: its octave */
-            held_note_by(up ? 12 : -12);
         } else if (kbd_on() && steps_view()) {        /* the keyboard's octave */
             if (ui.btn & (1u << B_LFO)) {                 /* LFO + OCT: a tie; ENV + OCT: a rest */
                 ui.btn_used |= 1u << B_LFO;
@@ -2382,22 +2226,6 @@ static void input(void)
     for (i = 0; i < 4; i++) {
         if ((e = enc(EN_K1 + (int)i)) == 0)
             continue;
-        if (ui.view == V_SEQ && is_303() && ui.held_step >= 0) {     /* SEQ, a held step's knobs edit it */
-            bpart_t *bp = &cur_pat()->bass[bidx()];
-            bstep_t *st = &bp->step[ui.held_step];
-            ui.step_edited = 1;
-            mark_dirty();
-            if (i == 0) {
-                held_note_by(e);
-            } else if (i == 1) {
-                bass_gate_turn(bp, ui.held_step, e);
-            } else if (i == 2) {
-                st->flags ^= BS_ACCENT;
-            } else {
-                st->flags ^= BS_SLIDE;
-            }
-            continue;
-        }
         if (ui.btn & (1u << B_ENV)) {                   /* ENV + knob: back to its power-on value (#19) */
             pref_t r = pg.r[cur_page()][i];
             const x0x_param_t *d = pref_desc(r);
