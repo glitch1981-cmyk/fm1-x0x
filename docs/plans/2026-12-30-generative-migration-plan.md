@@ -147,3 +147,17 @@ Validation:
 - Project I/O and the host simulator now reference the clock service fields instead of removed `seq_t` fields.
 - The host build workflow installs Pillow and builds the complete host simulator. GitHub Actions run `52923585269` for commit `365f1a18a8f8e95f0c75093f5ff9621d331273d5` completed successfully.
 - The successful host build confirms the integrated engine compiles in the host environment. It does not confirm target-toolchain lock-free atomics or hardware real-time behavior; those remain open validation items.
+
+
+### BRK removal — dependency-closure audit
+
+The BRK subsystem is not isolated to the DSP player. Removal must be performed as one compile-safe dependency closure, in this order:
+
+1. **Sequencer and pattern model:** remove the fifth track, BRK mute bit, BRK sink callbacks, fixed 16th-step scheduling branch, `brkpart_t`, loop-slot and per-step slice state. Keep four parts (909, 808, 303 A, 303 B) and their independent timing.
+2. **Engine and mixer:** remove `breaks_t`, BRK command and live-key paths, BRK parameter target, BRK MIDI channel/CC role, BRK DSP render and mix/send path, BRK meter/profiling stage, loop-bank APIs and generated bank include. Re-index the four retained mixer parts without changing their sound or controls.
+3. **UI:** remove BRK selector/part labels, pages, step/slice keyboard behavior, waveform and slice display, mixer row, mute mapping, song/pattern rows and undo handling. Keep existing SEQ instrument/voice selection behavior for the four retained instruments.
+4. **Project format:** remove BRK pattern and sound fields from the new project schema; old project migration is intentionally not required. Keep current 909/808/303 sound settings and master/FX settings.
+5. **Assets and build:** remove break-bank generation, import/upload utilities, built-in loop data, BRK host tests and scenarios, and every build/workflow reference. Remove `firmware/src/dsp/breaks.c` and `breaks.h` only after all references are gone.
+6. **Verification:** compile and run host tests after each dependency-closed commit; add a repository-wide static reference check so BRK symbols and assets cannot silently return.
+
+The audit confirmed direct dependencies in `pattern.h/c`, `sequencer.h/c`, `engine.h/c`, `project.c`, and `ui.c`, plus build-time break-bank generation in `tools/build.py` and `host/build_host.sh`. The UI contains BRK-specific undo, pattern-copy/clear, live-key, screen, and mixer paths; those must be removed together rather than replaced with an empty part.
