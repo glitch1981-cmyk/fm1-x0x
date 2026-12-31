@@ -161,3 +161,11 @@ The BRK subsystem is not isolated to the DSP player. Removal must be performed a
 6. **Verification:** compile and run host tests after each dependency-closed commit; add a repository-wide static reference check so BRK symbols and assets cannot silently return.
 
 The audit confirmed direct dependencies in `pattern.h/c`, `sequencer.h/c`, `engine.h/c`, `project.c`, and `ui.c`, plus build-time break-bank generation in `tools/build.py` and `host/build_host.sh`. The UI contains BRK-specific undo, pattern-copy/clear, live-key, screen, and mixer paths; those must be removed together rather than replaced with an empty part.
+
+
+### Instrument-selection boundary inspection
+
+- The retained instrument/voice selection is already UI-owned: the selected part is held in `ui.part`, and the SEQ-versus-EDIT navigation context is held in the UI state (`seq_context`). Neither is a field of `seq_t`.
+- `seq_t` still owns legacy playback state (`ppat`, `pcue`, chain/song state, mute state and per-track runtime), and the current UI still reads some of that state for pattern cues and transport. Therefore no duplicate instrument-selection structure was added: doing so would create a second source of truth and risk changing the existing SEQ navigation.
+- The next safe boundary is the BRK dependency closure. Inspection confirms BRK is still a fifth sequencer track, a pattern payload, a sink callback, and an engine/UI/mixer/project dependency. It cannot be removed by deleting only the DSP files.
+- Current branch head at this inspection: `14ac04bc2b2418c701c5ebfcea802c3622a9fe62`. No firmware or host test was run as part of this inspection.
