@@ -866,6 +866,9 @@ volatile uint32_t eng_dbg_wait, eng_dbg_nsub;  /* 24 MHz ticks waiting for core 
 #include "../seq/generator_event.h"
 static generator_event_queue_t generator_events;
 static volatile uint32_t audio_frame;
+/* The single producer must never publish a deadline behind the queue tail. */
+static uint32_t generator_last_frame;
+static uint8_t generator_has_frame;
 int engine_generator_event(const generator_event_t *event)
 {
     if (!event || event->type > GENERATOR_BASS_OFF)
@@ -878,7 +881,13 @@ int engine_generator_event(const generator_event_t *event)
         return 0;
     if (event->type == GENERATOR_BASS_OFF && event->part >= NBASS)
         return 0;
-    return generator_event_push(&generator_events, event);
+    if (generator_has_frame && (int32_t)(event->frame - generator_last_frame) < 0)
+        return 0;
+    if (!generator_event_push(&generator_events, event))
+        return 0;
+    generator_last_frame = event->frame;
+    generator_has_frame = 1;
+    return 1;
 }
 uint32_t engine_audio_frame(void)
 {
@@ -1294,6 +1303,8 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     seq_init(&seq, patterns);
     seq.song = song;
     generator_event_init(&generator_events);
+    generator_last_frame = 0;
+    generator_has_frame = 0;
     __atomic_store_n(&audio_frame, 0u, __ATOMIC_RELAXED);
     motion_init(&mot, lanes);
     mot.base = mot_base;
