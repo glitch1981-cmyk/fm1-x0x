@@ -284,7 +284,6 @@ typedef struct {
 typedef struct {
     bstep_t step[NSTEPS1];
     uint8_t len, rate, dir, transpose;
-    tb3po_cfg_t gen;
 } bpart1_t;
 typedef struct {
     dpart1_t drum[NKIT];
@@ -316,7 +315,6 @@ static void pattern_from1(pattern_t *p, const pattern1_t *o)
         p->bass[k].rate = o->bass[k].rate;
         p->bass[k].dir = o->bass[k].dir;
         p->bass[k].transpose = o->bass[k].transpose;
-        p->bass[k].gen = o->bass[k].gen;
     }
     p->swing = o->swing;
 }
