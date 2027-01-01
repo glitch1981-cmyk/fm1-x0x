@@ -475,16 +475,13 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
         clock_request_midi_transport(s->clock, 0xFCu);
 }
 
-/* external clock ticks: arm the steps they complete */
-static void ext_ticks(seq_t *s)
+/* Apply one already-measured external MIDI clock tick to the running tracks. */
+void seq_external_tick(seq_t *s, uint32_t external_period)
 {
     int t;
-    uint32_t n = clock_take_ticks(s->clock);
-    for (; n; n--) {
-        clock_consume_tick(s->clock);
-        if (!s->playing)
-            continue;
-        for (t = 0; t < NTRACKS; t++) {
+    if (!s->playing)
+        return;
+    for (t = 0; t < NTRACKS; t++) {
             seq_track_t *tr = &s->t[t];
             int rate = part_rate(s, t), tps = TICKS_PER_STEP[rate];
             if (++tr->ext_ticks < tps)
@@ -494,12 +491,10 @@ static void ext_ticks(seq_t *s)
                 /* Arm the coming step. This tick marks the step's grid slot, so the step plays
                  * swing_delay after the tick. Set swing_delay as the internal clock does, so that a step
                  * still pending when the clock is lost is undone correctly. */
-                uint32_t L = s->clock->external_period ? s->clock->external_period * (uint32_t)tps : seq_step_q8(s, rate);
+                uint32_t L = external_period ? external_period * (uint32_t)tps : seq_step_q8(s, rate);
                 tr->swing_delay = tr->started ? next_swing_delay(s, t, tr->pos, rate, L) : 0;
                 tr->to_next = tr->swing_delay;
-            }
         }
-    }
 }
 
 uint32_t seq_until_event(seq_t *s, uint32_t n)
@@ -544,8 +539,6 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
         if ((requests & 8u) && s->playing && !s->clock->external)
             do_sync(s, o);
     }
-    if (s->clock->pending_ticks)
-        ext_ticks(s);
     if (!s->playing) {
         if (!s->clock->external)
             clock_midi_reset(s->clock);

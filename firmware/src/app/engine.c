@@ -917,6 +917,13 @@ void engine_render(int32_t *out_lr, uint32_t n)
         drain();
         fxbus_set_bpm(&fx, clock_tempo_steady(&master_clock));   /* external tempo held steady for delay time */
         seq_advance(&seq, 0, &SINK);
+        {
+            uint32_t ticks = clock_take_ticks(&master_clock);
+            while (ticks--) {
+                clock_consume_tick(&master_clock);
+                seq_external_tick(&seq, master_clock.external_period);
+            }
+        }
         master_clock_send_transport();
         PROF_ADD(PR_SEQ, pt);
     }
@@ -943,6 +950,13 @@ void engine_render(int32_t *out_lr, uint32_t n)
             if (!master_clock.external && master_clock.send_midi_clock)
                 clock_midi_advance(&master_clock, k << 8);
             seq_advance(&seq, k, &SINK);
+            {
+                uint32_t ticks = clock_take_ticks(&master_clock);
+                while (ticks--) {
+                    clock_consume_tick(&master_clock);
+                    seq_external_tick(&seq, master_clock.external_period);
+                }
+            }
             master_clock_send_transport();
             if (seq.playing && !master_clock.external && master_clock.send_midi_clock &&
                 clock_midi_until(&master_clock) < 256u) {
