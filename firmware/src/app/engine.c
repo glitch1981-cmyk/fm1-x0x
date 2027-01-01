@@ -947,7 +947,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
             if (seq.playing && !master_clock.external && master_clock.send_midi_clock &&
                 clock_midi_until(&master_clock) < 256u) {
                 s_midi(0, 0xF8, 0, 0);
-                clock_midi_sent(&master_clock, seq_step_q8(&seq, RATE_16) / 6u); /* 24 ppqn */
+                clock_midi_sent(&master_clock, clock_midi_interval_q8(&master_clock)); /* 24 ppqn */
             }
             PROF_ADD(PR_SEQ, pt);
         }

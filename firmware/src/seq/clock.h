@@ -36,3 +36,4 @@ void clock_midi_reset(master_clock_t *c);
 uint32_t clock_midi_until(const master_clock_t *c);
 void clock_midi_advance(master_clock_t *c, uint32_t dq);
 void clock_midi_sent(master_clock_t *c, uint32_t interval);
+uint32_t clock_midi_interval_q8(const master_clock_t *c);

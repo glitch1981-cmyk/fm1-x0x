@@ -82,6 +82,15 @@ uint32_t clock_midi_until(const master_clock_t *c) { return c->midi_to_next; }
 void clock_midi_advance(master_clock_t *c, uint32_t dq) { c->midi_to_next = c->midi_to_next > dq ? c->midi_to_next - dq : 0; }
 void clock_midi_sent(master_clock_t *c, uint32_t interval) { c->midi_to_next += interval; }
 
+/* 24-PPQN interval in Q8 audio frames, independent of sequencer step rates. */
+uint32_t clock_midi_interval_q8(const master_clock_t *c)
+{
+    float bpm = clock_tempo(c);
+    if (bpm < 20.0f) bpm = 20.0f;
+    if (bpm > 300.0f) bpm = 300.0f;
+    return (uint32_t)((float)CLOCK_FS * 60.0f * 256.0f / (24.0f * bpm));
+}
+
 /* Queue MIDI realtime transport for the application MIDI output service. */
 void clock_request_midi_transport(master_clock_t *c, uint8_t status)
 {
