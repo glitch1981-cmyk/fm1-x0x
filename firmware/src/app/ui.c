@@ -36,10 +36,18 @@ typedef struct {
     uint8_t view, part, prev_view, seq_context;
     uint8_t sel[NKIT];
     uint8_t page[NVIEWS][NPARTS];
+    uint8_t spage;                     /* the 16 steps the white keys show: 0 = 1-16 .. 3 = 49-64 */
     uint8_t mixsel;                    /* MIX's PARTS: the part the knobs set (black keys 1-4) */
     int8_t oct;
     uint8_t rec;
     uint8_t freeplay[NBASS];           /* SEQ > FREE PLAY: the keys play the 303, nothing written (not saved) */
+    uint8_t wpos[NBASS];
+    int8_t held_step;
+    uint8_t step_edited;
+    uint8_t step_preview;              /* the held step is sounding (only while stopped) */
+    uint8_t step_created;              /* the press turned the held step on (its release keeps it) */
+    int8_t hold_step;                  /* a drum machine: the step (white key) held, -1 none */
+    uint8_t hold_created, hold_used;   /* drums: the press turned the step on; a knob used it */
         uint32_t btn, keys, btn_used;
     uint32_t enc_t[NE];
     uint8_t enc_run[NE];               /* quick detents in a row (acceleration waits for a spin) */
@@ -101,11 +109,14 @@ static struct {
 static pattern_t *pat_of(int part) { return &proj.pat[seq.ppat[part]]; }
 static pattern_t *cur_pat(void) { return pat_of(ui.part); }    /* the pattern the part on screen plays */
 static int part_view(void) { return ui.view == V_PART || ui.view == V_ARP; }
+static int steps_view(void) { return ui.view == V_PART; }   /* the keys are the part's steps */
 static int is_303(void) { return ui.part == PART_303A || ui.part == PART_303B; }
 static int is_drum(void) { return ui.part == PART_909 || ui.part == PART_808; }
 static int bidx(void) { return ui.part == PART_303B ? 1 : 0; }
 static int kbd_on(void) { return is_303() && (ui.rec || ui.freeplay[bidx()]); }   /* the keys a keyboard */
 static uint8_t kbd_held_note[NBASS];
+static int held_note_of(const bpart_t *bp, int s);
+static void sp_step(int s, int accent);       /* a step put on / off, to a screen reader */
 
 /* ============================================================ text helpers === */
 static char *put_s(char *b, const char *s)
@@ -801,7 +812,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_FX: L("THE EFFECTS: REVERB, DELAY,"); L("TAPE AND KIT DRIVE"); L("AGAIN: THE NEXT PAGE"); break;
     case B_SEL: L("THIS SCREEN AS A LIST"); L("IN A LIST: RUN THE ACTION"); L("IN A QUESTION: YES"); break;
     case B_ENV:
-        if (is_303()) { L("HOLD + KEY: AN ACCENT");  }
+        if (is_303()) { L("HOLD + KEY: AN ACCENT"); if (kbd) L("WRITING: + OCT: A REST"); }
         else if (is_drum()) { L("HOLD + WHITE KEY: ACCENT"); L("HOLD + BLACK KEY: LOUD HIT"); }
         else L("HOLD + KEY: AN ACCENT");
         L("HOLD + KNOB: ITS DEFAULT");
@@ -809,16 +820,16 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_LFO:
         L("THE MIXER AND THE MASTER"); L("AGAIN: THE NEXT PAGE");
         if (ui.view == V_MIX) L("HOME + BLACK KEY: MUTE");
-        if (is_303()) { L("HOLD + KEY: A SLIDE");  }
+        if (is_303()) { L("HOLD + KEY: A SLIDE"); if (kbd) L("HOLD + OCT: A TIE"); }
         break;
     case B_EDIT: L("INSTRUMENT SOUND CONTROLS"); L("AGAIN: THE NEXT PAGE"); break;
     case B_GLO: L("SETTINGS, SAVE, CLEAR,"); L("FACTORY RESET, PERFORMANCE"); L("AGAIN: CLOSE"); break;
     case B_HOME:
-        L("INSTRUMENT OVERVIEW"); L("BLACK KEY: MUTE PART"); L("SELECT: TEMPO   + SEQ: TAP");
+        L("THE INSTRUMENTS"); L("AGAIN: NEXT PAGE   + SELECT: TEMPO"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
         if (is_drum() && part_view()) L("+ BLACK KEY: MUTE THE TRACK");
         L("+ REC: UNDO   + PLAY: REDO"); L("LIST: BACK   QUESTION: NO");
         break;
-    case B_SAVE: {
+    case B_SAVE: {                                   /* the pattern a copy takes */
         L("TAP: SAVE EVERYTHING");
         L(proj.set.autosave_off ? "AUTOSAVE IS OFF" : "STOPPED: SAVES BY ITSELF");
         break;
@@ -834,11 +845,16 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_PLAY: L("START / STOP"); L("HOME + PLAY: REDO"); break;
     case B_REC:
         L("KEYBOARD MODE ON / OFF"); L(is_303() ? "THE KEYS PLAY THE 303" : "303 KEYBOARD MODE");
-        L("HOME + REC: UNDO");
+        L("HOME + REC: UNDO"); L("SAVE + REC: CLEAR PART");
         break;
     case B_OCTDN:
     case B_OCTUP:
-        L("303 KEYBOARD OCTAVE");
+        if (kbd) { L("THE KEYBOARD'S OCTAVE"); }
+        
+        else {
+            L(b == B_OCTUP ? "THE NEXT 16 STEPS" : "THE 16 STEPS BEFORE"); L("PAGES: 1-16 17-32 33-48 49-64");
+            if (is_303()) L("HOLDING A STEP: ITS OCTAVE");
+        }
         break;
     default: break;
     }
@@ -846,7 +862,738 @@ static int help_lines(int b, const char *l[HELP_LINES])
     return n;
 }
 
-/* SAVE saves the project; the native pattern clipboard has been retired. */
+/* SAVE held on its own a moment: the pattern is on the clipboard ("P1 COPIED"); a white key pastes it */
+#define COPY_HOLD 250u
+static void copy_tick(uint32_t btn, uint32_t keys)
+{
+    static uint8_t said;
+    uint32_t m = 1u << B_SAVE;
+    if (!(btn & m)) {
+        said = 0;
+        return;
+    }
+    if (!said && btn == m && !keys && !(ui.btn_used & m) && ui.overlay != O_ASK &&
+        plat_ms() - ui.down_t[B_SAVE] >= COPY_HOLD && (int32_t)(ui.turn_t - ui.down_t[B_SAVE]) <= 0) {
+        char t[16];
+        put_s(put_i(put_s(t, "P"), seq.ppat[PART_909] + 1), " COPIED");
+        say(t, 0);
+        said = 1;
+    }
+}
+
+static void help_tick(uint32_t btn, uint32_t keys)
+{
+    uint32_t now = plat_ms();
+    int i;
+    if (ui.help) {
+        uint32_t m = 1u << (ui.help - 1);
+        if (btn != m || keys || (int32_t)(ui.turn_t - ui.down_t[ui.help - 1]) > 0 || ui.overlay == O_ASK)
+            ui.help = 0;                                 /* used with something, or let go */
+        return;
+    }
+    if (!btn || (btn & (btn - 1u)) || keys || ui.overlay == O_ASK || perf_testing())
+        return;                                          /* exactly one button, nothing else */
+    for (i = 0; i < NB; i++)
+        if (btn == 1u << i && !(ui.btn_used & btn) && now - ui.down_t[i] >= (i == B_SAVE ? HELP_HOLD_SAVE : HELP_HOLD) &&
+            (int32_t)(ui.turn_t - ui.down_t[i]) <= 0) {
+            ui.help = (uint8_t)(i + 1);
+            ui.btn_used |= btn;                          /* its release now does nothing */
+        }
+}
+
+/* ================================================================ undo === */
+/* HOME + REC undoes, HOME + PLAY redoes (undo.c): everything after the settings is undoable, the
+ * sound, the patterns and the song. A step is one gesture: what changed between
+ * two quiet moments (UNDO_QUIET ms with nothing touched or held), or a whole recording pass. */
+#define UNDO_QUIET 400u
+#define UNDO_OFF __builtin_offsetof(project_t, sound)
+static undo_t undo X0X_POOL;
+static uint8_t undo_shadow[sizeof(project_t) - UNDO_OFF] X0X_POOL;
+
+static void undo_start(void) { undo_init(&undo, (uint8_t *)&proj + UNDO_OFF, undo_shadow, sizeof undo_shadow); }
+
+static void undo_tick(void)
+{
+    if (perf_testing() || (ui.rec && seq.playing) || ui.btn || ui.keys || plat_ms() - ui.act_t < UNDO_QUIET ||
+        (ui.frame & 3u))
+        return;
+    undo_commit(&undo);
+}
+
+/* a run of the project changed under the engine: the sound's pots go to the engine again */
+static void undo_changed(uint32_t off, uint32_t len)
+{
+    const uint32_t s0 = __builtin_offsetof(project_t, sound), s1 = s0 + sizeof(sound_t);
+    uint32_t a = off + UNDO_OFF, k;
+    for (k = a; k < a + len; k++) {
+        if (k >= s0 && k < s1) {
+            uint32_t x = k - s0, t = x / (NVOICES_MAX * NPARAMS_MAX), v = (x / NPARAMS_MAX) % NVOICES_MAX,
+                     i = x % NPARAMS_MAX;
+            if ((int)v < engine_nvoices((int)t) && (int)i < engine_nparams((int)t, (int)v))
+                engine_set((int)t, (int)v, (int)i, proj.sound.v[t][v][i]);
+        }
+    }
+}
+
+/* what an undo step touched, in words: "909 P3", "SOUND", "PATTERNS" */
+static void undo_name(uint32_t lo, uint32_t hi, char *t)
+{
+    const uint32_t p0 = __builtin_offsetof(project_t, pat), p1 = p0 + sizeof proj.pat;
+    uint32_t a = lo + UNDO_OFF, b = hi + UNDO_OFF;
+    if (b < p0) {
+        put_s(t, "SOUND");
+    } else if (a >= p0 && b < p1 && (a - p0) / sizeof(pattern_t) == (b - p0) / sizeof(pattern_t)) {
+        uint32_t pi = (a - p0) / sizeof(pattern_t), x = (a - p0) % sizeof(pattern_t), y = (b - p0) % sizeof(pattern_t);
+        uint32_t bass_end = __builtin_offsetof(pattern_t, bass) + sizeof(((pattern_t *)0)->bass);
+        int pa = (int)(x < __builtin_offsetof(pattern_t, bass) ? x / sizeof(dpart_t)
+                       : x < bass_end ? NKIT + (x - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t) : PART_303B);
+        int pb = (int)(y < __builtin_offsetof(pattern_t, bass) ? y / sizeof(dpart_t)
+                       : y < bass_end ? NKIT + (y - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t) : PART_303B);
+        char *q = put_s(t, pa == pb ? PART_N[pa] : "PATTERN");
+        put_i(put_s(q, " P"), (int)pi + 1);
+    } else if (a >= p0 && b < p1) {
+        put_s(t, "PATTERNS");
+    } else {
+        put_s(t, "CHANGES");
+    }
+}
+
+static void do_undo(int redo)
+{
+    uint32_t lo, hi;
+    char t[24];
+    undo_commit(&undo);                              /* what was just done is a step too */
+    if (!(redo ? undo_redo : undo_undo)(&undo, undo_changed, &lo, &hi)) {
+        say(redo ? "NOTHING TO REDO" : "NOTHING TO UNDO", 0);
+        return;
+    }
+    build_pages();
+    mark_dirty();
+    cc_snapshot();                                   /* a controller's rings: the values as they are now */
+    undo_name(lo, hi, t);
+    say(redo ? "REDO " : "UNDO ", t);
+}
+
+/* SAVE while playing waits for the stop: writing the flash stops the audio (the code and the samples
+ * are read from it, and a 4 KB erase takes tens of ms) */
+static uint8_t save_wait;
+static uint8_t save_hold;              /* a backup over USB is reading the flash (backup.c): saves wait */
+static void save_project(void)
+{
+    int rc;
+    if (seq.playing || clock_stop_pending(&master_clock) || save_hold) {
+        save_wait = 1;
+        say(save_hold ? "SAVES AFTER THE BACKUP" : "SAVES WHEN STOPPED", 0);
+        return;
+    }
+    save_wait = 0;
+    rc = project_save();
+    if (rc)
+        warn(rc == -7 ? "MEMORY FULL: NOT SAVED" : "SAVE FAILED", 0);
+    else
+        say("SAVED", 0);
+    if (!rc)
+        ui.dirty = 0;
+}
+
+/* ============================================================ performance === */
+/* PERF: what the FM-1 measures of itself, a window a second: the clock (the core's cycle counter
+ * against the 24 MHz timer), the audio load and its peak, dropouts, stall cycles (when switched on),
+ * and each stage's share of the CPU (the engine times them: engine.h ENG_PROF_N). PERF TEST plays
+ * three patterns of its own (the factory loop, all five parts, a dense worst case) on the factory
+ * sound, 1 s to settle and 3 s measured each, and keeps the table; then it puts back the project's
+ * patterns, sound, tempo, mutes, chain and song mode. The project itself is never written. */
+static const char *const PT_N[3] = {"FACTORY LOOP", "ALL FIVE", "WORST CASE"};
+static pattern_t perf_bench[3];
+static sound_t perf_snd;
+
+static void perf_window(int force)
+{
+    uint32_t now = plat_ms(), t = plat_ticks24(), c = plat_cycles(), f = eng_prof_frames, st[3];
+    uint32_t dt = t - perf.ticks, dc = c - perf.cyc, df = f - perf.frames, sum = 0;
+    float ups;
+    int k;
+    if (!force && now - perf.t_ms < 1000u)
+        return;
+    perf.t_ms = now;
+    if (perf.have && df) {
+        if (plat_cycles_cpu() && dt >= 240u)
+            perf.mhz10 = (uint16_t)(dc / (dt / 240u));          /* cycles per (dt / 24) us, x 10 */
+        ups = plat_cycles_cpu() ? (float)perf.mhz10 * (100000.0f / 44100.0f) : (float)plat_cycles_hz() / 44100.0f;
+        for (k = 0; k < ENG_PROF_N; k++) {
+            uint32_t d = eng_prof[k] - perf.prof[k];
+            sum += d;
+            perf.stage[k] = (uint16_t)((float)d * 1000.0f / ((float)df * ups) + 0.5f);
+        }
+        perf.cps = plat_cycles_cpu() ? (uint16_t)(sum / df) : 0;
+        perf.load = (uint8_t)plat_cpu_pct();
+        perf.peak = (uint8_t)plat_cpu_peak_pct();
+        if (plat_stalls(st) == 0 && dc)
+            for (k = 0; k < 3; k++)
+                perf.stall[k] = (uint8_t)((float)(st[k] - perf.st[k]) * 100.0f / (float)dc + 0.5f);
+    } else {
+        plat_cpu_peak_pct();
+    }
+    perf.ticks = t;
+    perf.cyc = c;
+    perf.frames = f;
+    for (k = 0; k < ENG_PROF_N; k++)
+        perf.prof[k] = eng_prof[k];
+    if (plat_stalls(st) == 0)
+        for (k = 0; k < 3; k++)
+            perf.st[k] = st[k];
+    perf.have = 1;
+}
+
+/* the test's patterns: 0 the factory loop (909 kick, clap, open hats; 303 A; the break), 1 all five,
+ * 2 everything dense */
+static void perf_build(void)
+{
+    /* the tracks in key order (pattern.h): 909 BD SD LT MT HT RS CP CH OH CR RD, 808 ... CB CY OH CH */
+    enum { DR_BD, DR_SD, DR_LT, DR_MT, DR_HT, DR_RS, DR_CP, DR_CH, DR_OH, DR_CR, DR_RD };
+    enum { D8_BD, D8_SD, D8_LT, D8_MT, D8_HT, D8_RS, D8_CP, D8_CB, D8_CY, D8_OH, D8_CH };
+    int i;
+    for (i = 0; i < 3; i++) {
+        pattern_t *p = &perf_bench[i];
+        dpart_t *a = &p->drum[0], *b = &p->drum[1];
+        pattern_init(p, 0x3B0u + 977u * (uint32_t)i, 0x5A1u + 613u * (uint32_t)i);
+        
+        a->hit[DR_BD][0] = 0x1111u;
+        a->hit[DR_CP][0] = 0x1010u;
+        a->hit[DR_OH][0] = 0x4444u;
+        a->accent[0] = 0x0101u;
+        if (i >= 1) {
+            b->hit[D8_BD][0] = 0x1111u;
+            b->hit[D8_CP][0] = 0x1010u;
+            b->hit[D8_CH][0] = 0x1111u;
+            b->hit[D8_OH][0] = 0x4444u;
+            b->hit[D8_CB][0] = 0x0808u;
+        }
+        if (i == 2) {
+            a->hit[DR_SD][0] = 0x1010u;
+            a->hit[DR_CH][0] = 0xFFFFu;
+            a->hit[DR_CR][0] = 0x0001u;
+            a->hit[DR_RD][0] = 0x1111u;
+            a->hit[DR_LT][0] = 0x4000u;
+            a->accent[0] = 0x1111u;
+            b->hit[D8_SD][0] = 0x1010u;
+            b->hit[D8_CH][0] = 0xFFFFu;
+            b->hit[D8_CY][0] = 0x0101u;
+            b->hit[D8_LT][0] = 0x8080u;
+        }
+    }
+}
+
+static void perf_restore(void)
+{
+    int p;
+    seq.pat = perf.pat;
+    for (p = 0; p < NPARTS; p++) {
+        seq.ppat[p] = perf.ppat[p];
+        seq.pcue[p] = 0xFF;
+    }
+    seq.mute = perf.mute;
+    seq_chain(&seq, perf.ca, perf.cb);
+    master_clock.bpm = perf.bpm;
+    engine_apply_sound(&proj.sound);
+    engine_guard_enable(1);
+}
+
+static void perf_test_start(void)
+{
+    int p;
+    if (perf.test >= 0 && perf.phase != 4)
+        return;
+    perf.pat = seq.pat;
+    for (p = 0; p < NPARTS; p++)
+        perf.ppat[p] = seq.ppat[p];
+    perf.mute = seq.mute;
+    perf.ca = seq.chain_a;
+    perf.cb = seq.chain_b;
+    perf.bpm = master_clock.bpm;
+    perf_build();
+    if (seq.playing)
+        clock_request_stop(&master_clock);
+    perf.test = 0;
+    perf.phase = 0;
+    for (p = 0; p < 3; p++)
+        perf.res_load[p] = perf.res_cps[p] = perf.res_peak[p] = 0;
+}
+
+static void perf_test_abort(void)
+{
+    clock_request_stop(&master_clock);
+    perf.phase = 3;
+    perf.test = 0;
+    say("PERF TEST STOPPED", 0);
+}
+
+/* the test, one step a frame (the main loop): the transport changes take a block to land */
+static void perf_test_tick(void)
+{
+    uint32_t now = plat_ms();
+    int p;
+    if (perf.test < 0 || perf.phase == 4)
+        return;
+    switch (perf.phase) {
+    case 0:                                           /* stopped: swap in the test's patterns and sound */
+        if (seq.playing || clock_stop_pending(&master_clock))              /* (a pending stop would cancel the start below) */
+            return;
+        for (p = 0; p < NPARTS; p++) {
+            seq.ppat[p] = 0;
+            seq.pcue[p] = 0xFF;
+        }
+        seq.pat = perf_bench;
+        seq.mute = 0;
+        seq_chain(&seq, 0, 0);
+        master_clock.bpm = 125.0f;
+        engine_sound_defaults(&perf_snd);
+        engine_apply_sound(&perf_snd);
+        engine_guard_enable(0);
+        clock_request_start(&master_clock);
+        perf.phase = 1;
+        perf.test_t0 = now;
+        break;
+    case 1:                                           /* settle on the scenario's pattern */
+        if (!seq.playing && now - perf.test_t0 > 200u) {
+            perf_test_abort();
+            return;
+        }
+        if (now - perf.test_t0 >= 1000u && seq.ppat[PART_909] == perf.test) {
+            perf_window(1);
+            perf.phase = 2;
+            perf.test_t0 = now;
+        }
+        break;
+    case 2:                                           /* measure 3 s */
+        if (!seq.playing) {
+            perf_test_abort();
+            return;
+        }
+        if (now - perf.test_t0 >= 3000u) {
+            int k;
+            uint32_t sum = 0;
+            perf_window(1);
+            for (k = 0; k < ENG_PROF_N; k++)
+                sum += perf.stage[k];
+            perf.res_load[perf.test] = (uint16_t)sum;
+            perf.res_peak[perf.test] = perf.peak;
+            perf.res_cps[perf.test] = perf.cps;
+            if (++perf.test < 3) {
+                seq_cue(&seq, perf.test);
+                perf.phase = 1;
+                perf.test_t0 = now;
+            } else {
+                clock_request_stop(&master_clock);
+                perf.phase = 3;
+            }
+        }
+        break;
+    default:                                          /* put everything back once stopped */
+        if (seq.playing || clock_stop_pending(&master_clock))
+            return;
+        perf_restore();
+        perf.phase = 4;
+        if (perf.test == 3) {
+            perf.test = PT_DONE;
+            say("PERF TEST DONE", 0);
+        } else {
+            perf.test = PT_IDLE;
+        }
+        break;
+    }
+}
+
+static void set_view(int v);
+
+static void run_action(int act, int arg)
+{
+    char t[28], *q;
+    switch (act) {
+    case ACT_SAVE: save_project(); break;
+    case ACT_RESET:
+        project_defaults();
+        engine_apply_sound(&proj.sound);
+        palette_set(proj.set.palette);
+        mark_dirty();
+        cc_snapshot();
+        say("FACTORY SOUND + SETTINGS", 0);
+        break;
+    case ACT_PERF:
+        set_view(V_PERF);
+        break;
+    case ACT_PERF_TEST:
+        ui.overlay = O_NONE;                          /* the table is under the list */
+        perf_test_start();
+        say("PERF TEST: 15 SECONDS", 0);
+        break;
+    case ACT_ABOUT:
+        q = put_s(t, "X0X " X0X_VERSION "  MEM ");
+        q = put_s(put_i(q, project_mem_pct()), "%  CPU ");
+        put_s(put_i(q, (int)plat_cpu_pct()), "%");
+        say(t, 0);
+        break;
+    default: break;
+    }
+}
+
+/* ===================================================================== input === */
+/* knob acceleration by speed: a slow turn is one step a detent (fine detail), a quick one up to 8,
+ * so a fast half turn sweeps 0-127. Several detents in one read are a fast turn too. Small ranges
+ * stay gentler; switches and lists never get here (turn_ref steps them one at a time). */
+static uint8_t accel_off;              /* the host simulator's "spin": exact steps */
+static int32_t accel(int role, int32_t s, int range)
+{
+    uint32_t now = plat_ms(), dt = now - ui.enc_t[role], a = (uint32_t)(s < 0 ? -s : s), m;
+    ui.enc_t[role] = now;
+    if (!a)
+        return s;
+    if (a > 1)
+        dt /= a;                                      /* per detent */
+    ui.enc_run[role] = (uint8_t)(dt < 60u ? (ui.enc_run[role] + a > 255u ? 255u : ui.enc_run[role] + a) : a);
+    if (range <= 24 || accel_off || ui.enc_run[role] < 4u)
+        return s;                                     /* a few clicks, however quick: one each */
+    m = dt < 12u ? 8u : dt < 25u ? 5u : dt < 45u ? 3u : 1u;
+    if (range < 100 && m > 3u)
+        m = 3u;
+    if (range > 150 && m > 1u)
+        m *= 2u;                                      /* tempo and the other wide ones, when quick */
+    return s * (int32_t)m;
+}
+
+static void set_view(int v)
+{
+    if (v != ui.view)
+        ui.prev_view = ui.view;
+    ui.view = (uint8_t)v;
+    ui.held_step = -1;
+    ui.hold_step = -1;
+    ui.overlay = O_NONE;
+    build_pages();
+}
+
+static void turn_ref(pref_t r, int e, int knob)
+{
+    const x0x_param_t *d = pref_desc(r);
+    if (!d || r.kind == R_ACT)
+        return;
+    if (d->names || d->max < 24)
+        e = e > 0 ? 1 : -1;                          /* a switch: one detent, one position */
+    else
+        e = accel(knob, e, d->max);
+    cc_hand = 1;
+    pref_set(r, pref_get(r) + e);
+    cc_hand = 0;
+}
+
+static void drum_key(int v, int down)
+{
+    int k = ui.part;
+    if (!down)
+        return;
+    ui.sel[k] = (uint8_t)v;
+    build_pages();
+    refresh_list();
+    /* KEY SOUND STOPPED (the default): while the pattern plays a black key only selects its track,
+     * so choosing one to edit does not add a hit to the groove; stopped, it plays it, and with REC
+     * on it always does (that is how drums are recorded) */
+    if (proj.set.keysound || !seq.playing)
+        engine_drum(k, v, (ui.btn & (1u << B_ENV)) ? 1.0f : 0.75f);
+    if (ui.btn & (1u << B_ENV))
+        ui.btn_used |= 1u << B_ENV;
+}
+
+static int kbd_note(int k) { return 41 + k + 12 * ui.oct; }
+
+static void bass_kbd(int key, int down)
+{
+    int b = bidx(), n = kbd_note(key), legato = kbd_held_note[b] != 0, acc = (ui.btn & (1u << B_ENV)) != 0;
+    if (down) {
+        engine_bass_on(b, n, acc, legato);
+        kbd_held_note[b] = (uint8_t)n;
+    } else if (kbd_held_note[b] == n) {
+        engine_bass_off(b);
+        kbd_held_note[b] = 0;
+    }
+}
+
+/* how many steps the note at step s lasts: itself and the TIEs after it */
+static int bass_note_len(const bpart_t *bp, int s)
+{
+    int len = bp->len ? bp->len : 16, n = 1;
+    while (n < len && bstep_gate(&bp->step[(s + n) % len]) == G_TIE)
+        n++;
+    return n;
+}
+
+/* an edit sounds as the drum keys do (KEY SOUND): while stopped or recording, or always */
+static const uint32_t MUTE_MASK[NPARTS] = {
+    (1u << NDRUM) - 1u,
+    ((1u << NDRUM) - 1u) << NDRUM,
+    1u << MUTE_BASS0,
+    1u << (MUTE_BASS0 + 1)
+};
+static int part_muted(int p) { return (seq.mute & MUTE_MASK[p]) == MUTE_MASK[p]; }
+static int perf_testing(void) { return perf.test >= 0 && perf.phase != 4; }
+
+static void mute_part(int p)
+{
+    seq.mute = part_muted(p) ? seq.mute & ~MUTE_MASK[p] : seq.mute | MUTE_MASK[p];
+    say(part_muted(p) ? "MUTED " : "UNMUTED ", PART_N[p]);
+}
+static int track_muted(int km, int v) { return (int)(seq.vmute >> (km * NDRUM + v) & 1u); }
+static void mute_track(int km, int v)
+{
+    seq.vmute ^= 1u << (km * NDRUM + v);
+    say(track_muted(km, v) ? "MUTED " : "UNMUTED ", engine_voice_name(km ? T_808 : T_909, v));
+}
+
+static void key_event(int k, int down)
+{
+    int bl = KEY_BLACK[k];
+    if (ui.overlay == O_ASK || ui.view == V_PERF || perf_testing())
+        return;
+    if (bl >= 0 && (ui.btn & (1u << B_HOME)) && (drum_mix_page() >= 0 || (ui.view == V_MIX && cur_page() == 0))) {
+        ui.btn_used |= 1u << B_HOME;                  /* MIX + HOME + black key: mute that channel */
+        if (down && drum_mix_page() >= 0)
+            mute_track(drum_mix_page(), bl);
+        else if (down && bl < NPARTS)
+            mute_part(bl);
+        return;
+    }
+    if (bl >= 0 && ui.view == V_MIX && cur_page() == 0) {   /* MIX's PARTS: black keys 1-4 pick the part */
+        if (down && bl < NPARTS) {
+            ui.mixsel = (uint8_t)bl;
+            build_pages();
+            refresh_list();
+        }
+        return;
+    }
+    if (bl >= 0 && drum_mix_page() >= 0) {            /* MIX, a drum machine's page: black keys pick the track */
+        if (down) {
+            int km = drum_mix_page();
+            ui.sel[km] = (uint8_t)bl;
+            if (proj.set.keysound || !seq.playing)
+                engine_drum(km, bl, 0.75f);
+            build_pages();
+            refresh_list();
+        }
+        return;
+    }
+    if (ui.view == V_HOME && bl >= 0) {
+        if (down && bl < NPARTS)
+            mute_part(bl);
+        return;
+    }
+    if (ui.view == V_MIX || ui.view == V_FX)          /* MASTER, FX: the keys choose nothing (they used to */
+        return;                                       /* play the part's steps or the break's slices) */
+    if (is_drum() && bl >= 0 && (ui.btn & (1u << B_HOME))) {   /* HOME + black key: mute that track */
+        ui.btn_used |= 1u << B_HOME;
+        if (down)
+            mute_track(ui.part, bl);
+        return;
+    }
+    if (is_drum()) {
+        if (bl >= 0)
+            drum_key(bl, down);
+        /* White keys no longer edit native pattern steps. */
+    } else if (is_303()) {
+        if (kbd_on())                                  /* REC: the keys play and write notes; FREE PLAY: play */
+            bass_kbd(k, down);
+    }
+}
+
+static void list_move(int d)
+{
+    int s = ui.list_sel, step = d < 0 ? -1 : 1, t;
+    for (; d; d -= step) {                             /* a row at a time, over the section headers */
+        for (t = s + step; t >= 0 && t < ui.list_n && list_skip(t); t += step)
+            ;
+        if (t < 0 || t >= ui.list_n)
+            break;
+        s = t;
+    }
+    ui.list_sel = (uint8_t)s;
+    if (ui.list_sel < ui.list_top)
+        ui.list_top = ui.list_sel;
+    if (ui.list_sel >= ui.list_top + 6)
+        ui.list_top = (uint8_t)(ui.list_sel - 5);
+}
+
+static void list_enter(void)
+{
+    pref_t r = list_rows[ui.list_sel];
+    if (r.kind != R_ACT)
+        return;
+    if (r.a == ACT_RESET)
+        ask(ACT_RESET, 0, "FACTORY RESET?", "SOUND + SETTINGS");
+    else
+        run_action(r.a, 0);
+}
+
+static void close_overlay(void)
+{
+    if (ui.view == V_GLO) {
+        ui.overlay = O_NONE;
+        set_view(ui.prev_view == V_GLO ? V_PART : ui.prev_view);
+        return;
+    }
+    ui.overlay = O_NONE;
+}
+
+static void button_tap(int b)
+{
+    if (perf_testing()) {                             /* the test owns the transport: HOME or PLAY stop it */
+        if ((b == B_HOME || b == B_PLAY) && perf.phase != 3)
+            perf_test_abort();
+        return;
+    }
+    if (ui.overlay == O_ASK) {                        /* a question takes SEL or HOME only */
+        if (b == B_SEL) {
+            ui.overlay = O_NONE;
+            run_action(ui.ask_act, ui.ask_arg);
+        } else if (b == B_HOME) {
+            ui.overlay = O_NONE;
+            say("CANCELLED", 0);
+        } else
+            return;
+        if (ui.view == V_GLO)
+            ui.overlay = O_LIST;
+        return;
+    }
+    switch (b) {
+    case B_PLAY:
+        if (ui.btn & (1u << B_HOME)) {               /* HOME + PLAY: redo */
+            ui.btn_used |= 1u << B_HOME;
+            do_undo(1);
+            break;
+        }
+        if (seq.playing)
+            clock_request_stop(&master_clock);
+        else {
+            clock_request_start(&master_clock);
+        }
+        break;
+    case B_REC:
+        if (ui.btn & (1u << B_HOME)) {               /* HOME + REC: undo */
+            ui.btn_used |= 1u << B_HOME;
+            do_undo(0);
+            break;
+        }
+        ui.rec = !ui.rec;
+        if (ui.rec && is_303())
+            ui.wpos[bidx()] = 0;
+        say(ui.rec ? "KEYBOARD MODE ON" : "KEYBOARD MODE OFF", 0);
+        break;
+    case B_HOME:
+        if (ui.overlay != O_NONE || ui.view == V_GLO)
+            close_overlay();
+        else
+            set_view(V_HOME);
+        break;
+    case B_SEL:
+        if (ui.overlay == O_LIST)
+            list_enter();
+        else
+            open_list_of_pages();
+        break;
+    case B_EDIT:
+        ui.seq_context = 0;
+        if (ui.view == V_PART && ui.overlay == O_NONE)
+            *page_of(V_PART) = (uint8_t)((cur_page() + 1) % pg.n);
+        else
+            set_view(V_PART);
+        break;
+    case B_ARP:
+        if (ui.view == V_ARP && ui.overlay == O_NONE)
+            *page_of(V_ARP) = (uint8_t)((cur_page() + 1) % pg.n);
+        else
+            set_view(V_ARP);
+        break;
+    case B_FX:
+        if (ui.view == V_FX && ui.overlay == O_NONE)
+            *page_of(V_FX) = (uint8_t)((cur_page() + 1) % pg.n);
+        else
+            set_view(V_FX);
+        break;
+    case B_LFO:
+        if (ui.view == V_MIX && ui.overlay == O_NONE)
+            *page_of(V_MIX) = (uint8_t)((cur_page() + 1) % pg.n);
+        else
+            set_view(V_MIX);
+        break;
+    case B_GLO:
+        if (ui.view == V_GLO)
+            close_overlay();
+        else {
+            set_view(V_GLO);
+            open_global();
+        }
+        break;
+    case B_SEQ:                                       /* instrument context; again: its next sound page */
+        if (ui.view == V_PART && ui.seq_context && ui.overlay == O_NONE)
+            *page_of(V_PART) = (uint8_t)((cur_page() + 1) % pg.n);
+        else {
+            set_view(V_PART);
+            ui.seq_context = 1;
+        }
+        break;
+    case B_SAVE: save_project(); break;
+    case B_OCTUP:
+    case B_OCTDN: {
+        int up = b == B_OCTUP;
+        if (kbd_on()) {                       /* the live 303 keyboard's octave */
+            char t[12];
+            ui.oct = (int8_t)(ui.oct + (up ? 1 : -1));
+            ui.oct = ui.oct < -2 ? -2 : ui.oct > 3 ? 3 : ui.oct;
+            put_i(put_s(t, "OCTAVE "), ui.oct);
+            say(t, 0);
+        }
+        break;
+    }
+    default: break;
+    }
+}
+
+/* HOME + SEQ tapped in time: from the third tap in a row, the tempo, from the last four gaps; a pause
+ * of two seconds starts over. Playing, each of those taps also takes every part to the nearest
+ * quarter (seq_sync), so the beat lands on the tap. One or two taps change nothing: a stray press, or
+ * the first two of a count-in, leave the tempo and the beat alone. Acts on the press, for timing. */
+#define TAP_MIN 3
+#define TAP_RESET 2000u
+#define TAP_N 5
+static void tap_tempo(void)
+{
+    static uint32_t t[TAP_N];
+    static uint8_t n;
+    uint32_t now = plat_ms();
+    int i;
+    if (master_clock.external) {
+        warn("TEMPO: FOLLOWING MIDI CLOCK", 0);
+        return;
+    }
+    if (n && now - t[n - 1] > TAP_RESET)
+        n = 0;
+    if (n == TAP_N) {
+        for (i = 1; i < TAP_N; i++)
+            t[i - 1] = t[i];
+        n--;
+    }
+    t[n++] = now;
+    ui.touched = 4;                                   /* the TEMPO readout */
+    ui.touch_until = now + 900u;
+    if (n < TAP_MIN)
+        return;
+    if (seq.playing)
+        clock_request_sync(&master_clock);
+    if (now > t[0]) {
+        float bpm = 60000.0f * (float)(n - 1) / (float)(now - t[0]);
+        bpm = bpm < 20.0f ? 20.0f : bpm > 275.0f ? 275.0f : bpm;
+        master_clock.bpm = (float)(int)(bpm + 0.5f);
+        mark_dirty();
+    }
+}
+
 static void input(void)
 {
     uint32_t btn = plat_buttons(), keys = plat_keys(), ch, i;
@@ -872,6 +1619,7 @@ static void input(void)
     }
     if (btn || keys || btn != ui.btn || keys != ui.keys)
         ui.act_t = plat_ms();                         /* held or changed: being played */
+    copy_tick(btn, keys);
     help_tick(btn, keys);
     ui.btn = btn;
     ch = keys ^ ui.keys;
@@ -1288,6 +2036,15 @@ static void play_icon(int32_t x, int32_t y, uint16_t c)
 }
 
 /* the length of the part on screen, when its keys are steps (0: they are not) */
+static int steps_len(void)
+{
+    if (is_drum())
+        return cur_pat()->drum[ui.part].len;
+    if (is_303() && !ui.rec)
+        return cur_pat()->bass[bidx()].len;
+    return 0;
+}
+
 /* -------------------------------------------------------------- header --- */
 static void draw_header(void)
 {
@@ -1340,6 +2097,149 @@ static void draw_header(void)
 }
 
 /* -------------------------------------------------------------- the views --- */
+static int step_of(int col) { return ui.spage * 16 + col; }
+#define GX 27
+static int32_t col_x(int c) { return GX + c * 13 + (c >> 2); }   /* a pixel between beats */
+
+#define DROW 11                                    /* drum rows: 12 of them over both bands, a gap under */
+static void draw_drum(int band)
+{
+    int k = ui.part, v, c, len = cur_pat()->drum[k].len;
+    const dpart_t *d = &cur_pat()->drum[k];
+    int ph = seq.playing ? eng_step[TRK_DRUM + k] : -1;
+    uint16_t col = part_col(), on_dim = dim(col, 8);
+    uint32_t lmarks = 0;
+    for (v = 0; v <= NDRUM; v++) {
+        int y = v * DROW + 1 - band * BAND_H, sel = v < NDRUM && v == ui.sel[k];
+        const char *nm = v < NDRUM ? engine_voice_name(k == PART_909 ? T_909 : T_808, v) : "AC";
+        const uint32_t *bits = v < NDRUM ? d->hit[v] : d->accent;
+        int muted = v < NDRUM && ((seq.mute | seq.vmute) & (1u << (k * NDRUM + v)));
+        if (y < -DROW || y >= BAND_H)
+            continue;
+        if (sel)
+            box(0, y - 1, 24, DROW, col);
+        cv_text(5, vc(&FONT_XS, y - 1, DROW - 1), &FONT_XS, nm, sel ? C_BLACK : muted ? C_LINE : v < NDRUM ? C_GRAY : C_WHITE);
+        for (c = 0; c < 16; c++) {
+            int s = step_of(c), x = col_x(c), hit = s < NSTEPS && sm_get(bits, s);
+            if (s >= len) {
+                cv_rect(x + 5, y + 3, 2, 2, C_LINE);
+                continue;
+            }
+            if (v == NDRUM) {                          /* the accent row: white marks */
+                if (hit)
+                    box(x + 2, y + 1, 8, 6, C_WHITE);
+                else
+                    rbox(x + 2, y + 3, 8, 2, 1, C_LINE);
+                continue;
+            }
+            box(x, y, 12, DROW - 2, hit ? (muted ? C_DIM : sel ? col : on_dim) : (s == ph ? C_DIM : C_LINE));
+            if (hit && s == ph)
+                box(x + 2, y + 2, 8, DROW - 6, C_WHITE);
+            if (hit && sel && ((lmarks >> c) & 1u))      /* the step's own values (p-locks): a notch */
+                cv_rect(x + 8, y + 1, 3, 3, C_BLACK);
+        }
+    }
+}
+
+#define ROLL_TOP 4                                 /* the 303's line: from here (both bands) ... */
+#define ROLL_BOT 92                                /* ... to here; then AC, SL and the step's line */
+static int note_y(int n, int lo, int hi) { return ROLL_BOT - (n - lo) * (ROLL_BOT - ROLL_TOP) / (hi - lo); }
+
+/* the note step s sounds: a TIE holds the note of the NOTE it follows (its own is not played) */
+static int held_note_of(const bpart_t *bp, int s)
+{
+    int k;
+    for (k = 0; k < bp->len && bstep_gate(&bp->step[s]) == G_TIE; k++)
+        s = s ? s - 1 : bp->len - 1;
+    return bp->step[s].note;
+}
+
+static void draw_303(int band)
+{
+    int b = bidx(), c, o = band * BAND_H, n;       /* o: drawn in the screen's rows, minus the band's */
+    const bpart_t *bp = &cur_pat()->bass[b];
+    int ph = seq.playing ? eng_step[TRK_BASS0 + b] : -1, lo = 127, hi = 0;
+    uint16_t col = part_col();
+    uint32_t lmarks = 0;
+    char t[40], *q = t;
+    for (c = 0; c < bp->len && c < NSTEPS; c++)
+        if (bstep_gate(&bp->step[c]) != G_REST) {
+            if (bp->step[c].note < lo)
+                lo = bp->step[c].note;
+            if (bp->step[c].note > hi)
+                hi = bp->step[c].note;
+        }
+    if (lo > hi)
+        lo = hi = 33 + 12 * b;
+    lo -= 2;
+    hi += 2;
+    if (hi - lo < 14)
+        hi = lo + 14;
+    for (n = lo; n <= hi; n++)                     /* the line: pitch by height, the root's octaves ruled */
+        if ((n - (33 + 12 * b)) % 12 == 0) {
+            int y = note_y(n, lo, hi) - o;
+            put_note(t, n);
+            cv_rect(GX, y + 2, 213, 1, C_LINE);
+            cv_text(1, y - 4, &FONT_XS, t, C_DIM);
+        }
+    for (c = 0; c < 16; c++) {
+        int s = step_of(c), x = col_x(c), g;
+        const bstep_t *st = &bp->step[s < NSTEPS ? s : 0];
+        if (s >= bp->len) {
+            cv_rect(x + 5, ROLL_BOT + 4 - o, 2, 2, C_LINE);
+            continue;
+        }
+        g = bstep_gate(st);
+        if (s == ph)
+            cv_rect(x, ROLL_TOP - 4 - o, 12, ROLL_BOT - ROLL_TOP + 10, dim(col, 2));
+        if (g != G_REST) {
+            int hn = held_note_of(bp, s), y = note_y(hn, lo, hi) - o;
+            uint16_t fc = s == ui.held_step ? C_WHITE : (st->flags & BS_ACCENT) ? col : dim(col, 9);
+            box(x, y, 12, 5, fc);
+            if ((lmarks >> c) & 1u)                  /* the step's own values (p-locks): a notch */
+                cv_rect(x + 5, y - 3, 2, 2, C_WHITE);
+            if (g == G_TIE && c > 0)                 /* a tie: one brick with the note it holds */
+                cv_rect(col_x(c - 1) + 6, y, x - col_x(c - 1), 5, fc);
+            if ((st->flags & BS_SLIDE) && c < 15) {
+                int nx = s + 1 < bp->len ? s + 1 : 0, ny = note_y(bp->step[nx].note, lo, hi) - o;
+                cv_line(x + 11, y + 2, x + 14, ny + 2, C_WHITE);
+            }
+        }
+        rbox(x + 1, 101 - o, 10, 4, 2, g && (st->flags & BS_ACCENT) ? C_WHITE : C_LINE);   /* its accent, its slide */
+        rbox(x + 1, 113 - o, 10, 4, 2, g && (st->flags & BS_SLIDE) ? col : C_LINE);
+    }
+    cv_text(3, vc(&FONT_XS, 99, 8) - o, &FONT_XS, "AC", C_GRAY);
+    cv_text(3, vc(&FONT_XS, 111, 8) - o, &FONT_XS, "SL", C_GRAY);
+    if (ui.held_step >= 0 || ui.rec) {   /* the step held (or being written) */
+        int s = ui.held_step >= 0 ? ui.held_step : ui.wpos[b];
+        const bstep_t *st = &bp->step[s];
+        q = put_s(q, ui.held_step >= 0 ? "STEP " : "WRITE ");
+        q = put_i(q, s + 1);
+        q = put_s(q, "  ");
+        q = put_note(q, held_note_of(bp, s) + bp->transpose - 24);
+        if (bstep_gate(st) == G_TIE)
+            q = put_s(q, " TIE");
+        else if (bstep_gate(st) == G_NOTE && bass_note_len(bp, s) > 1)
+            q = put_i(put_s(q, " LEN "), bass_note_len(bp, s));
+        if (st->flags & BS_ACCENT)
+            q = put_s(q, " ACC");
+        if (st->flags & BS_SLIDE)
+            put_s(q, " SLIDE");
+        cv_text(4, vc(&FONT_B, 122, 16) - o, &FONT_B, t, C_WHITE);
+    }}
+
+/* a part's lane on HOME: the 16 steps of the page its playhead is on (bits: those 16, from base) */
+static void lane(int y, int p, uint32_t bits, int ph, int len, int base)
+{
+    int c, muted = part_muted(p);
+    cv_text(3, y, &FONT_XS, PART_S[p], muted ? C_DIM : PART_COL[p]);
+    for (c = 0; c < 16 && base + c < len; c++) {
+        uint16_t fc = (bits >> c & 1u) ? (muted ? C_DIM : PART_COL[p]) : C_LINE;
+        box(col_x(c), y + 2, 12, 9, fc);
+        if (seq.playing && (ph & 15) == c)
+            rbox(col_x(c) + 2, y + 12, 8, 2, 1, C_WHITE);
+    }
+}
 
 static void draw_home(int band)
 {
@@ -1943,6 +2843,7 @@ static uint32_t knobs_sig(void)
     MIXIN(ui.part);
     MIXIN(pgi);
     MIXIN(ui.touched);
+    MIXIN(ui.held_step);
     MIXIN(proj.set.palette);
     MIXIN(ui.sel[0] | ui.sel[1] << 8);
     MIXIN(seq.ppat[ui.part]);
@@ -1956,6 +2857,10 @@ static uint32_t knobs_sig(void)
         pref_t r = pg.r[pgi][i];
         MIXIN(r.kind | r.a << 8 | r.b << 16 | (uint32_t)r.c << 24);
         MIXIN(pref_get(r));
+    }
+    if (ui.held_step >= 0) {
+        const bstep_t *st = &cur_pat()->bass[bidx()].step[ui.held_step];
+        MIXIN(st->note | st->flags << 8);
     }
 #undef MIXIN
     return h;
@@ -2205,6 +3110,33 @@ static void sp_screen(void)
     }
 }
 
+/* the steps the white keys show, on: "STEPS 1-16 ON: 1 5 9 13" */
+static void sp_steps(void)
+{
+    int c, any = 0, len = steps_len();
+    if (!steps_view() || (!is_drum() && !is_303()))
+        return;
+    sp_cat(". STEPS ");
+    sp_int(ui.spage * 16 + 1);
+    sp_cat("-");
+    sp_int(ui.spage * 16 + 16);
+    sp_cat(" ON:");
+    for (c = 0; c < 16; c++) {
+        int s = step_of(c), on;
+        if (s >= len)
+            break;
+        on = is_drum() ? sm_get(cur_pat()->drum[ui.part].hit[ui.sel[ui.part]], s)
+                       : bstep_gate(&cur_pat()->bass[bidx()].step[s]) != G_REST;
+        if (on) {
+            sp_cat(" ");
+            sp_int(s + 1);
+            any = 1;
+        }
+    }
+    if (!any)
+        sp_cat(" NONE");
+}
+
 /* a card's line, as a sentence after the last: a line going on from the one before (indented, or after a
  * comma or a colon) joins it; two things on one line (three spaces apart) are two sentences */
 static void sp_line(const char *s)
@@ -2315,6 +3247,29 @@ static uint32_t sp_ctx_sig(void)
     MIXIN(ui.overlay == O_LIST ? (uint32_t)list_title[0] << 8 | (uint32_t)list_title[1] : 0);
 #undef MIXIN
     return h;
+}
+
+/* a step a key just put on or took off: "STEP 5 ON", "STEP 5 ON C3", "STEP 5 ACCENT" */
+static void sp_step(int s, int accent)
+{
+    char t[32], *q;
+    if (!ann_on())
+        return;
+    q = put_i(put_s(t, "STEP "), s + 1);
+    if (is_drum()) {
+        const dpart_t *d = &cur_pat()->drum[ui.part];
+        if (accent)
+            put_s(q, sm_get(d->accent, s) ? " ACCENT" : " NO ACCENT");
+        else
+            put_s(q, sm_get(d->hit[ui.sel[ui.part]], s) ? " ON" : " OFF");
+    } else if (is_303()) {
+        const bpart_t *bp = &cur_pat()->bass[bidx()];
+        if (bstep_gate(&bp->step[s]) == G_REST)
+            put_s(q, " OFF");
+        else
+            put_note(put_s(q, " ON "), held_note_of(bp, s) + bp->transpose - 24);
+    }
+    ann_say(t, 0, ANN_NOW);
 }
 
 static void speak(void)
@@ -2482,6 +3437,8 @@ void ui_init(void)
     ui.view = V_PART;
     ui.prev_view = V_PART;
     ui.part = PART_909;
+    ui.held_step = -1;
+    ui.hold_step = -1;
     ui.touched = -1;
     ui.overlay = O_NONE;
     palette_set(proj.set.palette);
