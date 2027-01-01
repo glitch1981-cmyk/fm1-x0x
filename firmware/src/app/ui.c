@@ -1376,8 +1376,6 @@ static void turn_ref(pref_t r, int e, int knob)
     cc_hand = 0;
 }
 
-static int rec_step(int track) { return eng_step[track]; }
-
 static void drum_key(int v, int down)
 {
     int k = ui.part;
@@ -1389,191 +1387,13 @@ static void drum_key(int v, int down)
     /* KEY SOUND STOPPED (the default): while the pattern plays a black key only selects its track,
      * so choosing one to edit does not add a hit to the groove; stopped, it plays it, and with REC
      * on it always does (that is how drums are recorded) */
-    if (proj.set.keysound || !seq.playing || ui.rec)
+    if (proj.set.keysound || !seq.playing)
         engine_drum(k, v, (ui.btn & (1u << B_ENV)) ? 1.0f : 0.75f);
     if (ui.btn & (1u << B_ENV))
         ui.btn_used |= 1u << B_ENV;
-    if (ui.rec && seq.playing) {
-        int s = rec_step(TRK_DRUM + k);
-        sm_set(cur_pat()->drum[k].hit[v], s);
-        if (ui.btn & (1u << B_ENV))
-            sm_set(cur_pat()->drum[k].accent, s);
-        mark_dirty();
-    }
-}
-
-#define STEP_TAP_MS 300u
-static uint32_t key_tap_ms;                            /* the key event's key: held this long (plat_key_tap_ms) */
-/* a white key: a step. An empty one is on at once; one already on comes off on a tap (a quick
- * release), and stays when held (EDIT: its p-locks) */
-static void drum_step(int white, int down)
-{
-    int k = ui.part, s = ui.spage * 16 + white;
-    dpart_t *d = &cur_pat()->drum[k];
-    uint32_t *bits = d->hit[ui.sel[k]];
-    if (s >= NSTEPS)
-        return;
-    if (!down) {
-        if (ui.hold_step == s) {
-            if (!ui.hold_created && !ui.hold_used && key_tap_ms < STEP_TAP_MS) {
-                sm_flip(bits, s);
-                mark_dirty();
-                sp_step(s, 0);
-            }
-            if (ui.hold_used)
-            ui.hold_step = -1;
-        }
-        return;
-    }
-    if (ui.btn & (1u << B_ENV)) {
-        sm_flip(d->accent, s);
-        ui.btn_used |= 1u << B_ENV;
-        mark_dirty();
-        sp_step(s, 1);
-        return;
-    }
-    ui.hold_step = (int8_t)s;
-    ui.hold_used = 0;
-    ui.hold_created = !sm_get(bits, s);
-    if (ui.hold_created) {
-        sm_flip(bits, s);
-        mark_dirty();
-        sp_step(s, 0);
-    }
 }
 
 static int kbd_note(int k) { return 41 + k + 12 * ui.oct; }
-
-static void bass_write(int b, int note, int gate)
-{
-    bpart_t *bp = &cur_pat()->bass[b];
-    int len = bp->len ? bp->len : 16, w = ui.wpos[b] % len;
-    uint8_t f = (uint8_t)gate;                        /* (MIDI in: with its accent) */
-    if ((gate & BS_GATE_MASK) == G_NOTE) {
-        if (ui.btn & (1u << B_ENV)) {
-            f |= BS_ACCENT;
-            ui.btn_used |= 1u << B_ENV;
-        }
-        if (ui.btn & (1u << B_LFO)) {
-            f |= BS_SLIDE;
-            ui.btn_used |= 1u << B_LFO;
-        }
-        bp->step[w].note = (uint8_t)note;
-    }
-    bp->step[w].flags = f;
-    ui.wpos[b] = (uint8_t)((w + 1) % len);
-    mark_dirty();
-}
-
-/* live recording (REC, playing): the note a key holds lasts as long as the key, as ties on the steps
- * the playhead reaches while it is down; a key played while another is held slides into it (the
- * held note's last step slides, as on SEQ). Stopped, a key played over another slides from the
- * step written before it. */
-static struct {
-    bpart_t *bp;                                      /* the line being written (none: 0) */
-    uint8_t first, last;                              /* the note's step, its last tie so far */
-    uint8_t midi;                                     /* held from MIDI: this note + 1; 0: by a key */
-} kbd_rec[NBASS];
-
-static void kbd_rec_end(int b)
-{
-    bpart_t *bp = kbd_rec[b].bp;
-    int len, s;
-    if (!bp)
-        return;
-    len = bp->len ? bp->len : 16;                     /* the old ties after the new end: rests */
-    for (s = (kbd_rec[b].last + 1) % len; s != kbd_rec[b].first && bstep_gate(&bp->step[s]) == G_TIE;
-         s = (s + 1) % len)
-        bp->step[s].flags = G_REST;
-    kbd_rec[b].bp = 0;
-}
-
-static void kbd_rec_tick(void)                         /* each pass of the main loop */
-{
-    int b;
-    for (b = 0; b < NBASS; b++) {
-        bpart_t *bp = kbd_rec[b].bp;
-        int s, len, held = kbd_rec[b].midi ? engine_midi_held(b) + 1 == kbd_rec[b].midi : kbd_held_note[b] != 0;
-        if (!bp)
-            continue;
-        if (!ui.rec || !seq.playing || !held || bp != &pat_of(PART_303A + b)->bass[b]) {
-            kbd_rec_end(b);
-            continue;
-        }
-        len = bp->len ? bp->len : 16;
-        s = rec_step(TRK_BASS0 + b) % len;
-        if (s == kbd_rec[b].last || s == kbd_rec[b].first)
-            continue;                                 /* (held round the whole line: it stops at its start) */
-        bp->step[s].flags = G_TIE;
-        kbd_rec[b].last = (uint8_t)s;
-        mark_dirty();
-    }
-}
-
-/* a note played into line bp of 303 b while the pattern plays, at step s; midi: the MIDI note + 1, 0 by a key */
-static void bass_rec(int b, bpart_t *bp, int s, int n, int acc, int legato, int midi)
-{
-    int len = bp->len ? bp->len : 16, p;
-    s %= len;
-    p = (s + len - 1) % len;
-    if (kbd_rec[b].bp == bp && kbd_rec[b].last == s && kbd_rec[b].first != s)
-        kbd_rec[b].last = (uint8_t)p;                 /* (its tie on this step: this note's now) */
-    if (legato && kbd_rec[b].bp == bp && kbd_rec[b].last == p)
-        bp->step[p].flags |= BS_SLIDE;                /* the held note glides into this one */
-    kbd_rec_end(b);
-    bp->step[s].note = (uint8_t)n;
-    bp->step[s].flags = (uint8_t)(G_NOTE | (acc ? BS_ACCENT : 0));
-    kbd_rec[b].bp = bp;
-    kbd_rec[b].first = kbd_rec[b].last = (uint8_t)s;
-    kbd_rec[b].midi = (uint8_t)midi;
-    mark_dirty();
-}
-
-/* a note played while stopped: the next step of the 303 on screen */
-static void bass_rec_step(int b, int n, int acc, int legato)
-{
-    bpart_t *bp = &cur_pat()->bass[b];
-    int len = bp->len ? bp->len : 16, p = (ui.wpos[b] % len + len - 1) % len;
-    if (legato && bstep_gate(&bp->step[p]) != G_REST)
-        bp->step[p].flags |= BS_SLIDE;                /* the step written before slides into this one */
-    bass_write(b, n, G_NOTE | (acc ? BS_ACCENT : 0));
-}
-
-/* the notes that came in over MIDI, with REC on: recorded as the keys are (the engine has played them). Every
- * part on its own channel, whatever part is on screen; stopped, only the 303 on screen, step by step. On
- * SONG, REC writes the song: the patterns are left alone. The break has no notes to record. A drum's velocity is only
- * its level, so it writes no accent (that would raise the whole step); ENV held does, as with the keys */
-static void note_in_drain(void)
-{
-    uint32_t e;
-    while (engine_note_take(&e)) {
-        int part = NI_PART(e), n = NI_NOTE(e), s = NI_STEP(e), acc = NI_VEL(e) >= MIDI_ACCENT;
-        pattern_t *pt = &proj.pat[NI_PAT(e)];
-        if (!ui.rec || perf_testing())
-            continue;
-        ui.act_t = plat_ms();                         /* (stopped: an undo step once it is quiet) */
-        if (part < NKIT) {
-            if (!NI_PLAYING(e) || !seq.playing)
-                continue;
-            sm_set(pt->drum[part].hit[n], s);
-            if (ui.btn & (1u << B_ENV)) {
-                sm_set(pt->drum[part].accent, s);
-                ui.btn_used |= 1u << B_ENV;
-            }
-            mark_dirty();
-        } else {
-            int b = part - PART_303A, held = n;
-            while (n < 12)                            /* (the notes a step can have) */
-                n += 12;
-            while (n > 108)
-                n -= 12;
-            if (NI_PLAYING(e) && seq.playing)
-                bass_rec(b, &pt->bass[b], s, n, acc, NI_LEGATO(e), held + 1);
-            else if (!seq.playing && ui.part == part)
-                bass_rec_step(b, n, acc, NI_LEGATO(e));
-        }
-    }
-}
 
 static void bass_kbd(int key, int down)
 {
@@ -1581,10 +1401,6 @@ static void bass_kbd(int key, int down)
     if (down) {
         engine_bass_on(b, n, acc, legato);
         kbd_held_note[b] = (uint8_t)n;
-        if (ui.rec && !seq.playing)
-            bass_rec_step(b, n, acc, legato);
-        else if (ui.rec)
-            bass_rec(b, &cur_pat()->bass[b], rec_step(TRK_BASS0 + b), n, acc, legato, 0);
     } else if (kbd_held_note[b] == n) {
         engine_bass_off(b);
         kbd_held_note[b] = 0;
@@ -1945,8 +1761,6 @@ static void input(void)
     uint32_t btn = plat_buttons(), keys = plat_keys(), ch, i;
     int e;
     cc_in_drain();                                     /* MIDI in's CCs: as their knobs (midicc.c) */
-    note_in_drain();                                   /* MIDI in's notes: recorded (REC) */
-    kbd_rec_tick();                                    /* live recording: a held 303 note's ties */
     ch = btn ^ ui.btn;
     for (i = 0; i < NB; i++) {
         uint32_t m = 1u << i;
