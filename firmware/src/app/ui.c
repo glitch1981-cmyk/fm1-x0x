@@ -109,7 +109,6 @@ static int is_drum(void) { return ui.part == PART_909 || ui.part == PART_808; }
 static int bidx(void) { return ui.part == PART_303B ? 1 : 0; }
 static int kbd_on(void) { return is_303() && (ui.rec || ui.freeplay[bidx()]); }   /* the keys a keyboard */
 static uint8_t kbd_held_note[NBASS];
-static int held_note_of(const bpart_t *bp, int s);
 static void sp_step(int s, int accent);       /* a step put on / off, to a screen reader */
 
 /* ============================================================ text helpers === */
@@ -1433,6 +1432,7 @@ static void draw_header(void)
             cv_text(x + 2, vc(&FONT_S, 1, 17), &FONT_S, b, (ui.frame & 16u) ? C_WHITE : C_GRAY);
         } else if (seq.chain_a != seq.chain_b) {
             cv_text(x + 3, vc(&FONT_XS, 1, 17), &FONT_XS, "CHN", C_AMB);
+        }
     }
     {   /* following an external clock, the measured tempo wanders a little from clock to clock: the
          * display averages it over about a second, and moves only when that is half a BPM away */
@@ -1457,7 +1457,6 @@ static void draw_header(void)
 }
 
 /* -------------------------------------------------------------- the views --- */
-#define GX 27
 static int32_t col_x(int c) { return 27 + c * 13 + (c >> 2); }   /* a pixel between beats */
 
 /* a part's lane on HOME: the 16 steps of the page its playhead is on (bits: those 16, from base) */
