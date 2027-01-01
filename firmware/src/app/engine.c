@@ -359,7 +359,7 @@ static const seq_sink_t SINK = {s_drum_seq, s_bon, s_boff, s_midi, s_step, 0};
 /* Master Clock owns realtime transport state; the engine owns physical MIDI output. */
 static void master_clock_send_transport(void)
 {
-    uint8_t status = clock_take_midi_transport(&master_clock);
+    uint8_t status = seq_take_midi_transport(&seq);
     if (status == 0xFAu || status == 0xFBu || status == 0xFCu)
         s_midi(0, status, 0, 0);
 }
@@ -916,7 +916,9 @@ void engine_render(int32_t *out_lr, uint32_t n)
         drain();
         fxbus_set_bpm(&fx, clock_tempo_steady(&master_clock));   /* external tempo held steady for delay time */
         seq_set_tempo(&seq, clock_tempo(&master_clock));
+        seq_set_external(&seq, master_clock.external);
         seq_apply_transport(&seq, clock_take_transport(&master_clock), &SINK);
+        if (seq_take_midi_reset(&seq)) clock_midi_reset(&master_clock);
         seq_advance(&seq, 0, &SINK);
         {
             uint32_t ticks = clock_take_ticks(&master_clock);
@@ -948,10 +950,14 @@ void engine_render(int32_t *out_lr, uint32_t n)
             PROF_T(pt);
             if (clock_advance(&master_clock, k))
                 seq_clock_lost(&seq);
+            if (seq_take_midi_reset(&seq))
+                clock_midi_reset(&master_clock);
             seq_set_tempo(&seq, clock_tempo(&master_clock));
+            seq_set_external(&seq, master_clock.external);
             if (!master_clock.external && master_clock.send_midi_clock)
                 clock_midi_advance(&master_clock, k << 8);
             seq_apply_transport(&seq, clock_take_transport(&master_clock), &SINK);
+            if (seq_take_midi_reset(&seq)) clock_midi_reset(&master_clock);
             seq_advance(&seq, k, &SINK);
             {
                 uint32_t ticks = clock_take_ticks(&master_clock);
@@ -1007,7 +1013,7 @@ void engine_init(pattern_t *patterns, song_t *song)
     fxbus_init(&fx, dly_buf, DLY_LEN);
     master_init(&mst);
     clock_init(&master_clock);
-    seq_init(&seq, patterns, &master_clock);
+    seq_init(&seq, patterns);
     seq.song = song;
     generator_event_init(&generator_events);
     generator_last_frame = 0;

@@ -48,7 +48,6 @@
 #pragma once
 #include <stdint.h>
 #include "pattern.h"
-#include "clock.h"
 
 #define FS 44100u
 #define TRK_DRUM 0                    /* + kit: 0 = 909, 1 = 808 */
@@ -122,14 +121,20 @@ typedef struct {
                                        * the part mutes, which the song and HOME set as a whole */
     volatile uint8_t accent_q7;       /* drum velocity of a non-accented hit, of 127 */
     seq_track_t t[NTRACKS];           /* TRK_DRUM, TRK_BASS0.. */
-    master_clock_t *clock;            /* transport and external-sync bridge (temporary) */
+    volatile uint8_t external;        /* supplied by the application clock service */
+    volatile uint8_t send_clock;      /* MIDI clock output enabled */
+    volatile uint8_t midi_reset_pending;
+    volatile uint8_t midi_transport_pending;
     float bpm;                        /* tempo snapshot supplied by the engine */
     uint8_t bass_notes_out[NBASS];    /* note echoed on MIDI, for the note off */
 } seq_t;
 
 /* The clock is initialized and owned by the application; the sequencer only borrows it. */
-void seq_init(seq_t *s, pattern_t *patterns, master_clock_t *clock);
+void seq_init(seq_t *s, pattern_t *patterns);
 void seq_set_tempo(seq_t *s, float bpm);
+void seq_set_external(seq_t *s, int external);
+uint8_t seq_take_midi_reset(seq_t *s);
+uint8_t seq_take_midi_transport(seq_t *s);
 uint32_t seq_until_event(seq_t *s, uint32_t n);
 void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o);
 void seq_apply_transport(seq_t *s, uint8_t requests, const seq_sink_t *o);

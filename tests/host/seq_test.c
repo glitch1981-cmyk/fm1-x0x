@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../../firmware/src/seq/sequencer.h"
+#include "../../firmware/src/seq/clock.h"
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("  FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -54,7 +55,7 @@ static void reset(void)
     for (i = 0; i < NPAT; i++)
         pattern_init(&P[i], 0x100 + i, 0x200 + i);
     clock_init(&master_clock);
-    seq_init(&S, P, &master_clock);
+    seq_init(&S, P);
     S.send_clock = 0;
     nev = 0;
     now = 0;

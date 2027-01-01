@@ -10,7 +10,7 @@ static const uint8_t GM_DRUM[NKIT][NDRUM] = {
     {36, 38, 41, 45, 50, 37, 39, 56, 49, 46, 42},   /* 808: BD SD LT MT HT RS CP CB CY OH CH */
 };
 
-void seq_init(seq_t *s, pattern_t *patterns, master_clock_t *clock)
+void seq_init(seq_t *s, pattern_t *patterns)
 {
     uint32_t i;
     uint8_t *p = (uint8_t *)s;
@@ -19,8 +19,8 @@ void seq_init(seq_t *s, pattern_t *patterns, master_clock_t *clock)
     s->pat = patterns;
     for (i = 0; i < NTRACKS; i++)
         s->pcue[i] = 0xFF;
-    s->clock = clock;
     s->bpm = 120.0f;
+    s->send_clock = 1;
     s->accent_q7 = 88;                /* a 909 non-accented hit sits ~3 dB under an accent */
     {
         static const uint8_t CH[NTRACKS] = {9, 10, 1, 2};   /* 909 10, 808 11, 303s 2 / 3 */
@@ -45,6 +45,11 @@ void seq_set_tempo(seq_t *s, float bpm)
     if (bpm > 300.0f) bpm = 300.0f;
     s->bpm = bpm;
 }
+
+void seq_set_external(seq_t *s, int external) { s->external = (uint8_t)(external != 0); }
+uint8_t seq_take_midi_reset(seq_t *s) { uint8_t v = s->midi_reset_pending; s->midi_reset_pending = 0; return v; }
+uint8_t seq_take_midi_transport(seq_t *s) { uint8_t v = s->midi_transport_pending; s->midi_transport_pending = 0; return v; }
+
 
 uint32_t seq_step_q8(const seq_t *s, int rate)
 {
@@ -339,7 +344,7 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
         fire_drum(s, t, p, o);
     else
         fire_bass(s, t - TRK_BASS0, p, L, carry, o);
-    if (s->clock->external) {
+    if (s->external) {
         tr->to_next = NEVER;                         /* the clock arms the next one */
     } else {
         /* Schedule the next step from this step's grid slot, not from when this step played, so that
@@ -384,14 +389,14 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
         tr->to_off = 0;
         /* Continue on the internal clock as an external clock's first tick would (ext_ticks): treat now
          * as the coming step's grid slot, so that an odd step still plays late by the swing. */
-        tr->swing_delay = !s->clock->external && tr->started ? next_swing_delay(s, t, tr->pos, rate, seq_step_q8(s, rate)) : 0;
+        tr->swing_delay = !s->external && tr->started ? next_swing_delay(s, t, tr->pos, rate, seq_step_q8(s, rate)) : 0;
         tr->to_next = s->clock->external ? NEVER : tr->swing_delay;
         tr->ext_ticks = (uint8_t)(TICKS_PER_STEP[rate] - 1);   /* the first clock is the downbeat */
     }
-    clock_midi_reset(s->clock);
+    s->midi_reset_pending = 1;
     s->playing = 1;
     if (!s->clock->external && s->clock->send_midi_clock)
-        clock_request_midi_transport(s->clock, from_top ? 0xFAu : 0xFBu);
+        s->midi_transport_pending = from_top ? 0xFAu : 0xFBu;
 }
 
 /* the step before p in this part's direction (a ping-pong turns back at the ends; random stays) */
@@ -480,7 +485,7 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
     for (t = 0; t < NTRACKS; t++)
         s->t[t].to_next = NEVER;
     if (!s->clock->external && s->clock->send_midi_clock)
-        clock_request_midi_transport(s->clock, 0xFCu);
+        s->midi_transport_pending = 0xFCu;
 }
 
 /* Apply one already-measured external MIDI clock tick to the running tracks. */
@@ -548,7 +553,7 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
     uint32_t dq = k << 8;
     if (!s->playing) {
         if (!s->clock->external)
-            clock_midi_reset(s->clock);
+            s->midi_reset_pending = 1;
         for (t = 0; t < NTRACKS; t++)                /* stopped: a cue takes effect at once */
             if (s->pcue[t] < NPAT) {
                 s->ppat[t] = s->pcue[t];
