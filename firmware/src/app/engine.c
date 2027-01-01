@@ -360,9 +360,8 @@ static const seq_sink_t SINK = {s_drum_seq, s_bon, s_boff, s_midi, s_step, 0};
 static void master_clock_send_transport(void)
 {
     uint8_t status = clock_take_midi_transport(&master_clock);
-    if (status == 1u) s_midi(0, 0xFA, 0, 0);
-    else if (status == 2u) s_midi(0, 0xFB, 0, 0);
-    else if (status == 3u) s_midi(0, 0xFC, 0, 0);
+    if (status == 0xFAu || status == 0xFBu || status == 0xFCu)
+        s_midi(0, status, 0, 0);
 }
 
 /* ------------------------------------------------------------- MIDI CC --- */
@@ -917,6 +916,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
         drain();
         fxbus_set_bpm(&fx, clock_tempo_steady(&master_clock));   /* external tempo held steady for delay time */
         seq_set_tempo(&seq, clock_tempo(&master_clock));
+        seq_apply_transport(&seq, clock_take_transport(&master_clock), &SINK);
         seq_advance(&seq, 0, &SINK);
         {
             uint32_t ticks = clock_take_ticks(&master_clock);
@@ -951,6 +951,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
             seq_set_tempo(&seq, clock_tempo(&master_clock));
             if (!master_clock.external && master_clock.send_midi_clock)
                 clock_midi_advance(&master_clock, k << 8);
+            seq_apply_transport(&seq, clock_take_transport(&master_clock), &SINK);
             seq_advance(&seq, k, &SINK);
             {
                 uint32_t ticks = clock_take_ticks(&master_clock);

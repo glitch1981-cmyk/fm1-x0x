@@ -528,23 +528,24 @@ void seq_clock_lost(seq_t *s)
         }
 }
 
+void seq_apply_transport(seq_t *s, uint8_t requests, const seq_sink_t *o)
+{
+    if (requests & 2u) {
+        if (s->playing)
+            do_stop(s, o);
+    }
+    if (requests & 1u)
+        do_start(s, 1, o);
+    if (requests & 4u)
+        do_start(s, 0, o);
+    if ((requests & 8u) && s->playing && !s->clock->external)
+        do_sync(s, o);
+}
+
 void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
 {
     int t, guard;
     uint32_t dq = k << 8;
-    {
-        uint8_t requests = clock_take_transport(s->clock);
-        if (requests & 2u) {
-            if (s->playing)
-                do_stop(s, o);
-        }
-        if (requests & 1u)
-            do_start(s, 1, o);
-        if (requests & 4u)
-            do_start(s, 0, o);
-        if ((requests & 8u) && s->playing && !s->clock->external)
-            do_sync(s, o);
-    }
     if (!s->playing) {
         if (!s->clock->external)
             clock_midi_reset(s->clock);

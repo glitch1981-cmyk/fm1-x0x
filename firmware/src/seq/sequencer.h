@@ -132,6 +132,7 @@ void seq_init(seq_t *s, pattern_t *patterns, master_clock_t *clock);
 void seq_set_tempo(seq_t *s, float bpm);
 uint32_t seq_until_event(seq_t *s, uint32_t n);
 void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o);
+void seq_apply_transport(seq_t *s, uint8_t requests, const seq_sink_t *o);
 /* Called by the application timebase when external MIDI clock times out. */
 void seq_clock_lost(seq_t *s);
 void seq_external_tick(seq_t *s, uint32_t external_period);
