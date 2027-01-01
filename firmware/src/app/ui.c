@@ -267,6 +267,67 @@ static int pref_get(pref_t r)
     case R_BATT: return plat_battery() < 0 ? 5 : plat_battery();
     default: break;
     }
+    return 0;
+}
+
+static void pref_set(pref_t r, int v)
+{
+    const x0x_param_t *d = pref_desc(r);
+    if (!d || r.kind == R_ACT)
+        return;
+    v = v < 0 ? 0 : v > d->max ? d->max : v;
+    mark_dirty();
+    switch (r.kind) {
+    case R_ENG:
+        proj.sound.v[r.a][r.b][r.c] = (uint8_t)v;
+        engine_set(r.a, r.b, r.c, v);
+        if (r.a == T_MST && r.c == MST_COMP1)          /* the macros: the details they set, for the list */
+            master_comp1_pots(v, &proj.sound.v[T_MST][0][MST_THRESH], &proj.sound.v[T_MST][0][MST_RATIO],
+                              &proj.sound.v[T_MST][0][MST_MAKEUP]);
+        else if (r.a == T_MST && r.c == MST_DJF)
+            master_djf_pots(v, &proj.sound.v[T_MST][0][MST_MODE], &proj.sound.v[T_MST][0][MST_CUTOFF]);
+        break;
+    case R_SWING: pat_of(PART_909)->swing = (uint8_t)v; break;
+    case R_TEMPO: master_clock.bpm = (float)(v + 20); break;
+    case R_ACCENT: seq.accent_q7 = (uint8_t)v; break;
+    case R_CLKOUT: master_clock.send_midi_clock = (uint8_t)v; break;
+    case R_NOTEOUT: seq.send_notes = (uint8_t)v; break;
+    case R_PALETTE: proj.set.palette = (uint8_t)v; palette_set((uint32_t)v); break;
+    case R_KEYLED: proj.set.keyled = (uint8_t)v; break;
+    case R_KEYSOUND: proj.set.keysound = (uint8_t)v; break;
+    case R_AUTOSAVE: proj.set.autosave_off = (uint8_t)!v; ui.last_autosave = (uint8_t)!v; break;
+    case R_MIDICH: seq.ch[r.a % NPARTS] = (uint8_t)(v ? v - 1 : SEQ_CH_OFF); break;
+    case R_OUTLOUD: proj.set.out_loud = (uint8_t)v; engine_out_loud(v); break;
+    case R_USBFULL: proj.set.usb_full = (uint8_t)v; engine_usb_full(v); break;
+    case R_CORES:
+        proj.set.one_core = (uint8_t)v;
+        say("AT THE NEXT POWER-ON", 0);
+        break;
+    case R_CCOUT: proj.set.cc_out = (uint8_t)v; project_apply_cc(); break;
+    case R_MIXCH: proj.set.mix_ch = (uint8_t)(v ? v : 17); project_apply_cc(); break;
+    case R_FREEPLAY:
+        ui.freeplay[r.a] = (uint8_t)v;
+        if (!v && kbd_held_note[r.a]) {                /* a key still down: let it go */
+            engine_bass_off(r.a);
+            kbd_held_note[r.a] = 0;
+        }
+        break;
+    case R_TAPE: {                                    /* 0..15 the clean digital delay; above, tape, wearing */
+        uint8_t ty = (uint8_t)(v >= 16), we = (uint8_t)(ty ? (v - 16) * 127 / 111 : proj.sound.v[T_FX][0][FX_DL_WEAR]);
+        proj.sound.v[T_FX][1][0] = (uint8_t)v;
+        proj.sound.v[T_FX][0][FX_DL_TYPE] = ty;
+        proj.sound.v[T_FX][0][FX_DL_WEAR] = we;
+        engine_set(T_FX, 0, FX_DL_TYPE, ty);
+        engine_set(T_FX, 0, FX_DL_WEAR, we);
+        break;
+    }
+    case R_STALLS:
+        perf.stalls_on = (uint8_t)v;
+        plat_stalls_enable(v);
+        perf.have = 0;                                /* the next window starts the counts again */
+        break;
+    default: break;
+    }
     cc_out_pref(r);
 }
 
