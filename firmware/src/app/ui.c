@@ -1689,12 +1689,6 @@ static void button_tap(int b)
         } else if (ui.view == V_HOME) {   /* the pattern bank: 1-16, 17-32 */
             ui.pbank = (uint8_t)up;
             say(up ? "PATTERNS 17-32" : "PATTERNS 1-16", 0);
-        } else {
-            char t[20];
-            int pg_ = ui.spage + (up ? 1 : -1);
-            ui.spage = (uint8_t)(pg_ < 0 ? 0 : pg_ > NSTEPS / 16 - 1 ? NSTEPS / 16 - 1 : pg_);
-            put_i(put_s(put_i(put_s(t, "STEPS "), ui.spage * 16 + 1), "-"), ui.spage * 16 + 16);
-            say(t, 0);
         }
         break;
     }
@@ -3023,14 +3017,8 @@ static void draw_main(void)
             draw_mix(band);
         else if (ui.view == V_PERF)
             draw_perf(band);
-        else if (part_view() && ui.seq_context)
+        else if (part_view())
             draw_part_context(band);
-        else if (is_drum())
-            draw_drum(band);
-        else if (is_303())
-            draw_303(band);
-        else
-            draw_303(band);
         if (band == 1 && readout)
             draw_readout();
     }
@@ -3197,7 +3185,7 @@ static void leds(void)
         b |= 1u << B_GLO;
     if (ui.overlay != O_NONE)
         b |= 1u << B_SEL;
-    if (ui.view == V_HOME ? ui.pbank : ui.spage)
+    if (ui.view == V_HOME && ui.pbank)
         b |= 1u << B_OCTUP;
     if (ui.dirty && blink && ui.view == V_GLO)
         b |= 1u << B_SAVE;
@@ -3231,34 +3219,12 @@ static void leds(void)
         } else if (ui.view == V_MIX || ui.view == V_FX) {
             /* the master and the effects: the keys have nothing to choose */
         } else if (is_drum()) {
-            const dpart_t *d0 = &cur_pat()->drum[ui.part];
-            const uint32_t *bits = (ui.btn & (1u << B_ENV)) ? d0->accent : d0->hit[ui.sel[ui.part]];
-            int ph = eng_step[TRK_DRUM + ui.part];
-            for (i = 0; i < 16; i++) {
-                int s = step_of((int)i), on = s < d0->len && sm_get(bits, s);
-                if (seq.playing && s == ph)
-                    on = !on;
-                if (on)
-                    k |= 1u << WHITE_KEY[i];
-            }
-            for (i = 0; i < NDRUM && i < 11u; i++) {    /* the track bright (blinking: muted), the others */
-                int mu = track_muted(ui.part, (int)i);  /* with hits dim, muted dark */
+            for (i = 0; i < NDRUM && i < 11u; i++) {
+                int mu = track_muted(ui.part, (int)i);
                 if ((int)i == ui.sel[ui.part] ? !mu || blink : 0)
                     k |= 1u << BLACK_KEY[i];
-                else if ((int)i != ui.sel[ui.part] && sm_any(d0->hit[i]) && !mu)
+                else if (!mu)
                     d |= 1u << BLACK_KEY[i];
-            }
-        } else if (is_303() && !kbd_on()) {           /* notes bright, ties dim */
-            const bpart_t *bp = &cur_pat()->bass[bidx()];
-            int ph = eng_step[TRK_BASS0 + bidx()];
-            for (i = 0; i < 16; i++) {
-                int s = step_of((int)i), g = s < bp->len ? bstep_gate(&bp->step[s]) : G_REST, on = g == G_NOTE;
-                if (seq.playing && s == ph)
-                    on = !on;
-                if (on)
-                    k |= 1u << WHITE_KEY[i];
-                else if (g == G_TIE)
-                    d |= 1u << WHITE_KEY[i];
             }
         } else if (is_303()) {                        /* the keyboard: its Cs dim, to find your place */
             for (i = 0; i < NKEYS; i++)
@@ -3463,7 +3429,6 @@ static void sp_front(int all)
     } else {
         sp_screen();
         if (all)
-            sp_steps();
     }
 }
 
