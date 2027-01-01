@@ -916,6 +916,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
         PROF_T(pt);
         drain();
         fxbus_set_bpm(&fx, clock_tempo_steady(&master_clock));   /* external tempo held steady for delay time */
+        seq_set_tempo(&seq, clock_tempo(&master_clock));
         seq_advance(&seq, 0, &SINK);
         {
             uint32_t ticks = clock_take_ticks(&master_clock);
@@ -947,6 +948,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
             PROF_T(pt);
             if (clock_advance(&master_clock, k))
                 seq_clock_lost(&seq);
+            seq_set_tempo(&seq, clock_tempo(&master_clock));
             if (!master_clock.external && master_clock.send_midi_clock)
                 clock_midi_advance(&master_clock, k << 8);
             seq_advance(&seq, k, &SINK);

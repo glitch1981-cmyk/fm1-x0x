@@ -122,12 +122,14 @@ typedef struct {
                                        * the part mutes, which the song and HOME set as a whole */
     volatile uint8_t accent_q7;       /* drum velocity of a non-accented hit, of 127 */
     seq_track_t t[NTRACKS];           /* TRK_DRUM, TRK_BASS0.. */
-    master_clock_t *clock;            /* externally owned master tempo and sync service */
+    master_clock_t *clock;            /* transport and external-sync bridge (temporary) */
+    float bpm;                        /* tempo snapshot supplied by the engine */
     uint8_t bass_notes_out[NBASS];    /* note echoed on MIDI, for the note off */
 } seq_t;
 
 /* The clock is initialized and owned by the application; the sequencer only borrows it. */
 void seq_init(seq_t *s, pattern_t *patterns, master_clock_t *clock);
+void seq_set_tempo(seq_t *s, float bpm);
 uint32_t seq_until_event(seq_t *s, uint32_t n);
 void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o);
 /* Called by the application timebase when external MIDI clock times out. */

@@ -20,6 +20,7 @@ void seq_init(seq_t *s, pattern_t *patterns, master_clock_t *clock)
     for (i = 0; i < NTRACKS; i++)
         s->pcue[i] = 0xFF;
     s->clock = clock;
+    s->bpm = 120.0f;
     s->accent_q7 = 88;                /* a 909 non-accented hit sits ~3 dB under an accent */
     {
         static const uint8_t CH[NTRACKS] = {9, 10, 1, 2};   /* 909 10, 808 11, 303s 2 / 3 */
@@ -38,9 +39,16 @@ void seq_init(seq_t *s, pattern_t *patterns, master_clock_t *clock)
  * jitter of the two ends only), moved only when a beat is more than 0.4 % off: a steady clock leaves it alone, a
  * tempo change reaches it within a beat */
 
+void seq_set_tempo(seq_t *s, float bpm)
+{
+    if (bpm < 20.0f) bpm = 20.0f;
+    if (bpm > 300.0f) bpm = 300.0f;
+    s->bpm = bpm;
+}
+
 uint32_t seq_step_q8(const seq_t *s, int rate)
 {
-    float bpm = clock_tempo(s->clock), q;
+    float bpm = s->bpm, q;
     if (bpm < 20.0f)
         bpm = 20.0f;
     if (bpm > 300.0f)
