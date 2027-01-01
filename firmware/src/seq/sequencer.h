@@ -19,7 +19,7 @@
  * Song: one entry per bar, each part's pattern and the part mutes. song_on plays it (and
  * loops); song_on + song_rec writes the live state (cues, mutes) into it from song_start on.
  *
- * Clock: internal (BPM) or external (24 ppqn MIDI clock, fed with seq_ext_clock()).
+ * Clock timing is supplied by the externally owned master-clock service.
  *
  * Swing delays every second 16th (909 shuffle: 0 = straight, 100 = 75 %).
  *
@@ -131,12 +131,6 @@ void seq_init(seq_t *s, pattern_t *patterns, master_clock_t *clock);
 uint32_t seq_until_event(seq_t *s, uint32_t n);
 void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o);
 
-/* main loop / MIDI side (all are flag writes picked up at the next block) */
-void seq_start(seq_t *s);             /* from step 1 of the current (or cued) pattern */
-void seq_stop(seq_t *s);
-void seq_continue(seq_t *s);
-void seq_sync(seq_t *s);              /* a tap: every part to the 909's nearest quarter, now */
-void seq_ext_clock(seq_t *s);         /* one 24-ppqn tick (USB MIDI 0xF8) */
 void seq_cue(seq_t *s, int pattern);  /* every part, at the end of the bar (now, if stopped) */
 void seq_cue_part(seq_t *s, int part, int pattern);
 void seq_chain(seq_t *s, int a, int b);
@@ -145,7 +139,5 @@ int seq_part_muted(const seq_t *s, int part);
 
 /* steps of one part's rate, in samples Q8 (no swing) at the current tempo */
 uint32_t seq_step_q8(const seq_t *s, int rate);
-float seq_tempo(const seq_t *s);      /* the tempo in effect (internal or measured) */
-float seq_tempo_steady(const seq_t *s);   /* the same, held steady on an external clock: for the delay's time */
 int seq_part_len(const seq_t *s, int t);         /* steps in part t's pattern */
 int seq_next_step(seq_t *s, int t, int p);       /* the step after p (direction; no commit) */

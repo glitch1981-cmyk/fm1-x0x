@@ -191,3 +191,10 @@ The audit confirmed direct dependencies in `pattern.h/c`, `sequencer.h/c`, `engi
 - The legacy sequencer still consumes the Master Clock service internally through its clock pointer while its pattern runtime remains active. This commit does not claim Native Sequencer removal.
 - Commit: `f262d134e4a000a820a07f944a30abb51b258099` (`refactor: route app transport through master clock`). GitHub Actions host-build passed: https://github.com/glitch1981-cmyk/fm1-x0x/actions/runs/53038314546.
 - Target firmware build and hardware timing remain unverified.
+
+
+### Master Clock API boundary follow-up (2027-01-01)
+
+- Removed the legacy sequencer wrapper declarations/definitions for Start, Stop, Continue, Sync, external MIDI ticks, and tempo getters. Application/UI/MIDI/FX code already called the master clock service directly.
+- Sequencer step timing now reads BPM directly from its injected master-clock service; it no longer exports clock/transport control as a sequencer API.
+- This is an API-boundary cleanup only: native pattern playback still consumes master-clock transport requests inside `seq_advance()` and remains scheduled for removal in the next stage.
