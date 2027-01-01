@@ -36,19 +36,12 @@ typedef struct {
     uint8_t view, part, prev_view, seq_context;
     uint8_t sel[NKIT];
     uint8_t page[NVIEWS][NPARTS];
-    uint8_t spage;                     /* the 16 steps the white keys show: 0 = 1-16 .. 3 = 49-64 */
     uint8_t pbank;                     /* the 16 patterns HOME's white keys choose: 0 = 1-16, 1 = 17-32 */
     uint8_t mixsel;                    /* MIX's PARTS: the part the knobs set (black keys 1-4) */
     int8_t oct;
     uint8_t rec;
     uint8_t freeplay[NBASS];           /* SEQ > FREE PLAY: the keys play the 303, nothing written (not saved) */
     uint8_t wpos[NBASS];
-    int8_t held_step;
-    uint8_t step_edited;
-    uint8_t step_preview;              /* the held step is sounding (only while stopped) */
-    uint8_t step_created;              /* the press turned the held step on (its release keeps it) */
-    int8_t hold_step;                  /* a drum machine: the step (white key) held, -1 none */
-    uint8_t hold_created, hold_used;   /* drums: the press turned the step on; a knob used it */
         uint32_t btn, keys, btn_used;
     int8_t chain_first;
     uint32_t enc_t[NE];
@@ -111,7 +104,6 @@ static struct {
 static pattern_t *pat_of(int part) { return &proj.pat[seq.ppat[part]]; }
 static pattern_t *cur_pat(void) { return pat_of(ui.part); }    /* the pattern the part on screen plays */
 static int part_view(void) { return ui.view == V_PART || ui.view == V_ARP; }
-static int steps_view(void) { return ui.view == V_PART; }   /* the keys are the part's steps */
 static int is_303(void) { return ui.part == PART_303A || ui.part == PART_303B; }
 static int is_drum(void) { return ui.part == PART_909 || ui.part == PART_808; }
 static int bidx(void) { return ui.part == PART_303B ? 1 : 0; }
@@ -1352,8 +1344,6 @@ static void set_view(int v)
     if (v != ui.view)
         ui.prev_view = ui.view;
     ui.view = (uint8_t)v;
-    ui.held_step = -1;
-    ui.hold_step = -1;
     ui.overlay = O_NONE;
     build_pages();
 }
@@ -1403,806 +1393,6 @@ static void bass_kbd(int key, int down)
     }
 }
 
-/* how many steps the note at step s lasts: itself and the TIEs after it */
-static int bass_note_len(const bpart_t *bp, int s)
-{
-    int len = bp->len ? bp->len : 16, n = 1;
-    while (n < len && bstep_gate(&bp->step[(s + n) % len]) == G_TIE)
-        n++;
-    return n;
-}
-
-/* an edit sounds as the drum keys do (KEY SOUND): while stopped or recording, or always */
-static int all_on(int w)                               /* every part plays pattern w */
-{
-    int p;
-    for (p = 0; p < NPARTS; p++)
-        if (seq.ppat[p] != w)
-            return 0;
-    return 1;
-}
-
-static const uint32_t MUTE_MASK[NPARTS] = {(1u << NDRUM) - 1u, ((1u << NDRUM) - 1u) << NDRUM, 1u << MUTE_BASS0, 1u << (MUTE_BASS0 + 1)};
-static int part_muted(int p) { return (seq.mute & MUTE_MASK[p]) == MUTE_MASK[p]; }
-
-static int perf_testing(void) { return perf.test >= 0 && perf.phase != 4; }
-
-static void mute_part(int p)                         /* a whole part on / off (HOME, MIX's PARTS) */
-{
-    seq.mute = part_muted(p) ? seq.mute & ~MUTE_MASK[p] : seq.mute | MUTE_MASK[p];
-    say(part_muted(p) ? "MUTED " : "UNMUTED ", PART_N[p]);
-}
-static int track_muted(int km, int v) { return (int)(seq.vmute >> (km * NDRUM + v) & 1u); }
-static void mute_track(int km, int v)                /* one drum track on / off */
-{
-    seq.vmute ^= 1u << (km * NDRUM + v);
-    say(track_muted(km, v) ? "MUTED " : "UNMUTED ", engine_voice_name(km ? T_808 : T_909, v));
-}
-
-static void key_event(int k, int down)
-{
-    int w = KEY_WHITE[k], bl = KEY_BLACK[k], wp = w >= 0 ? ui.pbank * 16 + w : -1;   /* wp: a white key's pattern */
-    if (ui.overlay == O_ASK || ui.view == V_PERF || perf_testing())
-        return;
-    if (down && w >= 0 && (ui.btn & (1u << B_SAVE))) {     /* SAVE held + white key: paste the pattern here */
-        ui.btn_used |= 1u << B_SAVE;
-        if (all_on(wp))
-            return;
-        if (pattern_used(&proj.pat[wp])) {
-            char t[24];
-            put_s(put_i(put_s(t, "PASTE OVER P"), wp + 1), "?");
-            ask(ACT_COPY, wp, t, "IT HAS NOTES");
-        } else
-            run_action(ACT_COPY, wp);
-        return;
-    }
-    if (w >= 0 && (ui.view == V_HOME || (ui.btn & (1u << B_HOME)))) {
-        if (ui.btn & (1u << B_HOME))
-            ui.btn_used |= 1u << B_HOME;
-        if (down) {
-            if (ui.chain_first >= 0 && ui.chain_first != wp) {
-                char t[16], *q = t;
-                seq_chain(&seq, ui.chain_first, wp);
-                q = put_i(q, (ui.chain_first < wp ? ui.chain_first : wp) + 1);
-                *q++ = '-';
-                put_i(q, (ui.chain_first < wp ? wp : ui.chain_first) + 1);
-                say("CHAIN P", t);
-            } else {
-                ui.chain_first = (int8_t)wp;
-                seq_chain(&seq, 0, 0);
-                seq_cue(&seq, wp);
-            }
-        } else if (ui.chain_first == wp) {
-            ui.chain_first = -1;
-        }
-        return;
-    }
-    if (bl >= 0 && (ui.btn & (1u << B_HOME)) && (drum_mix_page() >= 0 || (ui.view == V_MIX && cur_page() == 0))) {
-        ui.btn_used |= 1u << B_HOME;                  /* MIX + HOME + black key: mute that channel */
-        if (down && drum_mix_page() >= 0)
-            mute_track(drum_mix_page(), bl);
-        else if (down && bl < NPARTS)
-            mute_part(bl);
-        return;
-    }
-    if (bl >= 0 && ui.view == V_MIX && cur_page() == 0) {   /* MIX's PARTS: black keys 1-4 pick the part */
-        if (down && bl < NPARTS) {
-            ui.mixsel = (uint8_t)bl;
-            build_pages();
-            refresh_list();
-        }
-        return;
-    }
-    if (bl >= 0 && drum_mix_page() >= 0) {            /* MIX, a drum machine's page: black keys pick the track */
-        if (down) {
-            int km = drum_mix_page();
-            ui.sel[km] = (uint8_t)bl;
-            if (proj.set.keysound || !seq.playing)
-                engine_drum(km, bl, 0.75f);
-            build_pages();
-            refresh_list();
-        }
-        return;
-    }
-    if (ui.view == V_HOME && bl >= 0) {
-        if (down && bl < NPARTS)
-            mute_part(bl);
-        return;
-    }
-    if (ui.view == V_MIX || ui.view == V_FX)          /* MASTER, FX: the keys choose nothing (they used to */
-        return;                                       /* play the part's steps or the break's slices) */
-    if (is_drum() && bl >= 0 && (ui.btn & (1u << B_HOME))) {   /* HOME + black key: mute that track */
-        ui.btn_used |= 1u << B_HOME;
-        if (down)
-            mute_track(ui.part, bl);
-        return;
-    }
-    if (is_drum()) {
-        if (bl >= 0)
-            drum_key(bl, down);
-        /* White keys no longer edit native pattern steps. */
-    } else if (is_303()) {
-        if (kbd_on())                                  /* REC: the keys play and write notes; FREE PLAY: play */
-            bass_kbd(k, down);
-    }
-}
-
-static void list_move(int d)
-{
-    int s = ui.list_sel, step = d < 0 ? -1 : 1, t;
-    for (; d; d -= step) {                             /* a row at a time, over the section headers */
-        for (t = s + step; t >= 0 && t < ui.list_n && list_skip(t); t += step)
-            ;
-        if (t < 0 || t >= ui.list_n)
-            break;
-        s = t;
-    }
-    ui.list_sel = (uint8_t)s;
-    if (ui.list_sel < ui.list_top)
-        ui.list_top = ui.list_sel;
-    if (ui.list_sel >= ui.list_top + 6)
-        ui.list_top = (uint8_t)(ui.list_sel - 5);
-}
-
-static void list_enter(void)
-{
-    pref_t r = list_rows[ui.list_sel];
-    if (r.kind != R_ACT)
-        return;
-    if (r.a == ACT_CLEAR_PAT)
-        ask(ACT_CLEAR_PAT, 0, "CLEAR THIS PATTERN?", "ALL FIVE PARTS");
-    else if (r.a == ACT_RESET)
-        ask(ACT_RESET, 0, "FACTORY RESET?", "SOUND, PATTERNS, SONG");
-    else
-        run_action(r.a, 0);
-}
-
-static void close_overlay(void)
-{
-    if (ui.view == V_GLO) {
-        ui.overlay = O_NONE;
-        set_view(ui.prev_view == V_GLO ? V_PART : ui.prev_view);
-        return;
-    }
-    ui.overlay = O_NONE;
-}
-
-static void button_tap(int b)
-{
-    if (perf_testing()) {                             /* the test owns the transport: HOME or PLAY stop it */
-        if ((b == B_HOME || b == B_PLAY) && perf.phase != 3)
-            perf_test_abort();
-        return;
-    }
-    if (ui.overlay == O_ASK) {                        /* a question takes SEL or HOME only */
-        if (b == B_SEL) {
-            ui.overlay = O_NONE;
-            run_action(ui.ask_act, ui.ask_arg);
-        } else if (b == B_HOME) {
-            ui.overlay = O_NONE;
-            say("CANCELLED", 0);
-        } else
-            return;
-        if (ui.view == V_GLO)
-            ui.overlay = O_LIST;
-        return;
-    }
-    switch (b) {
-    case B_PLAY:
-        if (ui.btn & (1u << B_HOME)) {               /* HOME + PLAY: redo */
-            ui.btn_used |= 1u << B_HOME;
-            do_undo(1);
-            break;
-        }
-        if (seq.playing)
-            clock_request_stop(&master_clock);
-        else {
-            clock_request_start(&master_clock);
-        }
-        break;
-    case B_REC:
-        if (ui.btn & (1u << B_HOME)) {               /* HOME + REC: undo */
-            ui.btn_used |= 1u << B_HOME;
-            do_undo(0);
-            break;
-        }
-        if (ui.btn & (1u << B_SAVE)) {               /* SAVE + REC: clear this part (asks) */
-            char t[24];
-            ui.btn_used |= 1u << B_SAVE;
-            put_s(put_s(t, "CLEAR "), PART_N[ui.part]);
-            ask(ACT_CLEAR_PART, ui.part, t, "IN THIS PATTERN?");
-            break;
-        }
-        ui.rec = !ui.rec;
-        if (ui.rec && is_303())
-            ui.wpos[bidx()] = 0;
-        say(ui.rec ? "RECORD ON: KEYS + KNOBS" : "RECORD OFF", 0);
-        break;
-    case B_HOME:
-        if (ui.overlay != O_NONE || ui.view == V_GLO)
-            close_overlay();
-        else
-            set_view(V_HOME);
-        break;
-    case B_SEL:
-        if (ui.overlay == O_LIST)
-            list_enter();
-        else
-            open_list_of_pages();
-        break;
-    case B_EDIT:
-        ui.seq_context = 0;
-        if (ui.view == V_PART && ui.overlay == O_NONE)
-            *page_of(V_PART) = (uint8_t)((cur_page() + 1) % pg.n);
-        else
-            set_view(V_PART);
-        break;
-    case B_ARP:
-        if (ui.view == V_ARP && ui.overlay == O_NONE)
-            *page_of(V_ARP) = (uint8_t)((cur_page() + 1) % pg.n);
-        else
-            set_view(V_ARP);
-        break;
-    case B_FX:
-        if (ui.view == V_FX && ui.overlay == O_NONE)
-            *page_of(V_FX) = (uint8_t)((cur_page() + 1) % pg.n);
-        else
-            set_view(V_FX);
-        break;
-    case B_LFO:
-        if (ui.view == V_MIX && ui.overlay == O_NONE)
-            *page_of(V_MIX) = (uint8_t)((cur_page() + 1) % pg.n);
-        else
-            set_view(V_MIX);
-        break;
-    case B_GLO:
-        if (ui.view == V_GLO)
-            close_overlay();
-        else {
-            set_view(V_GLO);
-            open_global();
-        }
-        break;
-    case B_SEQ:                                       /* instrument context; again: its next sound page */
-        if (ui.view == V_PART && ui.seq_context && ui.overlay == O_NONE)
-            *page_of(V_PART) = (uint8_t)((cur_page() + 1) % pg.n);
-        else {
-            set_view(V_PART);
-            ui.seq_context = 1;
-        }
-        break;
-    case B_SAVE: save_project(); break;
-    case B_OCTUP:
-    case B_OCTDN: {
-        int up = b == B_OCTUP;
-        if (ui.btn & (1u << B_SAVE)) {               /* SAVE + OCT: the bank a copy goes to */
-            ui.btn_used |= 1u << B_SAVE;
-            ui.pbank = (uint8_t)up;
-            say(up ? "COPY TO P17-32" : "COPY TO P1-16", 0);
-            ui.help = 0;
-        } else if (kbd_on()) {                       /* the live 303 keyboard's octave */
-            char t[12];
-            ui.oct = (int8_t)(ui.oct + (up ? 1 : -1));
-            ui.oct = ui.oct < -2 ? -2 : ui.oct > 3 ? 3 : ui.oct;
-            put_i(put_s(t, "OCTAVE "), ui.oct);
-            say(t, 0);
-        } else if (ui.view == V_HOME) {   /* the pattern bank: 1-16, 17-32 */
-            ui.pbank = (uint8_t)up;
-            say(up ? "PATTERNS 17-32" : "PATTERNS 1-16", 0);
-        } else {
-            char t[20];
-            int pg_ = ui.spage + (up ? 1 : -1);
-            ui.spage = (uint8_t)(pg_ < 0 ? 0 : pg_ > NSTEPS / 16 - 1 ? NSTEPS / 16 - 1 : pg_);
-            put_i(put_s(put_i(put_s(t, "STEPS "), ui.spage * 16 + 1), "-"), ui.spage * 16 + 16);
-            say(t, 0);
-        }
-        break;
-    }
-    default: break;
-    }
-}
-
-/* HOME + SEQ tapped in time: from the third tap in a row, the tempo, from the last four gaps; a pause
- * of two seconds starts over. Playing, each of those taps also takes every part to the nearest
- * quarter (seq_sync), so the beat lands on the tap. One or two taps change nothing: a stray press, or
- * the first two of a count-in, leave the tempo and the beat alone. Acts on the press, for timing. */
-#define TAP_MIN 3
-#define TAP_RESET 2000u
-#define TAP_N 5
-static void tap_tempo(void)
-{
-    static uint32_t t[TAP_N];
-    static uint8_t n;
-    uint32_t now = plat_ms();
-    int i;
-    if (master_clock.external) {
-        warn("TEMPO: FOLLOWING MIDI CLOCK", 0);
-        return;
-    }
-    if (n && now - t[n - 1] > TAP_RESET)
-        n = 0;
-    if (n == TAP_N) {
-        for (i = 1; i < TAP_N; i++)
-            t[i - 1] = t[i];
-        n--;
-    }
-    t[n++] = now;
-    ui.touched = 4;                                   /* the TEMPO readout */
-    ui.touch_until = now + 900u;
-    if (n < TAP_MIN)
-        return;
-    if (seq.playing)
-        clock_request_sync(&master_clock);
-    if (now > t[0]) {
-        float bpm = 60000.0f * (float)(n - 1) / (float)(now - t[0]);
-        bpm = bpm < 20.0f ? 20.0f : bpm > 275.0f ? 275.0f : bpm;
-        master_clock.bpm = (float)(int)(bpm + 0.5f);
-        mark_dirty();
-    }
-}
-
-static void input(void)
-{
-    uint32_t btn = plat_buttons(), keys = plat_keys(), ch, i;
-    int e;
-    cc_in_drain();                                     /* MIDI in's CCs: as their knobs (midicc.c) */
-    ch = btn ^ ui.btn;
-    for (i = 0; i < NB; i++) {
-        uint32_t m = 1u << i;
-        if (!(ch & m))
-            continue;
-        if (btn & m) {
-            any_button = 1;
-            ui.btn_used &= ~m;
-            ui.down_t[i] = plat_ms();
-            if (i == B_SEQ && (btn & (1u << B_HOME)) && ui.overlay != O_ASK && !perf_testing()) {
-                ui.btn_used |= m | 1u << B_HOME;      /* HOME + SEQ: tap tempo (its release does nothing) */
-                tap_tempo();
-            } else if (i == B_REC || i == B_PLAY)             /* transport acts on the press: timing */
-                button_tap((int)i);
-        } else if (!(ui.btn_used & m) && i != B_REC && i != B_PLAY) {
-            button_tap((int)i);
-        }
-    }
-    if (btn || keys || btn != ui.btn || keys != ui.keys)
-        ui.act_t = plat_ms();                         /* held or changed: being played */
-    copy_tick(btn, keys);
-    help_tick(btn, keys);
-    ui.btn = btn;
-    ch = keys ^ ui.keys;
-    ui.keys = keys;
-    for (i = 0; i < NKEYS; i++)
-        if (ch & (1u << i))
-            key_event((int)i, (keys >> i) & 1u);
-    build_pages();
-    if (ui.overlay == O_ASK) {                         /* a question: the knobs wait */
-        for (i = 0; i < NE; i++)
-            enc((int)i);
-        return;
-    }
-    if (perf_testing()) {                              /* the test owns the knobs too */
-        for (i = 0; i < NE; i++)
-            enc((int)i);
-        return;
-    }
-    if ((e = enc(EN_SELECT)) != 0) {             /* SELECT: move; with HOME held: tempo */
-        if (ui.btn & (1u << B_HOME)) {
-            float bpm = master_clock.bpm + (float)accel(EN_SELECT, e, 200);
-            master_clock.bpm = bpm < 20.0f ? 20.0f : bpm > 275.0f ? 275.0f : bpm;
-            ui.btn_used |= 1u << B_HOME;
-            ui.touched = 4;
-            ui.touch_until = plat_ms() + 900u;
-            mark_dirty();
-        } else if (ui.overlay == O_LIST) {
-            list_move(e > 0 ? 1 : -1);
-        } else {
-            int p = cur_page() + (e > 0 ? 1 : -1);
-            *page_of(ui.view) = (uint8_t)(p < 0 ? 0 : p >= pg.n ? pg.n - 1 : p);
-        }
-    }
-    if ((e = enc(EN_ALGO)) != 0) {               /* ALGORITHM: the part; in a list, the value */
-        if (ui.overlay == O_LIST) {
-            turn_ref(list_rows[ui.list_sel], e, EN_ALGO);
-        } else {
-            int p = ui.part + (e > 0 ? 1 : -1);
-            ui.part = (uint8_t)(p < 0 ? 0 : p >= NPARTS ? NPARTS - 1 : p);
-            build_pages();
-            if (ui.view == V_MIX) {                   /* MIX follows: a drum machine's tracks, else that part on PARTS */
-                int k;
-                ui.mixsel = ui.part;
-                build_pages();
-                for (k = 0; k < pg.n; k++)
-                    if (is_drum() ? pg.title[k][0] == PART_N[ui.part][0] && pg.title[k][4] == 'M' : !k)
-                        *page_of(V_MIX) = (uint8_t)k;
-            }
-        }
-    }
-    if ((e = enc(EN_PRESET)) != 0) {             /* PRESETS: a part's screen, that part; else all five */
-        int part = part_view() ? ui.part : PART_909, c = seq_cue_of(&seq, part);
-        int p = (c >= 0 ? c : seq.ppat[part]) + (e > 0 ? 1 : -1);
-        p = p < 0 ? 0 : p >= NPAT ? NPAT - 1 : p;
-        seq_chain(&seq, 0, 0);
-        if (part_view())
-            seq_cue_part(&seq, part, p);
-        else
-            seq_cue(&seq, p);
-        ui.pbank = (uint8_t)(p / 16);                 /* HOME shows the bank it is in */
-    }
-    for (i = 0; i < 4; i++) {
-        if ((e = enc(EN_K1 + (int)i)) == 0)
-            continue;
-        if (ui.btn & (1u << B_ENV)) {                   /* ENV + knob: back to its power-on value (#19) */
-            pref_t r = pg.r[cur_page()][i];
-            const x0x_param_t *d = pref_desc(r);
-            ui.btn_used |= 1u << B_ENV;
-            if (d && r.kind != R_ACT && pref_get(r) != d->def) {
-                cc_hand = 1;
-                pref_set(r, d->def);
-                cc_hand = 0;
-            }
-        } else
-            turn_ref(pg.r[cur_page()][i], e, EN_K1 + (int)i);
-        ui.touched = (int8_t)i;
-        ui.touch_until = plat_ms() + 900u;
-    }
-}
-
-/* ================================================================== drawing === */
-#define HDR_H 20
-#define MAIN_Y 20
-#define BAND_H 69                     /* the main area: two bands of 69 (the knob row takes the 6 below) */
-#define KNOB_Y 158
-#define KNOB_H 82
-
-static uint32_t blit_hash[4];
-static uint32_t cv_hash(void)
-{
-    uint32_t i, h = 2166136261u, n = cv_w * cv_h;
-    for (i = 0; i < n; i++)
-        h = (h ^ cv_px[i]) * 16777619u;
-    return h ^ (cv_w << 16) ^ cv_h;
-}
-static void cv_commit(int region, uint32_t x, uint32_t y)
-{
-    uint32_t h = cv_hash();
-    if (h != blit_hash[region]) {
-        blit_hash[region] = h;
-        cv_blit(x, y);
-    }
-}
-
-/* the main area sends only the rectangle that changed: the panel has no tearing-effect line the
- * FM-1 can see, so a transfer the panel's refresh overtakes shows half old, half new. The whole
- * area is 69 KB, 18 ms at 30 MHz, longer than a refresh, so every playhead step sheared; the two
- * columns a step changes are ~3 ms. Rows and 8-pixel column blocks are hashed against the last
- * frame sent; the changed rectangle is packed to the front of the canvas (it is rebuilt every
- * frame) and sent as one transfer. blit_hash[region] == 0 (a reset) sends it all. */
-#define MAIN_ROWS (2 * BAND_H)
-#define MAIN_COLB (240 / 8)
-static uint32_t main_rowh[MAIN_ROWS], main_colh[MAIN_COLB];
-static void cv_commit_rect(int region, uint32_t x, uint32_t y)
-{
-    uint32_t rowh[MAIN_ROWS], colh[MAIN_COLB], r, c, r0 = MAIN_ROWS, r1 = 0, c0 = MAIN_COLB, c1 = 0, w, h, k;
-    for (c = 0; c < MAIN_COLB; c++)
-        colh[c] = 2166136261u;
-    for (r = 0; r < MAIN_ROWS; r++) {
-        const uint16_t *q = cv_px + r * 240u;
-        uint32_t hr = 2166136261u;
-        for (c = 0; c < MAIN_COLB; c++) {
-            uint32_t hc = colh[c];
-            for (k = 0; k < 8u; k++) {
-                hr = (hr ^ q[k]) * 16777619u;
-                hc = (hc ^ q[k]) * 16777619u;
-            }
-            colh[c] = hc;
-            q += 8;
-        }
-        rowh[r] = hr;
-    }
-    if (!blit_hash[region]) {                         /* after a reset: all of it */
-        r0 = c0 = 0;
-        r1 = MAIN_ROWS - 1;
-        c1 = MAIN_COLB - 1;
-    } else {
-        for (r = 0; r < MAIN_ROWS; r++)
-            if (rowh[r] != main_rowh[r]) {
-                if (r0 == MAIN_ROWS)
-                    r0 = r;
-                r1 = r;
-            }
-        for (c = 0; c < MAIN_COLB; c++)
-            if (colh[c] != main_colh[c]) {
-                if (c0 == MAIN_COLB)
-                    c0 = c;
-                c1 = c;
-            }
-        if (r0 == MAIN_ROWS || c0 == MAIN_COLB)
-            return;                                     /* nothing changed */
-    }
-    blit_hash[region] = 1;
-    for (r = 0; r < MAIN_ROWS; r++)
-        main_rowh[r] = rowh[r];
-    for (c = 0; c < MAIN_COLB; c++)
-        main_colh[c] = colh[c];
-    w = (c1 - c0 + 1u) * 8u;
-    h = r1 - r0 + 1u;
-    for (r = 0; r < h; r++) {                         /* pack: the destination never passes the source */
-        const uint16_t *src = cv_px + (r0 + r) * 240u + c0 * 8u;
-        uint16_t *dst = cv_px + r * w;
-        for (k = 0; k < w; k++)
-            dst[k] = src[k];
-    }
-    lcd_blit(x + c0 * 8u, y + r0, w, h, cv_px);
-}
-
-static uint16_t blend(uint16_t a, uint16_t b, int t)  /* a..b, t of 16 */
-{
-    int r = ((a >> 11) * (16 - t) + (b >> 11) * t) >> 4, g = (((a >> 5) & 63) * (16 - t) + ((b >> 5) & 63) * t) >> 4,
-        bl = ((a & 31) * (16 - t) + (b & 31) * t) >> 4;
-    return (uint16_t)((r << 11) | (g << 5) | bl);
-}
-static uint16_t part_col(void) { return PART_COL[ui.part]; }
-static uint16_t dim(uint16_t c, int t) { return blend(C_BLACK, c, t); }
-
-static int32_t tw(const felucca_font_t *f, const char *s) { return text_w(f, s); }
-
-/* a font's capital line: the first and last rows of 'H' (rounded half coverage), measured
- * once from the glyph bitmap, so text is centred on what the eye sees rather than on the
- * font's cell (which differs per face and size) */
-typedef struct { const felucca_font_t *f; int8_t top, bot; } capm_t;
-static capm_t capm[6];
-static const capm_t *caps(const felucca_font_t *f)
-{
-    int i;
-    for (i = 0; i < 6 && capm[i].f; i++)
-        if (capm[i].f == f)
-            return &capm[i];
-    if (i == 6)
-        i = 5;
-    {
-        uint32_t gi = ((uint32_t)'H' <= f->last ? 'H' : '0') - f->first, w = f->bw[gi], bpr = (w + 1u) / 2u, x, y;
-        const uint8_t *gd = f->data + f->off[gi];
-        int top = -1, bot = 0;
-        for (y = 0; y < f->h; y++)
-            for (x = 0; x < w; x++) {
-                uint32_t a = gd[y * bpr + x / 2u];
-                a = (x & 1u) ? (a & 15u) : (a >> 4);
-                if (a >= 8u) {
-                    if (top < 0)
-                        top = (int)y;
-                    bot = (int)y;
-                }
-            }
-        capm[i].f = f;
-        capm[i].top = (int8_t)(top < 0 ? 0 : top);
-        capm[i].bot = (int8_t)bot;
-    }
-    return &capm[i];
-}
-/* parts of a line ("A 909 GR", "B 909 FL") with a real gap between them: a proportional face's
- * space is too narrow to separate them. A NULL ends the list. */
-static int32_t segs(int32_t x, int32_t y, const felucca_font_t *f, uint16_t c, int32_t gap, const char *a,
-                    const char *b, const char *d, const char *e)
-{
-    const char *p[4] = {a, b, d, e};
-    int i;
-    for (i = 0; i < 4 && p[i]; i++)
-        x = cv_text(x, y, f, p[i], c) + gap;
-    return x;
-}
-
-/* the y to draw f at so its capitals sit centred in [y0, y0 + h) */
-static int32_t vc(const felucca_font_t *f, int32_t y0, int32_t h)
-{
-    const capm_t *m = caps(f);
-    int32_t ch = m->bot - m->top + 1;
-    return y0 + (h - ch + 1) / 2 - m->top;
-}
-/* the y to draw g at so its baseline matches f drawn at y */
-static int32_t base_y(const felucca_font_t *f, int32_t y, const felucca_font_t *g)
-{
-    return y + caps(f)->bot - caps(g)->bot;
-}
-static void text_c(int32_t cx, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
-{
-    cv_text(cx - tw(f, s) / 2, y, f, s, c);
-}
-static void text_r(int32_t rx, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
-{
-    cv_text(rx - tw(f, s), y, f, s, c);
-}
-
-/* ---- anti-aliased shapes. Coverage is 0..16; a pixel is blended over what is there. ---- */
-static void px_blend(int32_t x, int32_t y, uint16_t c, uint32_t a)
-{
-    uint16_t *q;
-    uint32_t bg;
-    y += cv_oy;
-    if ((uint32_t)x >= cv_w || y < cv_y0 || y >= cv_y1 || !a)
-        return;
-    q = &cv_px[(uint32_t)y * cv_w + (uint32_t)x];
-    if (a >= 16u) {
-        *q = swap16(c);
-        return;
-    }
-    bg = swap16(*q);
-    *q = swap16((uint32_t)(((((c >> 11) * a + (bg >> 11) * (16u - a)) >> 4) << 11) |
-                           (((((c >> 5) & 63u) * a + ((bg >> 5) & 63u) * (16u - a)) >> 4) << 5) |
-                           (((c & 31u) * a + (bg & 31u) * (16u - a)) >> 4)));
-}
-
-/* corner coverage of a radius-r quarter circle, pixel (x, y) of the r x r corner square,
- * 4 x 4 supersampled; and of its 1-px ring (for outlines). Built once. */
-#define RMAX 8
-static uint8_t corner_fill[RMAX + 1][RMAX][RMAX], corner_ring[RMAX + 1][RMAX][RMAX];
-static void corners_init(void)
-{
-    int r, x, y, sx, sy;
-    for (r = 1; r <= RMAX; r++)
-        for (y = 0; y < r; y++)
-            for (x = 0; x < r; x++) {
-                int in = 0, ring = 0;
-                for (sy = 0; sy < 4; sy++)
-                    for (sx = 0; sx < 4; sx++) {
-                        float dx = (float)r - ((float)x + (sx + 0.5f) / 4.0f);
-                        float dy = (float)r - ((float)y + (sy + 0.5f) / 4.0f);
-                        float d2 = dx * dx + dy * dy;
-                        if (d2 <= (float)(r * r)) {
-                            in++;
-                            if (d2 >= (float)((r - 1) * (r - 1)))
-                                ring++;
-                        }
-                    }
-                corner_fill[r][y][x] = (uint8_t)in;
-                corner_ring[r][y][x] = (uint8_t)ring;
-            }
-}
-
-/* a filled rounded rectangle; r is clamped to fit */
-static void rbox(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c)
-{
-    int32_t i, j;
-    if (w <= 0 || h <= 0)
-        return;
-    if (r > w / 2)
-        r = w / 2;
-    if (r > h / 2)
-        r = h / 2;
-    if (r > RMAX)
-        r = RMAX;
-    if (r < 1) {
-        cv_rect(x, y, w, h, c);
-        return;
-    }
-    cv_rect(x + r, y, w - 2 * r, h, c);
-    cv_rect(x, y + r, r, h - 2 * r, c);
-    cv_rect(x + w - r, y + r, r, h - 2 * r, c);
-    for (j = 0; j < r; j++)
-        for (i = 0; i < r; i++) {
-            uint32_t a = corner_fill[r][j][i];
-            px_blend(x + i, y + j, c, a);
-            px_blend(x + w - 1 - i, y + j, c, a);
-            px_blend(x + i, y + h - 1 - j, c, a);
-            px_blend(x + w - 1 - i, y + h - 1 - j, c, a);
-        }
-}
-
-/* a 1-px rounded outline */
-static void rframe(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c)
-{
-    int32_t i, j;
-    if (r > w / 2)
-        r = w / 2;
-    if (r > h / 2)
-        r = h / 2;
-    if (r > RMAX)
-        r = RMAX;
-    if (r < 1)
-        r = 1;
-    cv_rect(x + r, y, w - 2 * r, 1, c);
-    cv_rect(x + r, y + h - 1, w - 2 * r, 1, c);
-    cv_rect(x, y + r, 1, h - 2 * r, c);
-    cv_rect(x + w - 1, y + r, 1, h - 2 * r, c);
-    for (j = 0; j < r; j++)
-        for (i = 0; i < r; i++) {
-            uint32_t a = corner_ring[r][j][i];
-            px_blend(x + i, y + j, c, a);
-            px_blend(x + w - 1 - i, y + j, c, a);
-            px_blend(x + i, y + h - 1 - j, c, a);
-            px_blend(x + w - 1 - i, y + h - 1 - j, c, a);
-        }
-}
-
-/* the radius that suits a box of height h: soft, never round */
-static int32_t rad_of(int32_t h) { return h >= 30 ? 6 : h >= 18 ? 4 : h >= 9 ? 3 : 2; }
-static void box(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { rbox(x, y, w, h, rad_of(h < w ? h : w), c); }
-static void frame(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { rframe(x, y, w, h, rad_of(h < w ? h : w), c); }
-
-/* an anti-aliased disc of radius r (float) at (cx, cy) */
-static void disc(float cx, float cy, float r, uint16_t c)
-{
-    int32_t x0 = (int32_t)fm_floorf(cx - r - 1.0f), x1 = (int32_t)(cx + r + 1.0f);
-    int32_t y0 = (int32_t)fm_floorf(cy - r - 1.0f), y1 = (int32_t)(cy + r + 1.0f), x, y;
-    for (y = y0; y <= y1; y++)
-        for (x = x0; x <= x1; x++) {
-            float dx = (float)x + 0.5f - cx, dy = (float)y + 0.5f - cy, d = fm_sqrtf(dx * dx + dy * dy);
-            float a = fm_clampf(r - d + 0.5f, 0.0f, 1.0f);
-            px_blend(x, y, c, (uint32_t)(a * 16.0f + 0.5f));
-        }
-}
-static void dot(int32_t x, int32_t y, int32_t r, uint16_t c) { disc((float)x + 0.5f, (float)y + 0.5f, (float)r + 0.3f, c); }
-
-/* atan2 in turns, 0..1 from +x going clockwise on screen (y down) */
-static float turns(float y, float x)
-{
-    float ax = fm_fabsf(x), ay = fm_fabsf(y), a = ax < ay ? ax / (ay + 1e-9f) : ay / (ax + 1e-9f), s = a * a, r;
-    r = ((-0.0464964749f * s + 0.15931422f) * s - 0.327622764f) * s * a + a;   /* atan on [0, 1] */
-    if (ay > ax)
-        r = 1.57079637f - r;
-    if (x < 0.0f)
-        r = FM_PI - r;
-    if (y < 0.0f)
-        r = FM_TWO_PI - r;
-    return r * (1.0f / FM_TWO_PI);
-}
-
-/* a knob: a 270-degree track from 7:30 to 4:30, thickness th, anti-aliased, round ends; the
- * value filled from the start (or from the top, for a bipolar value) and a round handle */
-static void arc(int32_t cx, int32_t cy, int32_t r, float v, uint16_t track, uint16_t fill, int bipolar)
-{
-    const float th = 3.4f, a0 = 0.375f, sweep = 0.75f;  /* start at 135 degrees, in turns */
-    float ro = (float)r, ri = ro - th, rm = ro - th * 0.5f, fx = (float)cx + 0.5f, fy = (float)cy + 0.5f;
-    float lo = bipolar ? (v < 0.5f ? v : 0.5f) : 0.0f, hi = bipolar ? (v < 0.5f ? 0.5f : v) : v;
-    int32_t x, y;
-    v = fm_clampf(v, 0.0f, 1.0f);
-    for (y = -r - 1; y <= r + 1; y++)
-        for (x = -r - 1; x <= r + 1; x++) {
-            float dx = (float)x + 0.5f - 0.5f, dy = (float)y + 0.5f - 0.5f, d = fm_sqrtf(dx * dx + dy * dy), t, a;
-            a = fm_clampf(ro + 0.5f - d, 0.0f, 1.0f) * fm_clampf(d - ri + 0.5f, 0.0f, 1.0f);
-            if (a <= 0.0f)
-                continue;
-            t = turns(dy, dx) - a0;
-            if (t < 0.0f)
-                t += 1.0f;
-            t /= sweep;
-            if (t > 1.0f)
-                continue;                              /* the gap at the bottom; the caps close it */
-            px_blend(cx + x, cy + y, (t >= lo && t <= hi) ? fill : track, (uint32_t)(a * 16.0f + 0.5f));
-        }
-    {   /* round ends: the track's, then the fill's, then the handle */
-        float e0 = (a0) * FM_TWO_PI, e1 = (a0 + sweep) * FM_TWO_PI, ev = (a0 + sweep * v) * FM_TWO_PI;
-        float el = (a0 + sweep * lo) * FM_TWO_PI;
-        disc(fx + fm_cosf(e0) * rm - 0.5f, fy + fm_sinf(e0) * rm - 0.5f, th * 0.5f, lo <= 0.0f && hi > 0.0f ? fill : track);
-        disc(fx + fm_cosf(e1) * rm - 0.5f, fy + fm_sinf(e1) * rm - 0.5f, th * 0.5f, hi >= 1.0f ? fill : track);
-        if (hi > lo)
-            disc(fx + fm_cosf(el) * rm - 0.5f, fy + fm_sinf(el) * rm - 0.5f, th * 0.5f, fill);
-        disc(fx + fm_cosf(ev) * rm - 0.5f, fy + fm_sinf(ev) * rm - 0.5f, th * 0.5f + 1.3f, C_BLACK);
-        disc(fx + fm_cosf(ev) * rm - 0.5f, fy + fm_sinf(ev) * rm - 0.5f, th * 0.5f + 0.6f, C_WHITE);
-    }
-}
-
-static void play_icon(int32_t x, int32_t y, uint16_t c)
-{
-    int32_t i, j;
-    for (j = 0; j < 11; j++)                           /* a triangle, edges anti-aliased */
-        for (i = 0; i < 9; i++) {
-            float fy = (float)j + 0.5f - 5.5f, fx = (float)i + 0.5f;
-            float edge = 8.0f - fx - fm_fabsf(fy) * 1.3f;
-            float a = fm_clampf(edge * 0.7f + 0.5f, 0.0f, 1.0f) * fm_clampf(fx + 0.5f, 0.0f, 1.0f);
-            px_blend(x + i, y + j, c, (uint32_t)(a * 16.0f + 0.5f));
-        }
-}
-
-/* the length of the part on screen, when its keys are steps (0: they are not) */
-static int steps_len(void)
-{
-    if (is_drum())
-        return cur_pat()->drum[ui.part].len;
-    if (is_303() && !ui.rec)
-        return cur_pat()->bass[bidx()].len;
-    return 0;
-}
-
 /* -------------------------------------------------------------- header --- */
 static void draw_header(void)
 {
@@ -2243,10 +1433,6 @@ static void draw_header(void)
             cv_text(x + 2, vc(&FONT_S, 1, 17), &FONT_S, b, (ui.frame & 16u) ? C_WHITE : C_GRAY);
         } else if (seq.chain_a != seq.chain_b) {
             cv_text(x + 3, vc(&FONT_XS, 1, 17), &FONT_XS, "CHN", C_AMB);
-        } else if (steps_view() && steps_len() > 16) {   /* the 16 steps the keys show */
-            put_i(put_s(put_i(b, ui.spage * 16 + 1), "-"), ui.spage * 16 + 16);
-            cv_text(x + 4, vc(&FONT_XS, 1, 17), &FONT_XS, b, C_GRAY);
-        }
     }
     {   /* following an external clock, the measured tempo wanders a little from clock to clock: the
          * display averages it over about a second, and moves only when that is half a BPM away */
@@ -2271,136 +1457,8 @@ static void draw_header(void)
 }
 
 /* -------------------------------------------------------------- the views --- */
-static int step_of(int col) { return ui.spage * 16 + col; }
 #define GX 27
-static int32_t col_x(int c) { return GX + c * 13 + (c >> 2); }   /* a pixel between beats */
-
-#define DROW 11                                    /* drum rows: 12 of them over both bands, a gap under */
-static void draw_drum(int band)
-{
-    int k = ui.part, v, c, len = cur_pat()->drum[k].len;
-    const dpart_t *d = &cur_pat()->drum[k];
-    int ph = seq.playing ? eng_step[TRK_DRUM + k] : -1;
-    uint16_t col = part_col(), on_dim = dim(col, 8);
-    uint32_t lmarks = 0;
-    for (v = 0; v <= NDRUM; v++) {
-        int y = v * DROW + 1 - band * BAND_H, sel = v < NDRUM && v == ui.sel[k];
-        const char *nm = v < NDRUM ? engine_voice_name(k == PART_909 ? T_909 : T_808, v) : "AC";
-        const uint32_t *bits = v < NDRUM ? d->hit[v] : d->accent;
-        int muted = v < NDRUM && ((seq.mute | seq.vmute) & (1u << (k * NDRUM + v)));
-        if (y < -DROW || y >= BAND_H)
-            continue;
-        if (sel)
-            box(0, y - 1, 24, DROW, col);
-        cv_text(5, vc(&FONT_XS, y - 1, DROW - 1), &FONT_XS, nm, sel ? C_BLACK : muted ? C_LINE : v < NDRUM ? C_GRAY : C_WHITE);
-        for (c = 0; c < 16; c++) {
-            int s = step_of(c), x = col_x(c), hit = s < NSTEPS && sm_get(bits, s);
-            if (s >= len) {
-                cv_rect(x + 5, y + 3, 2, 2, C_LINE);
-                continue;
-            }
-            if (v == NDRUM) {                          /* the accent row: white marks */
-                if (hit)
-                    box(x + 2, y + 1, 8, 6, C_WHITE);
-                else
-                    rbox(x + 2, y + 3, 8, 2, 1, C_LINE);
-                continue;
-            }
-            box(x, y, 12, DROW - 2, hit ? (muted ? C_DIM : sel ? col : on_dim) : (s == ph ? C_DIM : C_LINE));
-            if (hit && s == ph)
-                box(x + 2, y + 2, 8, DROW - 6, C_WHITE);
-            if (hit && sel && ((lmarks >> c) & 1u))      /* the step's own values (p-locks): a notch */
-                cv_rect(x + 8, y + 1, 3, 3, C_BLACK);
-        }
-    }
-}
-
-#define ROLL_TOP 4                                 /* the 303's line: from here (both bands) ... */
-#define ROLL_BOT 92                                /* ... to here; then AC, SL and the step's line */
-static int note_y(int n, int lo, int hi) { return ROLL_BOT - (n - lo) * (ROLL_BOT - ROLL_TOP) / (hi - lo); }
-
-/* the note step s sounds: a TIE holds the note of the NOTE it follows (its own is not played) */
-static int held_note_of(const bpart_t *bp, int s)
-{
-    int k;
-    for (k = 0; k < bp->len && bstep_gate(&bp->step[s]) == G_TIE; k++)
-        s = s ? s - 1 : bp->len - 1;
-    return bp->step[s].note;
-}
-
-static void draw_303(int band)
-{
-    int b = bidx(), c, o = band * BAND_H, n;       /* o: drawn in the screen's rows, minus the band's */
-    const bpart_t *bp = &cur_pat()->bass[b];
-    int ph = seq.playing ? eng_step[TRK_BASS0 + b] : -1, lo = 127, hi = 0;
-    uint16_t col = part_col();
-    uint32_t lmarks = 0;
-    char t[40], *q = t;
-    for (c = 0; c < bp->len && c < NSTEPS; c++)
-        if (bstep_gate(&bp->step[c]) != G_REST) {
-            if (bp->step[c].note < lo)
-                lo = bp->step[c].note;
-            if (bp->step[c].note > hi)
-                hi = bp->step[c].note;
-        }
-    if (lo > hi)
-        lo = hi = 33 + 12 * b;
-    lo -= 2;
-    hi += 2;
-    if (hi - lo < 14)
-        hi = lo + 14;
-    for (n = lo; n <= hi; n++)                     /* the line: pitch by height, the root's octaves ruled */
-        if ((n - (33 + 12 * b)) % 12 == 0) {
-            int y = note_y(n, lo, hi) - o;
-            put_note(t, n);
-            cv_rect(GX, y + 2, 213, 1, C_LINE);
-            cv_text(1, y - 4, &FONT_XS, t, C_DIM);
-        }
-    for (c = 0; c < 16; c++) {
-        int s = step_of(c), x = col_x(c), g;
-        const bstep_t *st = &bp->step[s < NSTEPS ? s : 0];
-        if (s >= bp->len) {
-            cv_rect(x + 5, ROLL_BOT + 4 - o, 2, 2, C_LINE);
-            continue;
-        }
-        g = bstep_gate(st);
-        if (s == ph)
-            cv_rect(x, ROLL_TOP - 4 - o, 12, ROLL_BOT - ROLL_TOP + 10, dim(col, 2));
-        if (g != G_REST) {
-            int hn = held_note_of(bp, s), y = note_y(hn, lo, hi) - o;
-            uint16_t fc = s == ui.held_step ? C_WHITE : (st->flags & BS_ACCENT) ? col : dim(col, 9);
-            box(x, y, 12, 5, fc);
-            if ((lmarks >> c) & 1u)                  /* the step's own values (p-locks): a notch */
-                cv_rect(x + 5, y - 3, 2, 2, C_WHITE);
-            if (g == G_TIE && c > 0)                 /* a tie: one brick with the note it holds */
-                cv_rect(col_x(c - 1) + 6, y, x - col_x(c - 1), 5, fc);
-            if ((st->flags & BS_SLIDE) && c < 15) {
-                int nx = s + 1 < bp->len ? s + 1 : 0, ny = note_y(bp->step[nx].note, lo, hi) - o;
-                cv_line(x + 11, y + 2, x + 14, ny + 2, C_WHITE);
-            }
-        }
-        rbox(x + 1, 101 - o, 10, 4, 2, g && (st->flags & BS_ACCENT) ? C_WHITE : C_LINE);   /* its accent, its slide */
-        rbox(x + 1, 113 - o, 10, 4, 2, g && (st->flags & BS_SLIDE) ? col : C_LINE);
-    }
-    cv_text(3, vc(&FONT_XS, 99, 8) - o, &FONT_XS, "AC", C_GRAY);
-    cv_text(3, vc(&FONT_XS, 111, 8) - o, &FONT_XS, "SL", C_GRAY);
-    if (ui.held_step >= 0 || ui.rec) {   /* the step held (or being written) */
-        int s = ui.held_step >= 0 ? ui.held_step : ui.wpos[b];
-        const bstep_t *st = &bp->step[s];
-        q = put_s(q, ui.held_step >= 0 ? "STEP " : "WRITE ");
-        q = put_i(q, s + 1);
-        q = put_s(q, "  ");
-        q = put_note(q, held_note_of(bp, s) + bp->transpose - 24);
-        if (bstep_gate(st) == G_TIE)
-            q = put_s(q, " TIE");
-        else if (bstep_gate(st) == G_NOTE && bass_note_len(bp, s) > 1)
-            q = put_i(put_s(q, " LEN "), bass_note_len(bp, s));
-        if (st->flags & BS_ACCENT)
-            q = put_s(q, " ACC");
-        if (st->flags & BS_SLIDE)
-            put_s(q, " SLIDE");
-        cv_text(4, vc(&FONT_B, 122, 16) - o, &FONT_B, t, C_WHITE);
-    }}
+static int32_t col_x(int c) { return 27 + c * 13 + (c >> 2); }   /* a pixel between beats */
 
 /* a part's lane on HOME: the 16 steps of the page its playhead is on (bits: those 16, from base) */
 static void lane(int y, int p, uint32_t bits, int ph, int len, int base)
@@ -3025,12 +2083,8 @@ static void draw_main(void)
             draw_perf(band);
         else if (part_view() && ui.seq_context)
             draw_part_context(band);
-        else if (is_drum())
-            draw_drum(band);
-        else if (is_303())
-            draw_303(band);
-        else
-            draw_303(band);
+        else if (part_view())
+            draw_part_context(band);
         if (band == 1 && readout)
             draw_readout();
     }
@@ -3058,7 +2112,6 @@ static uint32_t knobs_sig(void)
     MIXIN(ui.part);
     MIXIN(pgi);
     MIXIN(ui.touched);
-    MIXIN(ui.held_step);
     MIXIN(proj.set.palette);
     MIXIN(ui.sel[0] | ui.sel[1] << 8);
     MIXIN(seq.ppat[ui.part]);
@@ -3072,10 +2125,6 @@ static uint32_t knobs_sig(void)
         pref_t r = pg.r[pgi][i];
         MIXIN(r.kind | r.a << 8 | r.b << 16 | (uint32_t)r.c << 24);
         MIXIN(pref_get(r));
-    }
-    if (ui.held_step >= 0) {
-        const bstep_t *st = &cur_pat()->bass[bidx()].step[ui.held_step];
-        MIXIN(st->note | st->flags << 8);
     }
 #undef MIXIN
     return h;
@@ -3197,7 +2246,7 @@ static void leds(void)
         b |= 1u << B_GLO;
     if (ui.overlay != O_NONE)
         b |= 1u << B_SEL;
-    if (ui.view == V_HOME ? ui.pbank : ui.spage)
+    if (ui.view == V_HOME && ui.pbank)
         b |= 1u << B_OCTUP;
     if (ui.dirty && blink && ui.view == V_GLO)
         b |= 1u << B_SAVE;
@@ -3231,34 +2280,12 @@ static void leds(void)
         } else if (ui.view == V_MIX || ui.view == V_FX) {
             /* the master and the effects: the keys have nothing to choose */
         } else if (is_drum()) {
-            const dpart_t *d0 = &cur_pat()->drum[ui.part];
-            const uint32_t *bits = (ui.btn & (1u << B_ENV)) ? d0->accent : d0->hit[ui.sel[ui.part]];
-            int ph = eng_step[TRK_DRUM + ui.part];
-            for (i = 0; i < 16; i++) {
-                int s = step_of((int)i), on = s < d0->len && sm_get(bits, s);
-                if (seq.playing && s == ph)
-                    on = !on;
-                if (on)
-                    k |= 1u << WHITE_KEY[i];
-            }
-            for (i = 0; i < NDRUM && i < 11u; i++) {    /* the track bright (blinking: muted), the others */
-                int mu = track_muted(ui.part, (int)i);  /* with hits dim, muted dark */
+            for (i = 0; i < NDRUM && i < 11u; i++) {
+                int mu = track_muted(ui.part, (int)i);
                 if ((int)i == ui.sel[ui.part] ? !mu || blink : 0)
                     k |= 1u << BLACK_KEY[i];
-                else if ((int)i != ui.sel[ui.part] && sm_any(d0->hit[i]) && !mu)
+                else if (!mu)
                     d |= 1u << BLACK_KEY[i];
-            }
-        } else if (is_303() && !kbd_on()) {           /* notes bright, ties dim */
-            const bpart_t *bp = &cur_pat()->bass[bidx()];
-            int ph = eng_step[TRK_BASS0 + bidx()];
-            for (i = 0; i < 16; i++) {
-                int s = step_of((int)i), g = s < bp->len ? bstep_gate(&bp->step[s]) : G_REST, on = g == G_NOTE;
-                if (seq.playing && s == ph)
-                    on = !on;
-                if (on)
-                    k |= 1u << WHITE_KEY[i];
-                else if (g == G_TIE)
-                    d |= 1u << WHITE_KEY[i];
             }
         } else if (is_303()) {                        /* the keyboard: its Cs dim, to find your place */
             for (i = 0; i < NKEYS; i++)
@@ -3359,33 +2386,6 @@ static void sp_screen(void)
     }
 }
 
-/* the steps the white keys show, on: "STEPS 1-16 ON: 1 5 9 13" */
-static void sp_steps(void)
-{
-    int c, any = 0, len = steps_len();
-    if (!steps_view() || (!is_drum() && !is_303()))
-        return;
-    sp_cat(". STEPS ");
-    sp_int(ui.spage * 16 + 1);
-    sp_cat("-");
-    sp_int(ui.spage * 16 + 16);
-    sp_cat(" ON:");
-    for (c = 0; c < 16; c++) {
-        int s = step_of(c), on;
-        if (s >= len)
-            break;
-        on = is_drum() ? sm_get(cur_pat()->drum[ui.part].hit[ui.sel[ui.part]], s)
-                       : bstep_gate(&cur_pat()->bass[bidx()].step[s]) != G_REST;
-        if (on) {
-            sp_cat(" ");
-            sp_int(s + 1);
-            any = 1;
-        }
-    }
-    if (!any)
-        sp_cat(" NONE");
-}
-
 /* a card's line, as a sentence after the last: a line going on from the one before (indented, or after a
  * comma or a colon) joins it; two things on one line (three spaces apart) are two sentences */
 static void sp_line(const char *s)
@@ -3463,7 +2463,6 @@ static void sp_front(int all)
     } else {
         sp_screen();
         if (all)
-            sp_steps();
     }
 }
 
@@ -3688,8 +2687,6 @@ void ui_init(void)
     ui.view = V_PART;
     ui.prev_view = V_PART;
     ui.part = PART_909;
-    ui.held_step = -1;
-    ui.hold_step = -1;
     ui.chain_first = -1;
     ui.touched = -1;
     ui.overlay = O_NONE;
