@@ -95,7 +95,7 @@ typedef struct {
     volatile uint8_t ch[NTRACKS];     /* each part's MIDI channel, 0-15 (in and out); SEQ_CH_OFF = none */
     volatile uint32_t mute;           /* MUTE_* bits */
     volatile uint32_t vmute;          /* drum tracks muted on their own */
-                                       * the part mutes, which the song and HOME set as a whole */
+
     volatile uint8_t accent_q7;       /* drum velocity of a non-accented hit, of 127 */
     seq_track_t t[NTRACKS];           /* TRK_DRUM, TRK_BASS0.. */
     volatile uint8_t external;        /* supplied by the application clock service */
