@@ -130,6 +130,8 @@ typedef struct {
 void seq_init(seq_t *s, pattern_t *patterns, master_clock_t *clock);
 uint32_t seq_until_event(seq_t *s, uint32_t n);
 void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o);
+/* Called by the application timebase when external MIDI clock times out. */
+void seq_clock_lost(seq_t *s);
 
 void seq_cue(seq_t *s, int pattern);  /* every part, at the end of the bar (now, if stopped) */
 void seq_cue_part(seq_t *s, int part, int pattern);

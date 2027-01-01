@@ -922,6 +922,8 @@ void engine_render(int32_t *out_lr, uint32_t n)
         __atomic_add_fetch(&audio_frame, k, __ATOMIC_RELAXED);
         {
             PROF_T(pt);
+            if (clock_advance(&master_clock, k))
+                seq_clock_lost(&seq);
             seq_advance(&seq, k, &SINK);
             PROF_ADD(PR_SEQ, pt);
         }

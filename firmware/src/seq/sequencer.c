@@ -519,17 +519,20 @@ uint32_t seq_until_event(seq_t *s, uint32_t n)
     return m ? m : 1;
 }
 
+void seq_clock_lost(seq_t *s)
+{
+    int t;
+    for (t = 0; t < NTRACKS; t++)
+        if (s->playing && s->t[t].to_next == NEVER) {
+            s->t[t].to_next = 0;
+            s->t[t].swing_delay = 0;
+        }
+}
+
 void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
 {
     int t, guard;
     uint32_t dq = k << 8;
-    if (clock_advance(s->clock, k)) {
-        for (t = 0; t < NTRACKS; t++)
-            if (s->playing && s->t[t].to_next == NEVER) {
-                s->t[t].to_next = 0;
-                s->t[t].swing_delay = 0;
-            }
-    }
     {
         uint8_t requests = clock_take_transport(s->clock);
         if (requests & 2u) {
