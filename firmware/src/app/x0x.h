@@ -44,16 +44,10 @@ typedef struct {
     uint8_t mix_ch;                      /* MIX MIDI CH: 0 = its default (1), 1-16, 17 = OFF */
 } settings_t;
 
-/* Global song arrangement. */
-typedef struct {
-    song_t song;
-} arrange_t;
-
 typedef struct {
     settings_t set;
     sound_t sound;
     pattern_t pat[NPAT];
-    arrange_t arr;
 } project_t;
 
 extern project_t proj;

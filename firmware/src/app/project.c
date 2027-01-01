@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* X0X project: settings, sound, patterns and song arrangement. */
+/* X0X project: settings, sound and patterns. */
 #include "x0x.h"
 #include "engine.h"
 #include "../dsp/drum909.h"            /* DR_SD (the sound's revisions) */
@@ -9,17 +9,15 @@
 
 project_t proj;
 
-#define PROJ_STREAM 2u                  /* the format word of the packed objects */
-static const uint8_t STREAM_OBJ[] = {OBJ_PAT0, OBJ_PAT1, OBJ_SONG};
+#define PROJ_STREAM 3u                  /* pattern-only stream; native song format retired */
+static const uint8_t STREAM_OBJ[] = {OBJ_PAT0, OBJ_PAT1};
 #define NSTREAM ((int)sizeof STREAM_OBJ)
 #define STREAM_HDR 16u                  /* in the first object: format, raw length, raw CRC, packed length */
 #define STREAM_CAP (NSTREAM * (PLAT_STORE_MAX - 4u) - (STREAM_HDR - 4u))
 #define RAW_OFF __builtin_offsetof(project_t, pat)
-#define RAW_LEN (sizeof(project_t) - RAW_OFF)   /* the patterns and the arrangement, contiguous */
+#define RAW_LEN (sizeof(project_t) - RAW_OFF)   /* the patterns, contiguous */
 typedef char raw_fits[(RAW_LEN < 0xFFFFu) ? 1 : -1];
-typedef char raw_contiguous[(__builtin_offsetof(project_t, arr) == RAW_OFF + sizeof proj.pat) ? 1 : -1];
 
-static void arrange_defaults(void);
 static uint32_t packed_len;             /* the last save's (or load's) packed stream, bytes */
 
 void project_defaults(void)
@@ -38,7 +36,6 @@ void project_defaults(void)
     proj.set.stereo = PROJ_STEREO;
     proj.set.snd_rev = PROJ_SND_REV;
     engine_sound_defaults(&proj.sound);
-    arrange_defaults();
     /* the 303 lines start empty, like the drums; notes are entered from the keyboard. */
     for (i = 0; i < NPAT; i++)
         pattern_init(&proj.pat[i], 0x3B0u + (uint32_t)i * 977u, 0x5A1u + (uint32_t)i * 613u);
@@ -143,14 +140,6 @@ static int save_obj(uint32_t obj, const void *src, uint32_t len)
 }
 
 typedef char sound_fits[(sizeof(sound_t) + 4u <= PLAT_STORE_MAX) ? 1 : -1];
-
-static void arrange_defaults(void)
-{
-    uint32_t i;
-    uint8_t *z = (uint8_t *)&proj.arr;
-    for (i = 0; i < sizeof proj.arr; i++)
-        z[i] = 0;
-}
 
 /* ---- the packed stream ---------------------------------------------------------------------- */
 
@@ -355,19 +344,15 @@ int project_load(void)
                 }
             if (!ok) {                                /* nothing checks out: the defaults, not garbage */
                 patterns_defaults();
-                arrange_defaults();
                 bad = 1;
             }
         }
     } else {
         /* No migration from the retired native pattern/automation format. */
         patterns_defaults();
-        arrange_defaults();
-        stored_known[OBJ_PAT0] = stored_known[OBJ_PAT1] = stored_known[OBJ_SONG] = 0;
+        stored_known[OBJ_PAT0] = stored_known[OBJ_PAT1] = 0;
         bad = 1;
     }
-    if (proj.arr.song.len > NSONG)
-        proj.arr.song.len = NSONG;
     /* Migrate sound revisions after loading the pattern stream. */
     if (sound_ok && proj.set.snd_rev < 3)             /* before the 909 BD's sends: its pan moves up two */
         sound_bd_sends(T_909, 8);                     /* (first: the pans' own fixes below see the new place) */
@@ -413,7 +398,7 @@ void project_apply_cc(void)
                      !proj.set.mix_ch ? 0 : proj.set.mix_ch > 16 ? SEQ_CH_OFF : proj.set.mix_ch - 1);
 }
 
-/* 0 = saved and verified; -7 = the patterns and song do not fit (nothing was written) */
+/* 0 = saved and verified; -7 = the patterns do not fit (nothing was written) */
 int project_save(void)
 {
     int p;

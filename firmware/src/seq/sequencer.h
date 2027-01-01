@@ -10,13 +10,8 @@
  *     }
  * so a step lands on its exact sample, and engine code never sees time.
  *
- * Four parts, each with its own step counter (lengths and rates may differ):
- * 909, 808, 303 A, 303 B. Each part plays its own
- * pattern (ppat[part]); track t is part t. The 909 part's length defines the bar: cued
- * patterns (or the next one of a chain, or the song's next bar) start when it wraps, and a
- * part whose pattern changed restarts on step 1 while the others keep running.
- *
- * Song: one entry per bar, each part's pattern and the part mutes. song_on plays it (and
+ * Four parts, each with independent pattern and step state.
+ * Cues and an optional pattern chain switch at the 909 bar boundary.
  * loops); song_on + song_rec writes the live state (cues, mutes) into it from song_start on.
  *
  * Clock timing is supplied by the externally owned master-clock service.
@@ -62,18 +57,6 @@ static inline uint32_t seq_part_mask(int p)
     return p < NKIT ? ((1u << NDRUM) - 1u) << (p * NDRUM) : 1u << (MUTE_BASS0 + p - NKIT);
 }
 
-#define NSONG 192
-#define SEQ_CH_OFF 0xFFu
-#define SONG_REP(b) (((b)->mute >> 5) + 1)    /* a bar plays 1-8 times: mute's bits 5-7 (the parts use 0-4) */
-typedef struct {
-    uint8_t pat[NTRACKS];             /* each part's pattern */
-    uint8_t mute;                     /* bit p = part p muted */
-} song_bar_t;
-typedef struct {
-    uint16_t len;                     /* bars; 0 = empty */
-    uint8_t rsv[2];
-    song_bar_t bar[NSONG];
-} song_t;
 
 typedef struct {
     int (*drum)(void *ctx, int kit, int voice, float vel);      /* 0: the hit did not play (its chance) */
@@ -104,20 +87,14 @@ typedef struct {                      /* one part's runtime */
 
 typedef struct {
     pattern_t *pat;                   /* NPAT patterns (the project's) */
-    song_t *song;                     /* the project's song (may be 0) */
     volatile uint8_t playing;         /* 1 = running */
     volatile uint8_t ppat[NTRACKS];   /* the pattern each part plays */
     volatile uint8_t pcue[NTRACKS];   /* each part's cued pattern (0xFF = none) */
     volatile uint8_t chain_a, chain_b;/* chain range (whole patterns); a == b = no chain */
-    volatile uint8_t song_on;         /* 1 = the song decides the patterns, bar by bar */
-    volatile uint8_t song_rec;        /* with song_on: write the live state into the song */
-    volatile uint16_t song_pos;       /* bar playing */
-    volatile uint16_t song_start;     /* bar PLAY starts at */
     volatile uint8_t send_notes;      /* 1 = echo the sequence on MIDI, on each part's channel */
     volatile uint8_t ch[NTRACKS];     /* each part's MIDI channel, 0-15 (in and out); SEQ_CH_OFF = none */
-    uint8_t song_rep;                 /* the song bar playing: its passes still to play (SONG_REP) */
     volatile uint32_t mute;           /* MUTE_* bits */
-    volatile uint32_t vmute;          /* drum tracks muted on their own (bit k * NDRUM + v): kept apart from
+    volatile uint32_t vmute;          /* drum tracks muted on their own */
                                        * the part mutes, which the song and HOME set as a whole */
     volatile uint8_t accent_q7;       /* drum velocity of a non-accented hit, of 127 */
     seq_track_t t[NTRACKS];           /* TRK_DRUM, TRK_BASS0.. */
@@ -129,7 +106,7 @@ typedef struct {
     uint8_t bass_notes_out[NBASS];    /* note echoed on MIDI, for the note off */
 } seq_t;
 
-/* The clock is initialized and owned by the application; the sequencer only borrows it. */
+/* Clock timing is supplied by the application-owned master clock. */
 void seq_init(seq_t *s, pattern_t *patterns);
 void seq_set_tempo(seq_t *s, float bpm);
 void seq_set_external(seq_t *s, int external);

@@ -55,7 +55,7 @@ extern volatile uint8_t eng_hit[NKIT][NDRUM]; /* each drum track's last hit, 255
 extern int16_t eng_scope[SCOPE_N];     /* the last output samples, for the screen */
 extern volatile uint32_t eng_scope_w;
 
-void engine_init(pattern_t *patterns, song_t *song);
+void engine_init(pattern_t *patterns);
 void engine_render(int32_t *out_lr, uint32_t n);   /* ISR: n stereo frames, 24-bit in int32 */
 
 /* parameter descriptors (UI) */

@@ -1006,7 +1006,7 @@ float engine_gr_db(void) { return mst.gr_view; }
 void engine_master_format(int i, char *buf) { master_format(&mst, i, buf); }
 
 
-void engine_init(pattern_t *patterns, song_t *song)
+void engine_init(pattern_t *patterns)
 {
     int p;
     drum909_init(&d909);
@@ -1017,7 +1017,6 @@ void engine_init(pattern_t *patterns, song_t *song)
     master_init(&mst);
     clock_init(&master_clock);
     seq_init(&seq, patterns);
-    seq.song = song;
     generator_event_init(&generator_events);
     generator_last_frame = 0;
     generator_has_frame = 0;

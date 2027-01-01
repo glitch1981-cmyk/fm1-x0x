@@ -228,39 +228,7 @@ int seq_part_muted(const seq_t *s, int p)
     return (s->mute & m) == m;
 }
 
-/* the song's bar k into the parts and their mutes (into next[]: the caller switches) */
-static void song_read(seq_t *s, int k, uint8_t *next)
-{
-    const song_bar_t *b = &s->song->bar[k];
-    uint32_t mute = 0;                                  /* the bar decides every part's mute (built up, */
-    int p;                                              /* not masked: ~mask reads as a ROM address) */
-    for (p = 0; p < NTRACKS; p++) {
-        next[p] = b->pat[p] < NPAT ? b->pat[p] : 0;
-        if (b->mute >> p & 1u)
-            mute |= seq_part_mask(p);
-    }
-    s->mute = mute;
-}
-
-/* the live state (next[], the mutes) into the song's bar k, growing it */
-static void song_write(seq_t *s, int k, const uint8_t *next)
-{
-    song_bar_t *b = &s->song->bar[k];
-    int p;
-    b->mute = 0;
-    for (p = 0; p < NTRACKS; p++) {
-        b->pat[p] = next[p];
-        if (seq_part_muted(s, p))
-            b->mute |= (uint8_t)(1u << p);
-    }
-    if (s->song->len < k + 1)
-        s->song->len = (uint16_t)(k + 1);
-}
-
-static int song_plays(const seq_t *s) { return s->song_on && s->song && (s->song_rec || s->song->len); }
-
-/* the bar's end (the 909 wrapping), or the start: cues, the chain or the song decide each
- * part's next pattern. Returns the parts whose pattern changed (bit t). */
+/* The 909 bar boundary applies queued pattern cues, or advances the optional chain. */
 static uint32_t bar_end(seq_t *s, int start)
 {
     uint8_t next[NTRACKS];
@@ -268,45 +236,19 @@ static uint32_t bar_end(seq_t *s, int start)
     int t, cued = 0;
     for (t = 0; t < NTRACKS; t++)
         next[t] = s->ppat[t];
-    if (song_plays(s) && !s->song_rec) {               /* the song: its next bar (looping), or this one again */
-        int k = start ? s->song_start : s->song_pos + 1;
-        if (!start && s->song_rep > 1 && s->song_pos < s->song->len) {
-            k = s->song_pos;
-            s->song_rep--;
-        } else {
-            if (k >= s->song->len)
-                k = 0;
-            s->song_rep = (uint8_t)SONG_REP(&s->song->bar[k]);
-        }
-        s->song_pos = (uint16_t)k;
-        song_read(s, k, next);
-        for (t = 0; t < NTRACKS; t++)
+    for (t = 0; t < NTRACKS; t++)
+        if (s->pcue[t] < NPAT) {
+            next[t] = s->pcue[t];
             s->pcue[t] = 0xFF;
-    } else {
+            cued = 1;
+        }
+    if (!cued && !start && s->chain_a != s->chain_b) {
+        int a = s->chain_a < s->chain_b ? s->chain_a : s->chain_b;
+        int b = s->chain_a < s->chain_b ? s->chain_b : s->chain_a;
+        int c = s->ppat[TRK_DRUM];
+        c = (c < a || c >= b) ? a : c + 1;
         for (t = 0; t < NTRACKS; t++)
-            if (s->pcue[t] < NPAT) {
-                next[t] = s->pcue[t];
-                s->pcue[t] = 0xFF;
-                cued = 1;
-            }
-        if (!cued && !start && s->chain_a != s->chain_b) {
-            int a = s->chain_a < s->chain_b ? s->chain_a : s->chain_b;
-            int b = s->chain_a < s->chain_b ? s->chain_b : s->chain_a, c = s->ppat[TRK_DRUM];
-            c = (c < a || c >= b) ? a : c + 1;
-            for (t = 0; t < NTRACKS; t++)
-                next[t] = (uint8_t)c;
-        }
-        if (song_plays(s)) {                           /* recording: what plays is the song */
-            int k = start ? s->song_start : s->song_pos + 1;
-            if (k >= NSONG) {
-                s->song_rec = 0;                       /* full */
-            } else {
-                if (start && k < s->song->len)         /* overdub from where the song is */
-                    song_read(s, k, next);
-                s->song_pos = (uint16_t)k;
-                song_write(s, k, next);
-            }
-        }
+            next[t] = (uint8_t)c;
     }
     for (t = 0; t < NTRACKS; t++)
         if (next[t] != s->ppat[t]) {
