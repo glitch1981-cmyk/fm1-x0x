@@ -249,3 +249,17 @@ Commits: `394a11d`, `edc87fe`, `1e70d31`, `27d71ec`, `c6bd0c2`, `a291620`, `32cc
 Validation: Host Build passed at `a291620` (GitHub Actions run 53147177626) and again at `32cc3da` (run 53147442957). This is host validation only; target firmware build and hardware validation remain outstanding.
 
 Remaining native-pattern dependencies: pattern bank `pattern_t`, per-step editing and recording, PRESET cues/chains, native playback in `seq_advance()`, pattern project storage, and host scenarios. These are the next removal target before Grids/Marbles replace the runtime.
+
+
+### Native pattern note recording retired — implemented (2027-01-01)
+
+- Removed the engine-to-UI MIDI note recording ring buffer and its packed pattern/step metadata.
+- MIDI drum note-on and Open303 note-on/off still trigger live instruments; the 303 MIDI-held-note tracking remains for legato/slide behavior.
+- Removed UI-side MIDI note draining into drum hit masks and 303 step lanes.
+- Removed live keyboard 303 step recording, held-note tie recording, and the old drum white-key step editor helper.
+- Drum black-key selection and live audition remain; stopped 303 keyboard audition and octave controls remain.
+- REC/Motion knob capture is not yet retired in this change; Motion and its remaining UI/storage dependencies are still scheduled for the dedicated cleanup stage.
+
+Commits: `86a32aa`, `f1b0dc0`.
+
+Validation: Host Build passed on `f1b0dc0` (GitHub Actions run 53153222036). Target firmware and hardware validation remain outstanding.
