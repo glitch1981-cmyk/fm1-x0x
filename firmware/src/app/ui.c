@@ -812,7 +812,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_FX: L("THE EFFECTS: REVERB, DELAY,"); L("TAPE AND KIT DRIVE"); L("AGAIN: THE NEXT PAGE"); break;
     case B_SEL: L("THIS SCREEN AS A LIST"); L("IN A LIST: RUN THE ACTION"); L("IN A QUESTION: YES"); break;
     case B_ENV:
-        if (is_303()) { L("HOLD + KEY: AN ACCENT"); if (kbd) L("WRITING: + OCT: A REST"); }
+        if (is_303()) { L("HOLD + KEY: AN ACCENT");  }
         else if (is_drum()) { L("HOLD + WHITE KEY: ACCENT"); L("HOLD + BLACK KEY: LOUD HIT"); }
         else L("HOLD + KEY: AN ACCENT");
         L("HOLD + KNOB: ITS DEFAULT");
@@ -820,16 +820,16 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_LFO:
         L("THE MIXER AND THE MASTER"); L("AGAIN: THE NEXT PAGE");
         if (ui.view == V_MIX) L("HOME + BLACK KEY: MUTE");
-        if (is_303()) { L("HOLD + KEY: A SLIDE"); if (kbd) L("HOLD + OCT: A TIE"); }
+        if (is_303()) { L("HOLD + KEY: A SLIDE");  }
         break;
     case B_EDIT: L("INSTRUMENT SOUND CONTROLS"); L("AGAIN: THE NEXT PAGE"); break;
     case B_GLO: L("SETTINGS, SAVE, CLEAR,"); L("FACTORY RESET, PERFORMANCE"); L("AGAIN: CLOSE"); break;
     case B_HOME:
-        L("THE INSTRUMENTS"); L("AGAIN: NEXT PAGE   + SELECT: TEMPO"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
+        L("INSTRUMENT OVERVIEW"); L("BLACK KEY: MUTE PART"); L("SELECT: TEMPO   + SEQ: TAP");
         if (is_drum() && part_view()) L("+ BLACK KEY: MUTE THE TRACK");
         L("+ REC: UNDO   + PLAY: REDO"); L("LIST: BACK   QUESTION: NO");
         break;
-    case B_SAVE: {                                   /* the pattern a copy takes */
+    case B_SAVE: {
         L("TAP: SAVE EVERYTHING");
         L(proj.set.autosave_off ? "AUTOSAVE IS OFF" : "STOPPED: SAVES BY ITSELF");
         break;
@@ -845,16 +845,11 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_PLAY: L("START / STOP"); L("HOME + PLAY: REDO"); break;
     case B_REC:
         L("KEYBOARD MODE ON / OFF"); L(is_303() ? "THE KEYS PLAY THE 303" : "303 KEYBOARD MODE");
-        L("HOME + REC: UNDO"); L("SAVE + REC: CLEAR PART");
+        L("HOME + REC: UNDO");
         break;
     case B_OCTDN:
     case B_OCTUP:
-        if (kbd) { L("THE KEYBOARD'S OCTAVE"); }
-        
-        else {
-            L(b == B_OCTUP ? "THE NEXT 16 STEPS" : "THE 16 STEPS BEFORE"); L("PAGES: 1-16 17-32 33-48 49-64");
-            if (is_303()) L("HOLDING A STEP: ITS OCTAVE");
-        }
+        L("303 KEYBOARD OCTAVE");
         break;
     default: break;
     }
@@ -862,25 +857,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     return n;
 }
 
-/* SAVE held on its own a moment: the pattern is on the clipboard ("P1 COPIED"); a white key pastes it */
-#define COPY_HOLD 250u
-static void copy_tick(uint32_t btn, uint32_t keys)
-{
-    static uint8_t said;
-    uint32_t m = 1u << B_SAVE;
-    if (!(btn & m)) {
-        said = 0;
-        return;
-    }
-    if (!said && btn == m && !keys && !(ui.btn_used & m) && ui.overlay != O_ASK &&
-        plat_ms() - ui.down_t[B_SAVE] >= COPY_HOLD && (int32_t)(ui.turn_t - ui.down_t[B_SAVE]) <= 0) {
-        char t[16];
-        put_s(put_i(put_s(t, "P"), seq.ppat[PART_909] + 1), " COPIED");
-        say(t, 0);
-        said = 1;
-    }
-}
-
+/* SAVE saves the project; the native pattern clipboard has been retired. */
 static void help_tick(uint32_t btn, uint32_t keys)
 {
     uint32_t now = plat_ms();
@@ -1619,7 +1596,6 @@ static void input(void)
     }
     if (btn || keys || btn != ui.btn || keys != ui.keys)
         ui.act_t = plat_ms();                         /* held or changed: being played */
-    copy_tick(btn, keys);
     help_tick(btn, keys);
     ui.btn = btn;
     ch = keys ^ ui.keys;
