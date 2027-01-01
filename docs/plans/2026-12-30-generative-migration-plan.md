@@ -208,3 +208,27 @@ The audit confirmed direct dependencies in `pattern.h/c`, `sequencer.h/c`, `engi
 - The external-tick extraction and function-boundary fix are in commits `a27522e` and `7b23629`; host build passed on `7b23629`. Test tempo correction is in `6ae15de`; Master Clock test passed there.
 - A temporary attempt to add the legacy `seq_test.c` directly to CI exposed that this old test source still references removed BRK/TB-3PO and pre-clock-migration fields. The attempted workflow step was reverted; the existing host-build workflow remains green. A current sequencer regression suite must be rebuilt against the new project model before it can be used as a CI gate.
 - Current integration still leaves the sequencer dependent on Master Clock tempo and transport APIs; full service isolation and Native pattern/song removal remain outstanding.
+
+
+### Native pattern/song retirement — current branch audit (2027-01-01)
+
+The current `808` branch is at `93435904fb8d34a715aa2882e96ca680f25223c1`. The latest Engine host-build workflow for that commit passed:
+https://github.com/glitch1981-cmyk/fm1-x0x/actions/runs/53143834793
+
+The following retired subsystems are absent from the source tree: BRK DSP/player, TB-3PO generator, and Motion implementation. The remaining Native Sequencer dependency closure is still present and must not be described as removed:
+
+- `firmware/src/seq/pattern.h/.c`: 32-pattern model for 909/808/303 A/B, including step data and per-pattern swing.
+- `firmware/src/seq/sequencer.h/.c`: `seq_t` playback state, per-track scheduling, pattern cues/chains, song playback/recording, mute state, MIDI note echo, and UI playhead callbacks.
+- `firmware/src/app/x0x.h`: `project_t.pat[NPAT]` and `arrange_t.song`.
+- `firmware/src/app/project.c`: packed project stream currently serializes pattern banks and song arrangement alongside settings/sound.
+- `firmware/src/app/engine.c/.h`: sequencer runtime still drives native pattern events and exposes legacy playhead/channel state used by UI/MIDI.
+- `firmware/src/app/ui.c`: HOME pattern bank and SONG view/editing, pattern cues/chains, native play/record behavior, and pattern-dependent status/readouts remain.
+
+Removal order:
+1. Remove SONG view, song editing/recording/repeat state and song serialization, while keeping the HOME/SEQ instrument selection interactions that are explicitly retained.
+2. Remove HOME pattern-bank selection, pattern cue/chain UI and pattern editing; retain per-instrument voice selection and sound pages.
+3. Remove native pattern playback from engine and sequencer, then delete `pattern_t`, `song_t`, `sequencer.c/.h`, and obsolete host scenarios/tests.
+4. Replace the removed runtime with ARP generator controls and Grids/Marbles event producers. Preserve the Master Clock and the existing audio/sound/mixer/FX path.
+5. Run host build and focused tests; separately record that target firmware build and hardware timing still require validation.
+
+No pattern/song removal is claimed by this audit update. The current successful CI run validates only the host build at the branch head.
