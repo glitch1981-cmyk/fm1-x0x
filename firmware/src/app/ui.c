@@ -109,7 +109,6 @@ static int is_drum(void) { return ui.part == PART_909 || ui.part == PART_808; }
 static int bidx(void) { return ui.part == PART_303B ? 1 : 0; }
 static int kbd_on(void) { return is_303() && (ui.rec || ui.freeplay[bidx()]); }   /* the keys a keyboard */
 static uint8_t kbd_held_note[NBASS];
-static void sp_step(int s, int accent);       /* a step put on / off, to a screen reader */
 
 /* ============================================================ text helpers === */
 static char *put_s(char *b, const char *s)
@@ -2080,8 +2079,6 @@ static void draw_main(void)
             draw_mix(band);
         else if (ui.view == V_PERF)
             draw_perf(band);
-        else if (part_view() && ui.seq_context)
-            draw_part_context(band);
         else if (part_view())
             draw_part_context(band);
         if (band == 1 && readout)
@@ -2496,29 +2493,6 @@ static uint32_t sp_ctx_sig(void)
     MIXIN(ui.overlay == O_LIST ? (uint32_t)list_title[0] << 8 | (uint32_t)list_title[1] : 0);
 #undef MIXIN
     return h;
-}
-
-/* a step a key just put on or took off: "STEP 5 ON", "STEP 5 ON C3", "STEP 5 ACCENT" */
-static void sp_step(int s, int accent)
-{
-    char t[32], *q;
-    if (!ann_on())
-        return;
-    q = put_i(put_s(t, "STEP "), s + 1);
-    if (is_drum()) {
-        const dpart_t *d = &cur_pat()->drum[ui.part];
-        if (accent)
-            put_s(q, sm_get(d->accent, s) ? " ACCENT" : " NO ACCENT");
-        else
-            put_s(q, sm_get(d->hit[ui.sel[ui.part]], s) ? " ON" : " OFF");
-    } else if (is_303()) {
-        const bpart_t *bp = &cur_pat()->bass[bidx()];
-        if (bstep_gate(&bp->step[s]) == G_REST)
-            put_s(q, " OFF");
-        else
-            put_note(put_s(q, " ON "), held_note_of(bp, s) + bp->transpose - 24);
-    }
-    ann_say(t, 0, ANN_NOW);
 }
 
 static void speak(void)
