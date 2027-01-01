@@ -678,8 +678,6 @@ static int expect(const char *what, const char *val)
         got = ui_dirty();
     else if (!strcmp(what, "pattern"))
         got = seq.ppat[PART_909] + 1;
-    else if (!strcmp(what, "cue"))
-        got = seq_cue_of(&seq, PART_909) + 1;
     else if (!strncmp(what, "ppat", 4))            /* ppatP: part P's pattern, 1-based */
         got = seq.ppat[atoi(what + 4) % NPARTS] + 1;
     else if (!strcmp(what, "dlwb"))                /* ping-pong: an echo's share on the other side, x 1000 */

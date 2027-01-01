@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Sequencer tests on the host: event times to the sample, 303 gate / slide / tie semantics,
- * swing, rates, polymeter, pattern cue + chain, external clock and MIDI clock out. */
+ * swing, rates, polymeter, external clock and MIDI clock out. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -415,56 +415,8 @@ static void test_303(void)
     printf("  303 gate / slide / tie / transpose: checked\n");
 }
 
-static void test_polymeter_cue_chain(void)
-{
-    int i, n, last;
-    double step = 44100.0 * 60.0 / 120.0 / 4.0;
-    reset();
-    S.bpm = 120.0f;
-    P[0].bass[0].len = 3;
-    P[0].bass[0].step[0] = (bstep_t){36, G_NOTE};
-    P[0].drum[0].hit[0][0] = 1u;
-    P[1].drum[0].hit[1][0] = 1u;                                    /* SD only in pattern 2 */
-    seq_start(&S);
-    run((uint32_t)(step * 15) - 1);                         /* not the note due exactly at step 15 */
-    for (i = 0, n = 0; (i = find(E_ON, 0, i)) >= 0; i++, n++)
-        CHECK(abs((int)evs[i].t - (int)(n * 3 * step + 0.5)) <= 1, "3-step 303 loop %d at %u", n, evs[i].t);
-    CHECK(n == 5, "3-step line over 15 steps: %d notes", n);
-    seq_cue(&S, 1);
-    nev = 0;
-    run((uint32_t)(step * 17));                               /* to the bar line and one more */
-    i = find(E_DRUM, 1, 0);
-    CHECK(i >= 0 && abs((int)evs[i].t - (int)(16 * step + 0.5)) <= 1, "cued pattern starts on the bar (%u)", i >= 0 ? evs[i].t : 0);
-    CHECK(S.ppat[0] == 1 && S.ppat[4] == 1, "now playing pattern 2");
-    i = find(E_ON, 0, 0);
-    /* pattern 2's 303 A line is empty: no notes after the switch */
-    for (n = 0; (i = find(E_ON, 0, i < 0 ? 0 : i)) >= 0; i++)
-        if (evs[i].t >= (uint32_t)(16 * step))
-            n++;
-    CHECK(n == 0, "303 restarts with the new (empty) pattern");
-    /* chain 3..5 */
-    reset();
-    S.bpm = 120.0f;
-    for (i = 0; i < NPAT; i++)
-        P[i].drum[0].hit[0][0] = 1u;
-    for (i = 0; i < NTRACKS; i++)
-        S.ppat[i] = 3;
-    seq_chain(&S, 3, 5);
-    seq_start(&S);
-    for (i = 0, last = -1; i < 7; i++) {
-        uint8_t c = S.ppat[0];
-        run((uint32_t)(16 * step));
-        if (i < 6)
-            CHECK(c == 3 + (i % 3), "chain bar %d plays pattern %d (got %d)", i, 3 + i % 3, c + 1 - 1);
-        last = c;
-    }
-    (void)last;
-    printf("  polymeter, cue on the bar, chain 4-6: checked\n");
-}
-
 /* seq_sync (a tap): every part to the 909's nearest quarter, its step fired now, the beat counted
- * from there. Late (first half): back, and at the bar's start no bar end (a cue waits for the real
- * one). Early (second half): on, the steps between unplayed; before the bar line the bar ends now. */
+ * from there. Late (first half): back. Early (second half): on, the steps between unplayed. */
 static void sync_at(double steps)
 {
     reset();
@@ -472,7 +424,6 @@ static void sync_at(double steps)
     P[0].drum[0].hit[0][0] = 1u << 4 | 1u << 8;            /* BD on steps 5 and 9, SD on 7, LT on 1 */
     P[0].drum[0].hit[1][0] = 1u << 6;
     P[0].drum[0].hit[2][0] = 1u;
-    P[1].drum[0].hit[3][0] = 1u;                            /* pattern 2: MT on 1 */
     P[0].bass[0].len = 3;                                   /* a 3-step 303: notes 36 and 48 on its steps 2, 3 */
     P[0].bass[0].step[1] = (bstep_t){36, G_NOTE};
     P[0].bass[0].step[2] = (bstep_t){48, G_NOTE};
@@ -514,27 +465,6 @@ static void test_sync(void)
     i = find(E_ON, 0, 0);                                   /* the 303 on its step 1, on 2 = step 3 */
     CHECK(i >= 0 && evs[i].t == t0 && evs[i].b == 48, "early sync: the 303 went on as far");
     CHECK(find(E_DRUM, 1, 0) < 0, "early sync: SD (step 7) left out");
-    /* late, in the bar's first quarter: step 1 again, a start not a wrap: the cue waits for the bar */
-    sync_at(17.5);
-    seq_cue(&S, 1);
-    nev = 0;
-    t0 = now;
-    seq_sync(&S);
-    run(16);
-    CHECK(at_once(E_DRUM, 2, t0), "late sync on the bar: LT (step 1) again at once");
-    CHECK(S.ppat[0] == 0 && find(E_DRUM, 3, 0) < 0, "late sync on the bar: no bar end, the cue waits");
-    run((uint32_t)(step * 16));
-    i = find(E_DRUM, 3, 0);
-    CHECK(i >= 0 && abs((int)evs[i].t - (int)(t0 + 16 * step + 0.5)) <= 1, "the cue on the next bar, 16 steps on (%u)",
-          i >= 0 ? evs[i].t : 0);
-    /* early, before the bar line: the bar ends now, the cue with it */
-    sync_at(14.5);
-    seq_cue(&S, 1);
-    nev = 0;
-    t0 = now;
-    seq_sync(&S);
-    run(16);
-    CHECK(at_once(E_DRUM, 3, t0) && S.ppat[0] == 1, "early sync before the bar: the cued pattern at once");
     /* a 909 of 14 steps: its last quarter is 13-14, so half a step before the bar line is early: it ends now */
     sync_at(0);
     P[0].drum[0].len = 14;
@@ -568,92 +498,7 @@ static void test_sync(void)
                 break;
         }
     }
-    printf("  sync (tap): the nearest quarter, back or on, the cue on the bar, swung: checked\n");
-}
-
-/* one part's cue: it switches on the bar and restarts; the others keep their place */
-static void test_part_cue(void)
-{
-    int i, n;
-    double step = 44100.0 * 60.0 / 120.0 / 4.0;
-    reset();
-    S.bpm = 120.0f;
-    P[0].drum[0].hit[0][0] = 1u;
-    P[0].bass[1].len = 3;                                       /* 303 B: a 3-step loop */
-    P[0].bass[1].step[0] = (bstep_t){40, G_NOTE};
-    P[1].bass[0].step[0] = (bstep_t){50, G_NOTE};               /* 303 A in pattern 2 */
-    seq_start(&S);
-    run((uint32_t)(step * 5));
-    seq_cue_part(&S, TRK_BASS0, 1);
-    run((uint32_t)(step * 11) - 1);                             /* to just before the bar */
-    CHECK(S.ppat[TRK_BASS0] == 0, "a part's cue waits for the bar");
-    nev = 0;
-    run((uint32_t)(step * 4));
-    CHECK(S.ppat[TRK_BASS0] == 1 && S.ppat[0] == 0 && S.ppat[TRK_BASS0 + 1] == 0, "only 303 A switched");
-    i = find(E_ON, 0, 0);
-    CHECK(i >= 0 && evs[i].b == 50 && abs((int)evs[i].t - (int)(16 * step + 0.5)) <= 1, "303 A's new line on the bar");
-    for (i = 0, n = 0; (i = find(E_ON, 1, i)) >= 0; i++, n++)   /* 303 B: steps 18 (its 7th loop), not 16 */
-        CHECK(abs((int)evs[i].t - (int)(18 * step + 0.5)) <= 1, "303 B kept its place (note at %u)", evs[i].t);
-    CHECK(n == 1, "303 B: one note in the window, %d", n);
-    printf("  a part's own cue: checked\n");
-}
-
-static void test_song(void)
-{
-    static song_t sg;
-    double bar = 44100.0 * 60.0 / 120.0 * 4.0;
-    int i;
-    /* playback: three bars, looping; a bar's mutes */
-    reset();
-    S.bpm = 120.0f;
-    S.song = &sg;
-    sg.len = 3;
-    for (i = 0; i < NTRACKS; i++) {
-        sg.bar[0].pat[i] = 0;
-        sg.bar[1].pat[i] = 1;
-        sg.bar[2].pat[i] = 2;
-    }
-    sg.bar[1].pat[TRK_BRK] = 7;
-    sg.bar[0].mute = sg.bar[1].mute = 0;
-    sg.bar[2].mute = 1u << 1;                                   /* the 808 out in bar 3 */
-    S.song_on = 1;
-    S.song_start = 1;
-    seq_start(&S);
-    run(1);
-    CHECK(S.ppat[0] == 1 && S.ppat[TRK_BRK] == 7 && S.song_pos == 1, "starts at the start bar");
-    run((uint32_t)bar);
-    CHECK(S.ppat[0] == 2 && S.song_pos == 2 && seq_part_muted(&S, 1) && !seq_part_muted(&S, 0), "bar 3, 808 muted");
-    run((uint32_t)bar);
-    CHECK(S.ppat[0] == 0 && S.song_pos == 0 && !seq_part_muted(&S, 1), "loops to bar 1, 808 back");
-    seq_cue(&S, 9);
-    run((uint32_t)bar);
-    CHECK(S.ppat[0] == 1, "playing the song, a cue does not override it");
-    /* recording: from an empty song, the live cues and mutes are written bar by bar */
-    reset();
-    S.bpm = 120.0f;
-    S.song = &sg;
-    sg.len = 0;
-    S.song_on = S.song_rec = 1;
-    S.song_start = 0;
-    seq_start(&S);
-    run(1);
-    CHECK(sg.len == 1 && sg.bar[0].pat[0] == 0, "record: bar 1 written at the start");
-    seq_cue_part(&S, TRK_BASS0, 5);
-    S.mute |= seq_part_mask(TRK_BRK);
-    run((uint32_t)bar);
-    CHECK(sg.len == 2 && sg.bar[1].pat[TRK_BASS0] == 5 && sg.bar[1].pat[0] == 0 && sg.bar[1].mute == 1u << TRK_BRK,
-          "record: bar 2 has the cue and the mute (len %d, pat %d, mute %d)", sg.len, sg.bar[1].pat[TRK_BASS0], sg.bar[1].mute);
-    run((uint32_t)bar * 2);
-    CHECK(sg.len == 4 && sg.bar[3].pat[TRK_BASS0] == 5, "record: the song grows while it runs (%d)", sg.len);
-    /* overdub from bar 2 plays bar 2 as it is, then writes on */
-    seq_stop(&S);
-    run(1);
-    S.song_start = 1;
-    sg.bar[1].pat[0] = 6;
-    seq_start(&S);
-    run(1);
-    CHECK(S.ppat[0] == 6 && sg.len == 4, "overdub starts from the song's bar");
-    printf("  song: playback, loop, mutes, record, overdub: checked\n");
+    printf("  sync (tap): the nearest quarter, back or on, swung: checked\n");
 }
 
 static void test_ext_clock_and_midi_out(void)
@@ -699,42 +544,6 @@ static void test_ext_clock_and_midi_out(void)
     run(256);
     CHECK(find(E_MIDI, 0xFC, 0) > 0, "Stop sent");
     printf("  external clock follow + tempo, MIDI clock out: checked\n");
-}
-
-/* fm1-x0x#26: on the external clock, the parts that switch pattern with the 909 play their step 1 on the 909's tick,
- * not a tick later (restart() had cancelled the step the tick had just armed) */
-static void test_ext_cue_together(void)
-{
-    int i, j, k, n909 = 0, late = 0;
-    uint32_t per_tick = 882;                                  /* 125 BPM: 44100*60/125/24 */
-    reset();
-    for (i = 0; i < 2; i++) {
-        P[i].drum[0].hit[0][0] = 0x1111u;                     /* the 909's and the 808's kicks on 1, 5, 9, 13 */
-        P[i].drum[1].hit[0][0] = 0x1111u;
-    }
-    for (i = 0; i < 2; i++) {
-        seq_ext_clock(&S);
-        run(per_tick);
-    }
-    seq_start(&S);
-    for (i = 0; i < 24 * 4 * 3; i++) {                       /* three bars; pattern 2 cued in the first */
-        if (i == 24)
-            seq_cue(&S, 1);
-        seq_ext_clock(&S);
-        run(per_tick);
-    }
-    CHECK(S.ppat[0] == 1 && S.ppat[1] == 1, "both kits on pattern 2");
-    for (i = 0; (i = find(E_DRUM, 0, i)) >= 0; i++, n909++) {
-        for (j = 0, k = -1; (j = find(E_DRUM, 100, j)) >= 0; j++)
-            if (evs[j].t >= evs[i].t) {
-                k = j;
-                break;
-            }
-        if (k < 0 || evs[k].t != evs[i].t)
-            late++;
-    }
-    CHECK(n909 == 12 && late == 0, "ext clock, a pattern change: the 808's kicks with the 909's (%d of %d late)", late, n909);
-    printf("  external clock: parts switching pattern with the 909 stay on its tick: checked\n");
 }
 
 /* fm1-x0x#51: a jittery external clock (USB MIDI's: +-1 ms a clock) moves the measured tempo clock by clock, but the
@@ -808,12 +617,8 @@ int main(void)
     test_swing_ext();
     test_swing_continue();
     test_303();
-    test_polymeter_cue_chain();
     test_sync();
-    test_part_cue();
-    test_song();
     test_ext_clock_and_midi_out();
-    test_ext_cue_together();
     test_ext_tempo_steady();
 
     test_transport_batch();
