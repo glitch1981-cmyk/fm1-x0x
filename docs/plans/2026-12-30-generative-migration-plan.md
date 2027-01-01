@@ -198,3 +198,13 @@ The audit confirmed direct dependencies in `pattern.h/c`, `sequencer.h/c`, `engi
 - Removed the legacy sequencer wrapper declarations/definitions for Start, Stop, Continue, Sync, external MIDI ticks, and tempo getters. Application/UI/MIDI/FX code already called the master clock service directly.
 - Sequencer step timing now reads BPM directly from its injected master-clock service; it no longer exports clock/transport control as a sequencer API.
 - This is an API-boundary cleanup only: native pattern playback still consumes master-clock transport requests inside `seq_advance()` and remains scheduled for removal in the next stage.
+
+
+### Master Clock separation update (2027-01-01)
+
+- External MIDI realtime tick intake is now owned by `engine.c`: the engine drains the clock service tick counter, updates the measured external-clock period, and forwards one tick at a time through `seq_external_tick()`.
+- `sequencer.c` no longer reads or drains the Master Clock pending-tick queue. Its external-tick handler receives the measured period as an argument and only schedules the instrument tracks.
+- Corrected the Master Clock host test to restore the expected 125 BPM before asserting the Q8 MIDI-clock interval; the prior failure was caused by stale test tempo (98 BPM), not by the interval calculation.
+- The external-tick extraction and function-boundary fix are in commits `a27522e` and `7b23629`; host build passed on `7b23629`. Test tempo correction is in `6ae15de`; Master Clock test passed there.
+- A temporary attempt to add the legacy `seq_test.c` directly to CI exposed that this old test source still references removed BRK/TB-3PO and pre-clock-migration fields. The attempted workflow step was reverted; the existing host-build workflow remains green. A current sequencer regression suite must be rebuilt against the new project model before it can be used as a CI gate.
+- Current integration still leaves the sequencer dependent on Master Clock tempo and transport APIs; full service isolation and Native pattern/song removal remain outstanding.
