@@ -482,19 +482,17 @@ void seq_external_tick(seq_t *s, uint32_t external_period)
     if (!s->playing)
         return;
     for (t = 0; t < NTRACKS; t++) {
-            seq_track_t *tr = &s->t[t];
-            int rate = part_rate(s, t), tps = TICKS_PER_STEP[rate];
-            if (++tr->ext_ticks < tps)
-                continue;
-            tr->ext_ticks = 0;
-            {
-                /* Arm the coming step. This tick marks the step's grid slot, so the step plays
-                 * swing_delay after the tick. Set swing_delay as the internal clock does, so that a step
-                 * still pending when the clock is lost is undone correctly. */
-                uint32_t L = external_period ? external_period * (uint32_t)tps : seq_step_q8(s, rate);
-                tr->swing_delay = tr->started ? next_swing_delay(s, t, tr->pos, rate, L) : 0;
-                tr->to_next = tr->swing_delay;
-        }
+        seq_track_t *tr = &s->t[t];
+        int rate = part_rate(s, t), tps = TICKS_PER_STEP[rate];
+        uint32_t length;
+        if (++tr->ext_ticks < tps)
+            continue;
+        tr->ext_ticks = 0;
+        /* This tick marks the grid slot; swing delays the step after the tick. */
+        length = external_period ? external_period * (uint32_t)tps : seq_step_q8(s, rate);
+        tr->swing_delay = tr->started ? next_swing_delay(s, t, tr->pos, rate, length) : 0;
+        tr->to_next = tr->swing_delay;
+    }
 }
 
 uint32_t seq_until_event(seq_t *s, uint32_t n)
