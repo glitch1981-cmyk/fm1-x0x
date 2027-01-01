@@ -470,7 +470,7 @@ static double now_ns(void)
 
 static void boot(void)
 {
-    engine_init(proj.pat, &proj.arr.song);
+    engine_init(proj.pat);
     if (project_load() != 0)
         project_defaults();
     engine_apply_sound(&proj.sound);
@@ -599,8 +599,8 @@ static uint32_t sim_crc32(uint32_t c, const uint8_t *p, size_t n)
 }
 static void sim_wr32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8), p[2] = (uint8_t)(v >> 16), p[3] = (uint8_t)(v >> 24); }
 static uint32_t sim_rd32(const uint8_t *p) { return p[0] | p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
-static const uint8_t SIM_OBJ[5] = {OBJ_SET, OBJ_SOUND, OBJ_PAT0, OBJ_PAT1, OBJ_SONG};
-static uint8_t sim_img[16 + 5 * (8 + PLAT_STORE_MAX) + 4];
+static const uint8_t SIM_OBJ[4] = {OBJ_SET, OBJ_SOUND, OBJ_PAT0, OBJ_PAT1};
+static uint8_t sim_img[16 + 4 * (8 + PLAT_STORE_MAX) + 4];
 static int sim_backup(const char *path)
 {
     size_t n = 16;
@@ -609,10 +609,10 @@ static int sim_backup(const char *path)
     if (!seq.playing)
         ui_flush();
     memcpy(sim_img, "X0XB", 4);
-    sim_img[4] = 1, sim_img[5] = 0, sim_img[6] = 5, sim_img[7] = 0;
+    sim_img[4] = 1, sim_img[5] = 0, sim_img[6] = 4, sim_img[7] = 0;
     sim_wr32(sim_img + 8, (uint32_t)ui_dirty());
     sim_wr32(sim_img + 12, sim_crc32(0, sim_img, 12));
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < 4; i++) {
         uint32_t o = SIM_OBJ[i], len = store_len[o] > 0 ? (uint32_t)store_len[o] : 0;
         uint8_t *r = sim_img + n;
         r[0] = (uint8_t)o, r[1] = 0, r[2] = (uint8_t)len, r[3] = (uint8_t)(len >> 8);
@@ -639,10 +639,10 @@ static int sim_restore(const char *path)
     fclose(f);
     if (seq.playing || clock_stop_pending(&master_clock))
         return 10;                                /* STOP FIRST */
-    if (n < 16 + 5 * 8 + 4 || memcmp(sim_img, "X0XB", 4) || sim_img[4] != 1 || sim_img[5] || sim_img[6] != 5 ||
+    if (n < 16 + 4 * 8 + 4 || memcmp(sim_img, "X0XB", 4) || sim_img[4] != 1 || sim_img[5] || sim_img[6] != 4 ||
         sim_img[7] || sim_rd32(sim_img + 12) != sim_crc32(0, sim_img, 12))
         return 3;
-    for (i = 0; i < 6; i++) {                     /* all checked before anything changes */
+    for (i = 0; i < 4; i++) {                     /* all checked before anything changes */
         const uint8_t *r = sim_img + pos;
         uint32_t len = r[2] | r[3] << 8;
         if (pos + 8 + len + 4 > n || r[0] != SIM_OBJ[i] || r[1] || len > PLAT_STORE_MAX)
@@ -699,17 +699,6 @@ static int expect(const char *what, const char *val)
         got = (int)eng_guard_count;
     else if (!strcmp(what, "patptr"))              /* 1: the sequencer plays the project's patterns */
         got = seq.pat == proj.pat;
-    else if (!strcmp(what, "songon"))
-        got = seq.song_on;
-    else if (!strcmp(what, "songlen"))
-        got = proj.arr.song.len;
-    else if (!strcmp(what, "songpos"))
-        got = seq.song_pos + 1;
-    else if (!strncmp(what, "songbar", 7)) {       /* songbarK.P: bar K (1-based) part P's pattern, 1-based; P 5 = mutes */
-        int k, q;
-        sscanf(what, "songbar%d.%d", &k, &q);
-        got = q < NPARTS ? proj.arr.song.bar[k - 1].pat[q] + 1 : proj.arr.song.bar[k - 1].mute;
-    }
     else if (!strncmp(what, "playhead", 8))        /* playheadT: track T's step (1-based) */
         got = eng_step[atoi(what + 8)] + 1;
     else if (!strcmp(what, "mempct"))
@@ -1016,7 +1005,7 @@ int main(int argc, char **argv)
         } else if (!strcmp(cmd, "noise")) {             /* noise SEED: every step and lane random (no room to save) */
             uint32_t r = (uint32_t)atoi(a) | 1u, i;
             uint8_t *raw = (uint8_t *)proj.pat;
-            for (i = 0; i < sizeof proj.pat + sizeof proj.arr; i++) {
+            for (i = 0; i < sizeof proj.pat; i++) {
                 r ^= r << 13;
                 r ^= r >> 17;
                 r ^= r << 5;
@@ -1034,7 +1023,6 @@ int main(int argc, char **argv)
                     proj.pat[i].bass[k].dir = 0;
                 }
             }
-            proj.arr.song.len = 0;
         } else if (!strcmp(cmd, "cpu2")) {              /* cpu2 0|1: the simulated second core */
             plat_cpu2_set(atoi(a));
         } else if (!strcmp(cmd, "fillrandom")) {        /* fillrandom SEED: every pattern's drum hits at random

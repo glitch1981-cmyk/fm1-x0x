@@ -1000,11 +1000,11 @@ static void undo_changed(uint32_t off, uint32_t len)
 /* what an undo step touched, in words: "909 P3", "SOUND", "SONG" */
 static void undo_name(uint32_t lo, uint32_t hi, char *t)
 {
-    const uint32_t p0 = __builtin_offsetof(project_t, pat), a0 = __builtin_offsetof(project_t, arr);
+    const uint32_t p0 = __builtin_offsetof(project_t, pat), p1 = p0 + sizeof proj.pat;
     uint32_t a = lo + UNDO_OFF, b = hi + UNDO_OFF;
     if (b < p0) {
         put_s(t, "SOUND");
-    } else if (a >= p0 && b < a0 && (a - p0) / sizeof(pattern_t) == (b - p0) / sizeof(pattern_t)) {
+    } else if (a >= p0 && b < p1 && (a - p0) / sizeof(pattern_t) == (b - p0) / sizeof(pattern_t)) {
         uint32_t pi = (a - p0) / sizeof(pattern_t), x = (a - p0) % sizeof(pattern_t), y = (b - p0) % sizeof(pattern_t);
         uint32_t bass_end = __builtin_offsetof(pattern_t, bass) + sizeof(((pattern_t *)0)->bass);
         int pa = (int)(x < __builtin_offsetof(pattern_t, bass) ? x / sizeof(dpart_t)
@@ -1013,10 +1013,8 @@ static void undo_name(uint32_t lo, uint32_t hi, char *t)
                        : y < bass_end ? NKIT + (y - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t) : PART_303B);
         char *q = put_s(t, pa == pb ? PART_N[pa] : "PATTERN");
         put_i(put_s(q, " P"), (int)pi + 1);
-    } else if (a >= p0 && b < a0) {
+    } else if (a >= p0 && b < p1) {
         put_s(t, "PATTERNS");
-    } else if (a >= a0) {
-        put_s(t, "SONG");
     } else {
         put_s(t, "CHANGES");
     }

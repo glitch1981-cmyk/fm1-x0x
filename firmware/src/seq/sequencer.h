@@ -44,6 +44,8 @@
 #include <stdint.h>
 #include "pattern.h"
 
+#define SEQ_CH_OFF 0xFFu
+
 #define FS 44100u
 #define TRK_DRUM 0                    /* + kit: 0 = 909, 1 = 808 */
 #define TRK_BASS0 NKIT
