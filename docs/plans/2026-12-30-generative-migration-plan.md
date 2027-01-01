@@ -263,3 +263,10 @@ Remaining native-pattern dependencies: pattern bank `pattern_t`, per-step editin
 Commits: `86a32aa`, `f1b0dc0`.
 
 Validation: Host Build passed on `f1b0dc0` (GitHub Actions run 53153222036). Target firmware and hardware validation remain outstanding.
+
+
+### Motion retirement audit — residual cleanup completed (2027-01-01)
+
+The Motion implementation, headers, project fields, tests, and build references were already absent from the current branch tree. This pass removed the remaining storage-sector mapping for `OBJ_MOTION` and stale UI copy/actions that still described motion capture or motion transfer. The REC hardware control remains temporarily as the 303 live-keyboard enable; it no longer records notes or knob motion. Its final UI treatment will be revisited with the generator-page interaction pass.
+
+Commits: `4441e34` (flash mapping), `afdf47c` (UI remnants). Host Build passed on `afdf47c` (GitHub Actions run 53153660238).
