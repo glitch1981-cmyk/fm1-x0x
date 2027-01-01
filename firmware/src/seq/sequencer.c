@@ -17,8 +17,6 @@ void seq_init(seq_t *s, pattern_t *patterns)
     for (i = 0; i < sizeof *s; i++)
         p[i] = 0;
     s->pat = patterns;
-    for (i = 0; i < NTRACKS; i++)
-        s->pcue[i] = 0xFF;
     s->bpm = 120.0f;
     s->send_clock = 1;
     s->accent_q7 = 88;                /* a 909 non-accented hit sits ~3 dB under an accent */
@@ -228,42 +226,11 @@ int seq_part_muted(const seq_t *s, int p)
     return (s->mute & m) == m;
 }
 
-/* The 909 bar boundary applies queued pattern cues, or advances the optional chain. */
-static uint32_t bar_end(seq_t *s, int start)
-{
-    uint8_t next[NTRACKS];
-    uint32_t changed = 0;
-    int t, cued = 0;
-    for (t = 0; t < NTRACKS; t++)
-        next[t] = s->ppat[t];
-    for (t = 0; t < NTRACKS; t++)
-        if (s->pcue[t] < NPAT) {
-            next[t] = s->pcue[t];
-            s->pcue[t] = 0xFF;
-            cued = 1;
-        }
-    if (!cued && !start && s->chain_a != s->chain_b) {
-        int a = s->chain_a < s->chain_b ? s->chain_a : s->chain_b;
-        int b = s->chain_a < s->chain_b ? s->chain_b : s->chain_a;
-        int c = s->ppat[TRK_DRUM];
-        c = (c < a || c >= b) ? a : c + 1;
-        for (t = 0; t < NTRACKS; t++)
-            next[t] = (uint8_t)c;
-    }
-    for (t = 0; t < NTRACKS; t++)
-        if (next[t] != s->ppat[t]) {
-            s->ppat[t] = next[t];
-            changed |= 1u << t;
-        }
-    return changed;
-}
-
-/* fire track t's next step now; returns the parts whose pattern changed (the 909 wrapping) */
+/* fire track t's next step now. */
 static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
 {
     seq_track_t *tr = &s->t[t];
-    int rate = part_rate(s, t), p, wrapped;
-    uint32_t changed = 0;
+    int rate = part_rate(s, t), p;
     uint32_t L = seq_step_q8(s, rate);
     uint32_t carry = tr->to_next < 256u ? tr->to_next : 0;   /* the step was due this far into the sample: keep it */
     int bass = is_bass(t);
@@ -271,16 +238,9 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
         p = (bass && bpart(s, t - TRK_BASS0)->dir == DIR_REV) ? seq_part_len(s, t) - 1 : 0;
         tr->started = 1;
         tr->odd = 0;
-        wrapped = 0;
     } else {
         tr->odd ^= 1u;
         p = next_pos(s, t, tr->pos, 1);
-        wrapped = !bass ? p == 0 : p == 0 || (bpart(s, t - TRK_BASS0)->dir == DIR_REV && p == seq_part_len(s, t) - 1);
-    }
-    if (wrapped && t == TRK_DRUM && (changed = bar_end(s, 0)) != 0) {
-        rate = part_rate(s, t);                       /* the 909's new pattern */
-        L = seq_step_q8(s, rate);
-        p = 0;
     }
     tr->pos = (uint8_t)p;
     if (is_drum(t))
@@ -300,28 +260,9 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
         tr->to_next = carry + slot + tr->swing_delay;
         tr->step_len = tr->to_next;                  /* (tap tempo's sync: how far into the step it is) */
     }
-    return changed;
-}
-
-static void restart(seq_t *s, uint32_t parts)  /* parts whose pattern switched: from step 1 (not the 909's) */
-{
-    int t;
-    for (t = 1; t < NTRACKS; t++) {
-        if (!(parts >> t & 1u))
-            continue;
-        s->t[t].started = 0;
-        s->t[t].to_next = 0;                         /* at once, on the clock too: this tick is their step 1 (a */
-        s->t[t].swing_delay = 0;                     /* NEVER here cancelled the step the tick had armed, and they */
-        s->t[t].ext_ticks = 0;                       /* played a tick after the 909 from then on: fm1-x0x#26) */
-        s->t[t].pp_dir = 1;
-    }
-}
-
 static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
 {
     int t;
-    if (from_top)
-        bar_end(s, 1);                                /* apply pending cues at the downbeat */
     for (t = 0; t < NTRACKS; t++) {
         seq_track_t *tr = &s->t[t];
         int rate = part_rate(s, t);
@@ -498,11 +439,6 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
     if (!s->playing) {
         if (!s->external)
             s->midi_reset_pending = 1;
-        for (t = 0; t < NTRACKS; t++)                /* stopped: a cue takes effect at once */
-            if (s->pcue[t] < NPAT) {
-                s->ppat[t] = s->pcue[t];
-                s->pcue[t] = 0xFF;
-            }
         return;
     }
     for (t = 0; t < NTRACKS; t++) {                 /* move time */
@@ -522,9 +458,7 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
                 fired = 1;
             }
             if (tr->to_next < 256u) {
-                uint32_t ch = fire_step(s, t, o);
-                if (ch)
-                    restart(s, ch);                   /* a part's new pattern starts on step 1 */
+                fire_step(s, t, o);
                 fired = 1;
             }
         }
@@ -533,22 +467,4 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
     }
 }
 
-void seq_cue(seq_t *s, int p)
-{
-    int t;
-    if (p >= 0 && p < NPAT)
-        for (t = 0; t < NTRACKS; t++)
-            s->pcue[t] = (uint8_t)p;
-}
-void seq_cue_part(seq_t *s, int t, int p)
-{
-    if (t >= 0 && t < NTRACKS && p >= 0 && p < NPAT)
-        s->pcue[t] = (uint8_t)p;
-}
-int seq_cue_of(const seq_t *s, int t) { return s->pcue[t] < NPAT ? s->pcue[t] : -1; }
 int seq_next_step(seq_t *s, int t, int p) { return next_pos(s, t, p, 0); }
-void seq_chain(seq_t *s, int a, int b)
-{
-    s->chain_a = (uint8_t)a;
-    s->chain_b = (uint8_t)b;
-}

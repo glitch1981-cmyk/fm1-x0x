@@ -90,8 +90,6 @@ typedef struct {
     pattern_t *pat;                   /* NPAT patterns (the project's) */
     volatile uint8_t playing;         /* 1 = running */
     volatile uint8_t ppat[NTRACKS];   /* the pattern each part plays */
-    volatile uint8_t pcue[NTRACKS];   /* each part's cued pattern (0xFF = none) */
-    volatile uint8_t chain_a, chain_b;/* chain range (whole patterns); a == b = no chain */
     volatile uint8_t send_notes;      /* 1 = echo the sequence on MIDI, on each part's channel */
     volatile uint8_t ch[NTRACKS];     /* each part's MIDI channel, 0-15 (in and out); SEQ_CH_OFF = none */
     volatile uint32_t mute;           /* MUTE_* bits */
@@ -121,10 +119,6 @@ void seq_apply_transport(seq_t *s, uint8_t requests, const seq_sink_t *o);
 void seq_clock_lost(seq_t *s);
 void seq_external_tick(seq_t *s, uint32_t external_period);
 
-void seq_cue(seq_t *s, int pattern);  /* every part, at the end of the bar (now, if stopped) */
-void seq_cue_part(seq_t *s, int part, int pattern);
-void seq_chain(seq_t *s, int a, int b);
-int seq_cue_of(const seq_t *s, int part);   /* the part's cued pattern, or -1 */
 int seq_part_muted(const seq_t *s, int part);
 
 /* steps of one part's rate, in samples Q8 (no swing) at the current tempo */
