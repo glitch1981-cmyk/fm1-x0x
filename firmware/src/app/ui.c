@@ -1327,6 +1327,27 @@ static int bass_note_len(const bpart_t *bp, int s)
 }
 
 /* an edit sounds as the drum keys do (KEY SOUND): while stopped or recording, or always */
+static const uint32_t MUTE_MASK[NPARTS] = {
+    (1u << NDRUM) - 1u,
+    ((1u << NDRUM) - 1u) << NDRUM,
+    1u << MUTE_BASS0,
+    1u << (MUTE_BASS0 + 1)
+};
+static int part_muted(int p) { return (seq.mute & MUTE_MASK[p]) == MUTE_MASK[p]; }
+static int perf_testing(void) { return perf.test >= 0 && perf.phase != 4; }
+
+static void mute_part(int p)
+{
+    seq.mute = part_muted(p) ? seq.mute & ~MUTE_MASK[p] : seq.mute | MUTE_MASK[p];
+    say(part_muted(p) ? "MUTED " : "UNMUTED ", PART_N[p]);
+}
+static int track_muted(int km, int v) { return (int)(seq.vmute >> (km * NDRUM + v) & 1u); }
+static void mute_track(int km, int v)
+{
+    seq.vmute ^= 1u << (km * NDRUM + v);
+    say(track_muted(km, v) ? "MUTED " : "UNMUTED ", engine_voice_name(km ? T_808 : T_909, v));
+}
+
 static void key_event(int k, int down)
 {
     int bl = KEY_BLACK[k];
