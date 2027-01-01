@@ -469,4 +469,3 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
     }
 }
 
-int seq_next_step(seq_t *s, int t, int p) { return next_pos(s, t, p, 0); }

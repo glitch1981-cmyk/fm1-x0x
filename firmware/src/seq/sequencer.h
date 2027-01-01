@@ -124,4 +124,3 @@ int seq_part_muted(const seq_t *s, int part);
 /* steps of one part's rate, in samples Q8 (no swing) at the current tempo */
 uint32_t seq_step_q8(const seq_t *s, int rate);
 int seq_part_len(const seq_t *s, int t);         /* steps in part t's pattern */
-int seq_next_step(seq_t *s, int t, int p);       /* the step after p (direction; no commit) */
