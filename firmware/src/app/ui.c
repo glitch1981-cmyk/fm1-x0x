@@ -1287,7 +1287,7 @@ static void run_action(int act, int arg)
         break;
     }
     case ACT_COPY: {                                  /* arg: the pattern to paste onto (all five parts, */
-        int dst = arg & 0xFF, i, rc = 0;              /* each as it plays now) */
+        int dst = arg & 0xFF, i;                      /* each as it plays now) */
         for (i = 0; i < NPARTS; i++)
             if (seq.ppat[i] != dst)
                 copy_part(dst, seq.ppat[i], i);
@@ -3428,7 +3428,6 @@ static void sp_front(int all)
         sp_list_row();
     } else {
         sp_screen();
-        if (all)
     }
 }
 
