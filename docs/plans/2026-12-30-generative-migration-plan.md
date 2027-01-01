@@ -283,3 +283,18 @@ Commits: `4441e34` (flash mapping), `afdf47c` (UI remnants). Host Build passed o
 Commits: `54338dd`, `9605f9c`, `3391eb4`.
 
 Validation: Host Build passed on `3391eb4` (GitHub Actions run 53155983273).
+
+
+### Native pattern cue/chain retirement — implemented (2027-01-01)
+
+- Removed queued per-part pattern cues and whole-pattern chain state from `seq_t`.
+- Removed cue application at stopped transport, at the 909 bar boundary, and during tap-sync.
+- Removed the pattern-change restart path for other tracks.
+- The internal PERF benchmark now selects its three private test patterns by swapping the benchmark pattern pointer between stopped runs; it no longer relies on user pattern cues or chains.
+- Removed obsolete host sequencer tests for pattern cues, chain playback, song playback/recording, and external-clock pattern-switch alignment.
+- Removed the obsolete `tests/scenarios/patterns.x0x` interaction scenario and its host assertion for a pending cue.
+- Pattern-backed runtime and project pattern storage are not yet removed. This is the next dependency-closure stage; the generator event interface remains in place.
+
+Commits: `d856550`, `50d4c70`, `794fdb5`.
+
+Validation: Host Build passed on `794fdb5` (GitHub Actions run 53166975317).
