@@ -22,16 +22,15 @@ static const int8_t KEY_WHITE[NKEYS] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6,
 static const int8_t KEY_BLACK[NKEYS] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -1, -1, 5, -1, 6, -1, 7, -1, -1, 8, -1, 9, -1, -1, 10, -1};
 static uint8_t WHITE_KEY[16], BLACK_KEY[11];
 
-enum { V_HOME, V_PART, V_ARP, V_FX, V_MIX, V_GLO, V_SONG, V_PERF, NVIEWS };
-static const char *const VIEW_N[NVIEWS] = {"HOME", "", "ARP", "FX", "MIX", "GLOBAL", "SONG", "PERF"};
+enum { V_HOME, V_PART, V_ARP, V_FX, V_MIX, V_GLO, V_PERF, NVIEWS };
+static const char *const VIEW_N[NVIEWS] = {"HOME", "", "ARP", "FX", "MIX", "GLOBAL", "PERF"};
 static const uint16_t PART_COL[NPARTS] = {RGB(255, 150, 40), RGB(255, 72, 64), RGB(130, 240, 90), RGB(70, 205, 255)};
 static const char *const PART_N[NPARTS] = {"909", "808", "303A", "303B"};
 static const char *const PART_S[NPARTS] = {"909", "808", "303A", "303B"};   /* 4 chars: lane labels */
 
 /* overlays drawn over the main area */
 enum { O_NONE, O_LIST, O_ASK };
-enum { ACT_NONE, ACT_SAVE, ACT_CLEAR_PART, ACT_CLEAR_PAT, ACT_COPY, ACT_RESET, ACT_ABOUT, ACT_SONG_INS,
-       ACT_SONG_DEL, ACT_SONG_CLR, ACT_PERF, ACT_PERF_TEST };
+enum { ACT_NONE, ACT_SAVE, ACT_CLEAR_PART, ACT_CLEAR_PAT, ACT_COPY, ACT_RESET, ACT_ABOUT, ACT_PERF, ACT_PERF_TEST };
 
 typedef struct {
     uint8_t view, part, prev_view, seq_context;
@@ -71,7 +70,6 @@ typedef struct {
     uint8_t help;                      /* the help card on screen: its button + 1, 0 none */
     uint32_t down_t[NB];               /* when each button went down */
     uint32_t turn_t;                   /* the last encoder turn */
-    uint8_t song_sel;                  /* the SONG screen's bar */
 } ui_t;
 static ui_t ui;
 static uint8_t any_button;             /* a button has been pressed since power-on (the footer's first line) */
@@ -114,7 +112,6 @@ static pattern_t *pat_of(int part) { return &proj.pat[seq.ppat[part]]; }
 static pattern_t *cur_pat(void) { return pat_of(ui.part); }    /* the pattern the part on screen plays */
 static int part_view(void) { return ui.view == V_PART || ui.view == V_ARP; }
 static int steps_view(void) { return ui.view == V_PART; }   /* the keys are the part's steps */
-static song_t *song(void) { return &proj.arr.song; }
 static int is_303(void) { return ui.part == PART_303A || ui.part == PART_303B; }
 static int is_drum(void) { return ui.part == PART_909 || ui.part == PART_808; }
 static int bidx(void) { return ui.part == PART_303B ? 1 : 0; }
@@ -175,8 +172,7 @@ static void say(const char *a, const char *b) { say_as(a, b, ANN_NOW); }
 static void warn(const char *a, const char *b) { say_as(a, b, ANN_NOW | ANN_KEEP); }
 
 /* =============================================================== param refs === */
-enum { R_NONE, R_ENG, R_SWING, R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_SBAR, R_SPAT,
-       R_SLEN, R_STALLS, R_HDR, R_TAPE, R_MIDICH, R_OUTLOUD, R_SREP, R_BATT, R_USBFULL, R_FREEPLAY, R_CORES, R_CCOUT,
+enum { R_NONE, R_ENG, R_SWING, R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_STALLS, R_HDR, R_TAPE, R_MIDICH, R_OUTLOUD, R_BATT, R_USBFULL, R_FREEPLAY, R_CORES, R_CCOUT,
        R_MIXCH };   /* R_TAPE: FX's one-knob TAPE (DIGI .. worn tape) */          /* R_HDR: a list's section header (a = its group), never selected */
 typedef struct { uint8_t kind, a, b, c; } pref_t;
 #define PR(k, a, b, c) ((pref_t){(k), (a), (b), (c)})
@@ -203,8 +199,7 @@ static const x0x_param_t SEQ_P[NSQ] = {
 };
 static const x0x_param_t ACT_P[] = {
     {"", 0, 0, 0}, {"SAVE PROJECT", 0, 0, 0}, {"CLEAR THIS PART", 0, 0, 0}, {"CLEAR PATTERN", 0, 0, 0},
-    {"COPY PATTERN", 0, 0, 0}, {"FACTORY RESET", 0, 0, 0}, {"ABOUT X0X", 0, 0, 0}, {"INSERT BAR", 0, 0, 0},
-    {"DELETE BAR", 0, 0, 0}, {"CLEAR SONG", 0, 0, 0}, {"PERFORMANCE", 0, 0, 0}, {"RUN PERF TEST", 0, 0, 0},
+    {"COPY PATTERN", 0, 0, 0}, {"FACTORY RESET", 0, 0, 0}, {"ABOUT X0X", 0, 0, 0}, {"PERFORMANCE", 0, 0, 0}, {"RUN PERF TEST", 0, 0, 0},
 };
 static const x0x_param_t STALLS_P = {"STALLS", 1, 0, ONOFF_N};
 static const x0x_param_t MIDICH_P[NPARTS] = {   /* 0 = OFF (no notes in or out), 1-16 */
@@ -220,32 +215,6 @@ static const char *const CCOUT_N[] = {"OFF", "KNOBS", "ALL"};
 static const x0x_param_t CCOUT_P = {"CC OUT", 2, 0, CCOUT_N};       /* proj.set.cc_out: CC_OUT_* */
 static const x0x_param_t MIXCH_P = {"MIX MIDI CH", 16, 1, 0};       /* 0 = OFF, 1-16 */
 static const x0x_param_t FREEPLAY_P = {"FREE PLAY", 1, 0, ONOFF_N};
-static const x0x_param_t SREP_P = {"REPEAT", 7, 0, 0};    /* the bar plays 1-8 times */
-static const char *const BATT_N[] = {"EMPTY", "1/3", "2/3", "FULL", "USB POWER", "..."};
-static const x0x_param_t BATT_P = {"BATTERY", 5, 0, BATT_N};   /* read only (plat_battery) */
-static const x0x_param_t SONG_P[] = {
-    {"909", NPAT - 1, 0, 0}, {"808", NPAT - 1, 0, 0}, {"303A", NPAT - 1, 0, 0}, {"303B", NPAT - 1, 0, 0},
-    {"LENGTH", NSONG, 0, 0},
-};
-
-/* the song's bar k exists from here on: a new bar repeats the one before (the first: what plays) */
-static void song_fill(int k)
-{
-    song_t *sg = song();
-    while (sg->len <= k && sg->len < NSONG) {
-        song_bar_t *b = &sg->bar[sg->len];
-        int p;
-        if (sg->len)
-            *b = sg->bar[sg->len - 1];
-        else {
-            for (p = 0; p < NPARTS; p++)
-                b->pat[p] = seq.ppat[p];
-            b->mute = 0;
-        }
-        sg->len++;
-    }
-}
-
 static const x0x_param_t *pref_desc(pref_t r)
 {
     switch (r.kind) {
@@ -260,12 +229,6 @@ static const x0x_param_t *pref_desc(pref_t r)
     case R_KEYSOUND: return &SEQ_P[SQ_KEYSOUND];
     case R_AUTOSAVE: return &SEQ_P[SQ_AUTOSAVE];
     case R_ACT: return &ACT_P[r.a];
-    case R_SBAR: {
-        static x0x_param_t d = {"BAR", 0, 0, 0};
-        d.max = (uint8_t)(song()->len < NSONG ? song()->len : NSONG - 1);
-        return &d;
-    }
-    case R_SPAT: return &SONG_P[r.a % NPARTS];
     case R_MIDICH: return &MIDICH_P[r.a % NPARTS];
     case R_OUTLOUD: return &OUT_P;
     case R_USBFULL: return &USBA_P;
@@ -273,10 +236,6 @@ static const x0x_param_t *pref_desc(pref_t r)
     case R_CCOUT: return &CCOUT_P;
     case R_MIXCH: return &MIXCH_P;
     case R_FREEPLAY: return &FREEPLAY_P;
-    case R_SREP: return &SREP_P;
-    case R_BATT: return &BATT_P;
-    case R_SLEN: return &SONG_P[4];
-    case R_STALLS: return &STALLS_P;
     case R_TAPE: {
         static const x0x_param_t d = {"TAPE", 127, 72, 0};
         return &d;
@@ -298,12 +257,6 @@ static int pref_get(pref_t r)
     case R_KEYLED: return proj.set.keyled;
     case R_KEYSOUND: return proj.set.keysound;
     case R_AUTOSAVE: return !proj.set.autosave_off;
-    case R_SBAR: return ui.song_sel;
-    case R_SPAT: {
-        const song_t *sg = song();
-        int k = ui.song_sel < sg->len ? ui.song_sel : sg->len - 1;
-        return k >= 0 ? sg->bar[k].pat[r.a] : seq.ppat[r.a];
-    }
     case R_MIDICH: return seq.ch[r.a % NPARTS] == SEQ_CH_OFF ? 0 : seq.ch[r.a % NPARTS] + 1;
     case R_OUTLOUD: return proj.set.out_loud;
     case R_USBFULL: return proj.set.usb_full;
@@ -311,92 +264,7 @@ static int pref_get(pref_t r)
     case R_CCOUT: return proj.set.cc_out <= CC_OUT_ALL ? proj.set.cc_out : CC_OUT_OFF;
     case R_MIXCH: return !proj.set.mix_ch ? 1 : proj.set.mix_ch > 16 ? 0 : proj.set.mix_ch;
     case R_FREEPLAY: return ui.freeplay[r.a];
-    case R_SREP: return ui.song_sel < song()->len ? song()->bar[ui.song_sel].mute >> 5 : 0;
     case R_BATT: return plat_battery() < 0 ? 5 : plat_battery();
-    case R_SLEN: return song()->len;
-    case R_STALLS: return perf.stalls_on;
-    case R_TAPE: return proj.sound.v[T_FX][1][0];       /* (fxbus's FX_DL_TAPE, which plays nothing) */
-    default: return 0;
-    }
-}
-
-static void pref_set(pref_t r, int v)
-{
-    const x0x_param_t *d = pref_desc(r);
-    if (!d || r.kind == R_ACT)
-        return;
-    v = v < 0 ? 0 : v > d->max ? d->max : v;
-    mark_dirty();
-    switch (r.kind) {
-    case R_ENG:
-        proj.sound.v[r.a][r.b][r.c] = (uint8_t)v;
-        engine_set(r.a, r.b, r.c, v);
-        if (r.a == T_MST && r.c == MST_COMP1)          /* the macros: the details they set, for the list */
-            master_comp1_pots(v, &proj.sound.v[T_MST][0][MST_THRESH], &proj.sound.v[T_MST][0][MST_RATIO],
-                              &proj.sound.v[T_MST][0][MST_MAKEUP]);
-        else if (r.a == T_MST && r.c == MST_DJF)
-            master_djf_pots(v, &proj.sound.v[T_MST][0][MST_MODE], &proj.sound.v[T_MST][0][MST_CUTOFF]);
-        break;
-    case R_SWING: pat_of(PART_909)->swing = (uint8_t)v; break;
-    case R_TEMPO: master_clock.bpm = (float)(v + 20); break;
-    case R_ACCENT: seq.accent_q7 = (uint8_t)v; break;
-    case R_CLKOUT: master_clock.send_midi_clock = (uint8_t)v; break;
-    case R_NOTEOUT: seq.send_notes = (uint8_t)v; break;
-    case R_PALETTE: proj.set.palette = (uint8_t)v; palette_set((uint32_t)v); break;
-    case R_KEYLED: proj.set.keyled = (uint8_t)v; break;
-    case R_KEYSOUND: proj.set.keysound = (uint8_t)v; break;
-    case R_AUTOSAVE: proj.set.autosave_off = (uint8_t)!v; ui.last_autosave = (uint8_t)!v; break;
-    case R_SBAR: ui.song_sel = (uint8_t)v; break;
-    case R_SPAT:
-        song_fill(ui.song_sel);
-        song()->bar[ui.song_sel].pat[r.a] = (uint8_t)v;
-        break;
-    case R_MIDICH: seq.ch[r.a % NPARTS] = (uint8_t)(v ? v - 1 : SEQ_CH_OFF); break;
-    case R_OUTLOUD: proj.set.out_loud = (uint8_t)v; engine_out_loud(v); break;
-    case R_USBFULL: proj.set.usb_full = (uint8_t)v; engine_usb_full(v); break;
-    case R_CORES:
-        proj.set.one_core = (uint8_t)v;
-        say("AT THE NEXT POWER-ON", 0);
-        break;
-    case R_CCOUT: proj.set.cc_out = (uint8_t)v; project_apply_cc(); break;
-    case R_MIXCH: proj.set.mix_ch = (uint8_t)(v ? v : 17); project_apply_cc(); break;
-    case R_FREEPLAY:
-        ui.freeplay[r.a] = (uint8_t)v;
-        if (!v && kbd_held_note[r.a]) {                /* a key still down: let it go */
-            engine_bass_off(r.a);
-            kbd_held_note[r.a] = 0;
-        }
-        break;
-    case R_SREP:
-        if (ui.song_sel < NSONG) {
-            song_bar_t *b;
-            song_fill(ui.song_sel);
-            b = &song()->bar[ui.song_sel];
-            b->mute = (uint8_t)((b->mute & 0x1Fu) | v << 5);
-        }
-        break;
-    case R_TAPE: {                                    /* 0..15 the clean digital delay; above, tape, wearing */
-        uint8_t ty = (uint8_t)(v >= 16), we = (uint8_t)(ty ? (v - 16) * 127 / 111 : proj.sound.v[T_FX][0][FX_DL_WEAR]);
-        proj.sound.v[T_FX][1][0] = (uint8_t)v;
-        proj.sound.v[T_FX][0][FX_DL_TYPE] = ty;
-        proj.sound.v[T_FX][0][FX_DL_WEAR] = we;
-        engine_set(T_FX, 0, FX_DL_TYPE, ty);
-        engine_set(T_FX, 0, FX_DL_WEAR, we);
-        break;
-    }
-    case R_STALLS:
-        perf.stalls_on = (uint8_t)v;
-        plat_stalls_enable(v);
-        perf.have = 0;                                /* the next window starts the counts again */
-        break;
-    case R_SLEN:
-        if (v > song()->len)
-            song_fill(v - 1);
-        else
-            song()->len = (uint16_t)v;
-        if (ui.song_sel > song()->len)
-            ui.song_sel = (uint8_t)(song()->len < NSONG ? song()->len : NSONG - 1);
-        break;
     default: break;
     }
     cc_out_pref(r);
@@ -537,12 +405,8 @@ static void pref_value_of(pref_t r, int v, char *num, char *unit)
         return;
     case R_SWING: put_i(num, 50 + v / 4); put_s(unit, "%"); return;
     case R_TEMPO: put_i(num, v + 20); put_s(unit, "bpm"); return;
-    case R_SBAR: put_i(num, v + 1); return;
-    case R_SPAT: num[0] = 'P'; put_i(num + 1, v + 1); return;
     case R_MIDICH:
     case R_MIXCH: if (v) put_i(num, v); else put_s(num, "OFF"); return;
-    case R_SREP: num[0] = 'x'; put_i(num + 1, v + 1); return;
-    case R_SLEN: put_i(num, v); put_s(unit, "bar"); return;
     default: put_i(num, v); return;
     }
 }
@@ -723,10 +587,6 @@ static void build_pages(void)
     case V_PERF:
         add_page("PERF", PR(R_STALLS, 0, 0, 0), NONE, NONE, NONE);
         break;
-    case V_SONG:
-        add_page("BAR", PR(R_SBAR, 0, 0, 0), PR(R_SPAT, PART_909, 0, 0), PR(R_SPAT, PART_808, 0, 0),
-                 PR(R_SPAT, PART_303A, 0, 0));
-        break;
     default: break;
     }
     if (pg.n == 0)
@@ -810,12 +670,6 @@ static void open_list_of_pages(void)
         list_add(pg.more[k]);
     if (ui.view == V_PERF)
         list_add(PR(R_ACT, ACT_PERF_TEST, 0, 0));
-    if (ui.view == V_SONG) {
-        list_add(PR(R_SLEN, 0, 0, 0));
-        list_add(PR(R_ACT, ACT_SONG_INS, 0, 0));
-        list_add(PR(R_ACT, ACT_SONG_DEL, 0, 0));
-        list_add(PR(R_ACT, ACT_SONG_CLR, 0, 0));
-    }
     put_s(list_title, ui.view == V_PART ? PART_N[ui.part] : VIEW_N[ui.view]);
     ui.list_sel = ui.list_top = 0;
     while (list_skip(ui.list_sel))
@@ -997,7 +851,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_OCTDN:
     case B_OCTUP:
         if (kbd) { L("THE KEYBOARD'S OCTAVE"); L("LFO + OCT: A TIE  ENV + OCT: A REST"); }
-        else if (ui.view == V_HOME || ui.view == V_SONG) L(b == B_OCTUP ? "PATTERNS 17-32" : "PATTERNS 1-16");
+        else if (ui.view == V_HOME) L(b == B_OCTUP ? "PATTERNS 17-32" : "PATTERNS 1-16");
         else {
             L(b == B_OCTUP ? "THE NEXT 16 STEPS" : "THE 16 STEPS BEFORE"); L("PAGES: 1-16 17-32 33-48 49-64");
             if (is_303()) L("HOLDING A STEP: ITS OCTAVE");
@@ -1116,8 +970,6 @@ static void do_undo(int redo)
         say(redo ? "NOTHING TO REDO" : "NOTHING TO UNDO", 0);
         return;
     }
-    if (ui.song_sel > song()->len)
-        ui.song_sel = song()->len;
     build_pages();
     mark_dirty();
     cc_snapshot();                                   /* a controller's rings: the values as they are now */
@@ -1244,7 +1096,6 @@ static void perf_restore(void)
         seq.pcue[p] = 0xFF;
     }
     seq.mute = perf.mute;
-    seq.song_on = perf.song_on;
     seq_chain(&seq, perf.ca, perf.cb);
     master_clock.bpm = perf.bpm;
     engine_apply_sound(&proj.sound);
@@ -1260,7 +1111,6 @@ static void perf_test_start(void)
     for (p = 0; p < NPARTS; p++)
         perf.ppat[p] = seq.ppat[p];
     perf.mute = seq.mute;
-    perf.song_on = seq.song_on;
     perf.ca = seq.chain_a;
     perf.cb = seq.chain_b;
     perf.bpm = master_clock.bpm;
@@ -1298,7 +1148,6 @@ static void perf_test_tick(void)
         }
         seq.pat = perf_bench;
         seq.mute = 0;
-        seq.song_on = 0;
         seq_chain(&seq, 0, 0);
         master_clock.bpm = 125.0f;
         engine_sound_defaults(&perf_snd);
@@ -1393,31 +1242,6 @@ static void run_action(int act, int arg)
             say(t, 0);
         break;
     }
-    case ACT_SONG_INS:
-    case ACT_SONG_DEL: {
-        song_t *sg = song();
-        int k = ui.song_sel, i;
-        if (k >= sg->len)
-            break;
-        if (act == ACT_SONG_INS && sg->len < NSONG) {
-            for (i = sg->len; i > k; i--)
-                sg->bar[i] = sg->bar[i - 1];
-            sg->len++;
-        } else if (act == ACT_SONG_DEL) {
-            for (i = k; i + 1 < sg->len; i++)
-                sg->bar[i] = sg->bar[i + 1];
-            sg->len--;
-        }
-        mark_dirty();
-        say(act == ACT_SONG_INS ? "BAR INSERTED" : "BAR DELETED", 0);
-        break;
-    }
-    case ACT_SONG_CLR:
-        song()->len = 0;
-        ui.song_sel = 0;
-        mark_dirty();
-        say("SONG CLEARED", 0);
-        break;
     case ACT_RESET:
         project_defaults();
         engine_apply_sound(&proj.sound);
@@ -1666,7 +1490,7 @@ static void note_in_drain(void)
     while (engine_note_take(&e)) {
         int part = NI_PART(e), n = NI_NOTE(e), s = NI_STEP(e), acc = NI_VEL(e) >= MIDI_ACCENT;
         pattern_t *pt = &proj.pat[NI_PAT(e)];
-        if (!ui.rec || ui.view == V_SONG || perf_testing())
+        if (!ui.rec || perf_testing())
             continue;
         ui.act_t = plat_ms();                         /* (stopped: an undo step once it is quiet) */
         if (part < NKIT) {
@@ -1737,10 +1561,6 @@ static int perf_testing(void) { return perf.test >= 0 && perf.phase != 4; }
 static void mute_part(int p)                         /* a whole part on / off (HOME, MIX's PARTS) */
 {
     seq.mute = part_muted(p) ? seq.mute & ~MUTE_MASK[p] : seq.mute | MUTE_MASK[p];
-    if (seq.song_rec && seq.playing && seq.song_pos < song()->len) {   /* song recording: this bar too */
-        song_bar_t *b = &song()->bar[seq.song_pos];
-        b->mute = (uint8_t)(part_muted(p) ? b->mute | 1u << p : b->mute & ~(1u << p));
-    }
     say(part_muted(p) ? "MUTED " : "UNMUTED ", PART_N[p]);
 }
 static int track_muted(int km, int v) { return (int)(seq.vmute >> (km * NDRUM + v) & 1u); }
@@ -1766,23 +1586,6 @@ static void key_event(int k, int down)
             ask(ACT_COPY, wp, t, "IT HAS NOTES");
         } else
             run_action(ACT_COPY, wp);
-        return;
-    }
-    if (ui.view == V_SONG && !(ui.btn & (1u << B_HOME))) {   /* SONG: white = the bar's pattern, black = its mutes */
-        int k = ui.song_sel;
-        if (!down || k >= NSONG || (w < 0 && bl >= NPARTS))
-            return;
-        song_fill(k);
-        if (w >= 0) {
-            int p;
-            for (p = 0; p < NPARTS; p++)
-                song()->bar[k].pat[p] = (uint8_t)wp;
-            if (k + 1 < NSONG)
-                ui.song_sel = (uint8_t)(k + 1);
-        } else {
-            song()->bar[k].mute ^= (uint8_t)(1u << bl);
-        }
-        mark_dirty();
         return;
     }
     if (w >= 0 && (ui.view == V_HOME || (ui.btn & (1u << B_HOME)))) {
@@ -1882,8 +1685,6 @@ static void list_enter(void)
         ask(ACT_CLEAR_PAT, 0, "CLEAR THIS PATTERN?", "ALL FIVE PARTS");
     else if (r.a == ACT_RESET)
         ask(ACT_RESET, 0, "FACTORY RESET?", "SOUND, PATTERNS, SONG");
-    else if (r.a == ACT_SONG_CLR)
-        ask(ACT_SONG_CLR, 0, "CLEAR THE SONG?", 0);
     else
         run_action(r.a, 0);
 }
@@ -1928,7 +1729,6 @@ static void button_tap(int b)
         if (seq.playing)
             clock_request_stop(&master_clock);
         else {
-            seq.song_start = ui.song_sel < song()->len ? ui.song_sel : 0;
             clock_request_start(&master_clock);
         }
         break;
@@ -1950,11 +1750,11 @@ static void button_tap(int b)
             ui.wpos[bidx()] = 0;
         say(ui.rec ? "RECORD ON: KEYS + KNOBS" : "RECORD OFF", 0);
         break;
-    case B_HOME:                                      /* the pattern; again: the song (a list: back) */
+    case B_HOME:
         if (ui.overlay != O_NONE || ui.view == V_GLO)
             close_overlay();
         else
-            set_view(ui.view == V_HOME ? V_SONG : V_HOME);
+            set_view(V_HOME);
         break;
     case B_SEL:
         if (ui.overlay == O_LIST)
@@ -2026,7 +1826,7 @@ static void button_tap(int b)
                 put_i(put_s(t, "OCTAVE "), ui.oct);
                 say(t, 0);
             }
-        } else if (ui.view == V_HOME || ui.view == V_SONG) {   /* the pattern bank: 1-16, 17-32 */
+        } else if (ui.view == V_HOME) {   /* the pattern bank: 1-16, 17-32 */
             ui.pbank = (uint8_t)up;
             say(up ? "PATTERNS 17-32" : "PATTERNS 1-16", 0);
         } else {
@@ -2117,9 +1917,6 @@ static void input(void)
         if (ch & (1u << i))
             key_event((int)i, (keys >> i) & 1u);
     build_pages();
-    if (!seq.playing)                                  /* PLAY plays what is on screen: the song on SONG, */
-        seq.song_on = ui.view == V_SONG;               /* else the patterns; playing, it keeps going */
-    seq.song_rec = (uint8_t)(seq.song_on && ui.rec);  /* the song + REC: the song is being written */
     if (ui.overlay == O_ASK) {                         /* a question: the knobs wait */
         for (i = 0; i < NE; i++)
             enc((int)i);
@@ -2579,20 +2376,14 @@ static void draw_header(void)
     }
     {   /* the pattern of the part on screen (else the 909's), its cue; in SONG mode the bar */
         int part = part_view() ? ui.part : PART_909, cue = seq_cue_of(&seq, part);
-        if (seq.song_on) {
-            b[0] = 'S';
-            put_i(b + 1, (seq.playing ? seq.song_pos : ui.song_sel) + 1);
-            x = cv_text(132, vc(&FONT_B, 1, 17), &FONT_B, b, seq.song_rec ? RGB(255, 90, 80) : C_AMB);
-        } else {
-            b[0] = 'P';
-            put_i(b + 1, seq.ppat[part] + 1);
-            x = cv_text(132, vc(&FONT_B, 1, 17), &FONT_B, b, C_WHITE);
-        }
-        if (cue >= 0 && cue != seq.ppat[part] && !seq.song_on) {
+        b[0] = 'P';
+        put_i(b + 1, seq.ppat[part] + 1);
+        x = cv_text(132, vc(&FONT_B, 1, 17), &FONT_B, b, C_WHITE);
+        if (cue >= 0 && cue != seq.ppat[part]) {
             b[0] = '>';
             put_i(b + 1, cue + 1);
             cv_text(x + 2, vc(&FONT_S, 1, 17), &FONT_S, b, (ui.frame & 16u) ? C_WHITE : C_GRAY);
-        } else if (seq.chain_a != seq.chain_b && !seq.song_on) {
+        } else if (seq.chain_a != seq.chain_b) {
             cv_text(x + 3, vc(&FONT_XS, 1, 17), &FONT_XS, "CHN", C_AMB);
         } else if (steps_view() && steps_len() > 16) {   /* the 16 steps the keys show */
             put_i(put_s(put_i(b, ui.spage * 16 + 1), "-"), ui.spage * 16 + 16);
@@ -2811,46 +2602,6 @@ static void draw_home(int band)
                     if (bstep_gate(&bp->step[base + s]) != G_REST)
                         bits |= 1u << s;
                 lane((p - 2) * 16 + 1, p, bits, eng_step[TRK_BASS0 + p - NKIT], bp->len, base);
-        }
-    }
-}
-
-/* SONG: a table of bars, twelve rows across the two bands (the first is the heading) */
-static void draw_song(int band)
-{
-    const song_t *sg = song();
-    int r, p, top = ui.song_sel > 5 ? ui.song_sel - 5 : 0;
-    for (r = 0; r < 6; r++) {
-        int row = band * 6 + r, y = r * 11, k = top + row - 1;
-        char t[8];
-        if (row == 0) {                                /* the heading */
-            cv_text(4, vc(&FONT_XS, y, 11), &FONT_XS, "BAR", C_GRAY);
-            for (p = 0; p < NPARTS; p++)
-                text_c(58 + p * 36, vc(&FONT_XS, y, 11), &FONT_XS, PART_S[p], PART_COL[p]);
-            continue;
-        }
-        if (k > sg->len || k >= NSONG)
-            break;
-        if (k == ui.song_sel)
-            box(0, y, 236, 11, C_LINE);
-        put_i(t, k + 1);
-        cv_text(4, vc(&FONT_XS, y, 11), &FONT_XS, t, k == ui.song_sel ? C_WHITE : C_GRAY);
-        if (seq.song_on && seq.playing && k == seq.song_pos)
-            play_icon(26, y + 1, seq.song_rec ? RGB(255, 80, 70) : C_WHITE);
-        if (k == sg->len) {                            /* one past the end: where the song grows */
-            cv_text(50, vc(&FONT_XS, y, 11), &FONT_XS, k ? "END" : "EMPTY: WHITE KEYS ADD BARS", C_DIM);
-            continue;
-        }
-        for (p = 0; p < NPARTS; p++) {
-            int muted = sg->bar[k].mute >> p & 1u;
-            t[0] = 'P';
-            put_i(t + 1, sg->bar[k].pat[p] + 1);
-            text_c(58 + p * 36, vc(&FONT_XS, y, 11), &FONT_XS, muted ? "-" : t, muted ? C_DIM : PART_COL[p]);
-        }
-        if (SONG_REP(&sg->bar[k]) > 1) {               /* a bar played more than once: x2 .. x8 */
-            t[0] = 'x';
-            put_i(t + 1, SONG_REP(&sg->bar[k]));
-            text_r(238, vc(&FONT_XS, y, 11), &FONT_XS, t, C_WHITE);
         }
     }
 }
@@ -3253,7 +3004,7 @@ static void draw_help(int band)
 /* every card, on every kind of screen, fits the screen: 1 = yes (prints the first that does not) */
 static int help_fits(void)
 {
-    static const uint8_t views[] = {V_PART, V_HOME, V_SONG, V_ARP, V_FX, V_MIX};
+    static const uint8_t views[] = {V_PART, V_HOME, V_ARP, V_FX, V_MIX};
     const char *l[HELP_LINES];
     ui_t keep = ui;
     uint8_t keep_any = any_button;
@@ -3316,9 +3067,6 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         *a = "WHITE: PATTERN";
         *b = "TWO: CHAIN";
         *c = "BLACK: MUTE";
-    } else if (ui.view == V_SONG) {
-        *a = "WHITE: THE BAR'S PATTERN";
-        *b = "BLACK: MUTE";
     } else if (ui.view == V_MIX && cur_page() == 0) {
         *a = "BLACK 1-5: PART";
         *b = "HOME+BLK: MUTE";
@@ -3416,8 +3164,6 @@ static void draw_main(void)
             draw_fx(band);
         else if (ui.view == V_MIX)
             draw_mix(band);
-        else if (ui.view == V_SONG)
-            draw_song(band);
         else if (ui.view == V_PERF)
             draw_perf(band);
         else if (part_view() && ui.seq_context)
@@ -3459,7 +3205,6 @@ static uint32_t knobs_sig(void)
     MIXIN(proj.set.palette);
     MIXIN(ui.sel[0] | ui.sel[1] << 8);
     MIXIN(seq.ppat[ui.part]);
-    MIXIN(ui.song_sel);
     {
         const char *fa, *fb, *fc;
         MIXIN(footer_text(&fa, &fb, &fc));
@@ -3579,7 +3324,7 @@ static void leds(void)
         b |= 1u << B_PLAY;
     if (ui.rec)
         b |= 1u << B_REC;
-    if (ui.view == V_HOME || ui.view == V_SONG || (seq.song_on && blink))
+    if (ui.view == V_HOME)
         b |= 1u << B_HOME;
     if (ui.view == V_PART && ui.seq_context)
         b |= 1u << B_SEQ;
@@ -3595,25 +3340,23 @@ static void leds(void)
         b |= 1u << B_GLO;
     if (ui.overlay != O_NONE)
         b |= 1u << B_SEL;
-    if (ui.view == V_HOME || ui.view == V_SONG ? ui.pbank : ui.spage)
+    if (ui.view == V_HOME ? ui.pbank : ui.spage)
         b |= 1u << B_OCTUP;
     if (ui.dirty && blink && ui.view == V_GLO)
         b |= 1u << B_SAVE;
     if (proj.set.keyled) {                           /* bright: on / chosen; dim: there, not chosen */
-        if (ui.view == V_HOME || ui.view == V_SONG) {
-            const song_t *sg = song();
-            int bar = ui.view == V_SONG && ui.song_sel < sg->len;
-            int pp = (bar ? sg->bar[ui.song_sel].pat[PART_909] : seq.ppat[PART_909]) - ui.pbank * 16;
+        if (ui.view == V_HOME) {
+            int pp = seq.ppat[PART_909] - ui.pbank * 16;
             int cu = seq_cue_of(&seq, PART_909) - ui.pbank * 16;
             for (i = 0; i < 16; i++)                  /* patterns with notes */
                 if (pattern_used(&proj.pat[ui.pbank * 16 + i]))
                     d |= 1u << WHITE_KEY[i];
-            if (pp >= 0 && pp < 16 && (ui.view == V_HOME || bar))
+            if (pp >= 0 && pp < 16)
                 k |= 1u << WHITE_KEY[pp];
             if (ui.view == V_HOME && seq_cue_of(&seq, PART_909) >= 0 && blink && cu >= 0 && cu < 16)
                 k |= 1u << WHITE_KEY[cu];
             for (i = 0; i < NPARTS; i++) {            /* the parts: playing bright, muted dim */
-                int muted = ui.view == V_HOME ? part_muted((int)i) : bar ? (int)(sg->bar[ui.song_sel].mute >> i & 1u) : 1;
+                int muted = part_muted((int)i);
                 if (muted)
                     d |= 1u << BLACK_KEY[i];
                 else
@@ -3996,7 +3739,7 @@ static void speak(void)
 static void sp_print(const char *kind, const char *t) { printf("%s\t%s\n", kind, t); }
 static void speak_dump(void)
 {
-    static const uint8_t views[] = {V_PART, V_ARP, V_FX, V_MIX, V_HOME, V_SONG, V_PERF};
+    static const uint8_t views[] = {V_PART, V_ARP, V_FX, V_MIX, V_HOME, V_PERF};
     ui_t keep = ui;
     int v, p, q, i, b, x;
     for (v = 0; v < (int)sizeof views; v++)
@@ -4194,7 +3937,6 @@ void app_restored(void)
     project_apply_io();
     save_wait = 0;
     ui.dirty = 0;
-    ui.song_sel = 0;
     ui_redraw();
     ui_init();
 }
