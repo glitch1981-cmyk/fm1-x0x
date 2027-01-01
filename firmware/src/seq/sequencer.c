@@ -396,7 +396,7 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
     }
     s->midi_reset_pending = 1;
     s->playing = 1;
-    if (!s->clock->external && s->send_clock)
+    if (!s->external && s->send_clock)
         s->midi_transport_pending = from_top ? 0xFAu : 0xFBu;
 }
 
@@ -485,7 +485,7 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
         bass_release(s, b, o);
     for (t = 0; t < NTRACKS; t++)
         s->t[t].to_next = NEVER;
-    if (!s->clock->external && s->clock->send_midi_clock)
+    if (!s->external && s->send_clock)
         s->midi_transport_pending = 0xFCu;
 }
 
@@ -527,6 +527,7 @@ uint32_t seq_until_event(seq_t *s, uint32_t n)
 void seq_clock_lost(seq_t *s)
 {
     int t;
+    s->external = 0;
     for (t = 0; t < NTRACKS; t++)
         if (s->playing && s->t[t].to_next == NEVER) {
             s->t[t].to_next = 0;
@@ -544,7 +545,7 @@ void seq_apply_transport(seq_t *s, uint8_t requests, const seq_sink_t *o)
         do_start(s, 1, o);
     if (requests & 4u)
         do_start(s, 0, o);
-    if ((requests & 8u) && s->playing && !s->clock->external)
+    if ((requests & 8u) && s->playing && !s->external)
         do_sync(s, o);
 }
 
@@ -553,7 +554,7 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
     int t, guard;
     uint32_t dq = k << 8;
     if (!s->playing) {
-        if (!s->clock->external)
+        if (!s->external)
             s->midi_reset_pending = 1;
         for (t = 0; t < NTRACKS; t++)                /* stopped: a cue takes effect at once */
             if (s->pcue[t] < NPAT) {
