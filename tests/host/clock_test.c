@@ -50,6 +50,7 @@ int main(void)
     assert(clock_take_midi_transport(&c) == 0xFCu);
 
     /* Internal MIDI-clock phase is kept in Q8 samples by the master clock. */
+    c.bpm = 125.0f;
     clock_midi_reset(&c);
     assert(clock_midi_until(&c) == 0u);
     assert(clock_midi_interval_q8(&c) > 220000u && clock_midi_interval_q8(&c) < 230000u); /* 125 BPM, 24 PPQN, Q8 frames */
