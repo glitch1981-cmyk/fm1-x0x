@@ -232,3 +232,20 @@ Removal order:
 5. Run host build and focused tests; separately record that target firmware build and hardware timing still require validation.
 
 No pattern/song removal is claimed by this audit update. The current successful CI run validates only the host build at the branch head.
+
+
+### Native SONG retirement — implemented (2027-01-01)
+
+The SONG subsystem has now been removed from the active product path:
+
+- Removed the SONG view, bar editor, repeat/length controls, insert/delete/clear actions, song status display, and song-specific key/LED behavior from `firmware/src/app/ui.c`.
+- Removed `song_t`, `song_bar_t`, song playback/recording state, and the song branch in the 909 bar-boundary scheduler from `sequencer.h/.c`. Pattern cues and optional pattern chaining remain temporarily until the native pattern runtime is retired.
+- Removed the arrangement member from `project_t`; project stream format is now version 3 and serializes only the pattern bank. No old native-song compatibility is retained.
+- Removed the dedicated song flash mapping; its numeric object slot is reserved as `OBJ_UNUSED_5` to keep the remaining storage object indices stable.
+- Updated firmware and host simulator initialization to use the pattern-only engine signature, and removed song-specific host simulator expectations and backup payload entries.
+
+Commits: `394a11d`, `edc87fe`, `1e70d31`, `27d71ec`, `c6bd0c2`, `a291620`, `32cc3da`.
+
+Validation: Host Build passed at `a291620` (GitHub Actions run 53147177626) and again at `32cc3da` (run 53147442957). This is host validation only; target firmware build and hardware validation remain outstanding.
+
+Remaining native-pattern dependencies: pattern bank `pattern_t`, per-step editing and recording, PRESET cues/chains, native playback in `seq_advance()`, pattern project storage, and host scenarios. These are the next removal target before Grids/Marbles replace the runtime.
