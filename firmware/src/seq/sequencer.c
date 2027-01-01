@@ -227,7 +227,7 @@ int seq_part_muted(const seq_t *s, int p)
 }
 
 /* fire track t's next step now. */
-static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
+static void fire_step(seq_t *s, int t, const seq_sink_t *o)
 {
     seq_track_t *tr = &s->t[t];
     int rate = part_rate(s, t), p;
@@ -260,6 +260,8 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
         tr->to_next = carry + slot + tr->swing_delay;
         tr->step_len = tr->to_next;                  /* (tap tempo's sync: how far into the step it is) */
     }
+}
+
 static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
 {
     int t;

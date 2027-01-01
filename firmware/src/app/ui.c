@@ -93,7 +93,6 @@ static struct {
     uint16_t res_load[3], res_cps[3];  /* per scenario: the render's share x 10, cycles per sample */
     uint8_t res_peak[3];
     pattern_t *pat;                    /* what the test changes, to put back */
-    uint8_t ppat[NPARTS], ca, cb;
     uint32_t mute;
     float bpm;
 } perf = {.test = PT_IDLE};
@@ -1054,12 +1053,7 @@ static void perf_restore(void)
 {
     int p;
     seq.pat = perf.pat;
-    for (p = 0; p < NPARTS; p++) {
-        seq.ppat[p] = perf.ppat[p];
-        seq.pcue[p] = 0xFF;
-    }
     seq.mute = perf.mute;
-    seq_chain(&seq, perf.ca, perf.cb);
     master_clock.bpm = perf.bpm;
     engine_apply_sound(&proj.sound);
     engine_guard_enable(1);
@@ -1071,11 +1065,7 @@ static void perf_test_start(void)
     if (perf.test >= 0 && perf.phase != 4)
         return;
     perf.pat = seq.pat;
-    for (p = 0; p < NPARTS; p++)
-        perf.ppat[p] = seq.ppat[p];
     perf.mute = seq.mute;
-    perf.ca = seq.chain_a;
-    perf.cb = seq.chain_b;
     perf.bpm = master_clock.bpm;
     perf_build();
     if (seq.playing)
@@ -1105,13 +1095,8 @@ static void perf_test_tick(void)
     case 0:                                           /* stopped: swap in the test's patterns and sound */
         if (seq.playing || clock_stop_pending(&master_clock))              /* (a pending stop would cancel the start below) */
             return;
-        for (p = 0; p < NPARTS; p++) {
-            seq.ppat[p] = 0;
-            seq.pcue[p] = 0xFF;
-        }
-        seq.pat = perf_bench;
+        seq.pat = &perf_bench[perf.test];
         seq.mute = 0;
-        seq_chain(&seq, 0, 0);
         master_clock.bpm = 125.0f;
         engine_sound_defaults(&perf_snd);
         engine_apply_sound(&perf_snd);
@@ -1125,7 +1110,7 @@ static void perf_test_tick(void)
             perf_test_abort();
             return;
         }
-        if (now - perf.test_t0 >= 1000u && seq.ppat[PART_909] == perf.test) {
+        if (now - perf.test_t0 >= 1000u && seq.playing) {
             perf_window(1);
             perf.phase = 2;
             perf.test_t0 = now;
@@ -1146,8 +1131,8 @@ static void perf_test_tick(void)
             perf.res_peak[perf.test] = perf.peak;
             perf.res_cps[perf.test] = perf.cps;
             if (++perf.test < 3) {
-                seq_cue(&seq, perf.test);
-                perf.phase = 1;
+                clock_request_stop(&master_clock);
+                perf.phase = 0;
                 perf.test_t0 = now;
             } else {
                 clock_request_stop(&master_clock);
