@@ -2411,53 +2411,20 @@ static void lane(int y, int p, uint32_t bits, int ph, int len, int base)
 
 static void draw_home(int band)
 {
-    int p, c;
-    if (band == 0) {                                   /* the 16 patterns; in each, a bar per part playing it */
-        int cue = seq_cue_of(&seq, PART_909), c0 = ui.pbank * 16;
-        for (c = c0; c < c0 + 16; c++) {
-            int x = 4 + (c - c0) * 14 + (c - c0 >= 8 ? 4 : 0);
-            int in_chain = seq.chain_a != seq.chain_b &&
-                           c >= (seq.chain_a < seq.chain_b ? seq.chain_a : seq.chain_b) &&
-                           c <= (seq.chain_a < seq.chain_b ? seq.chain_b : seq.chain_a);
-            box(x, 3, 12, 18, pattern_used(&proj.pat[c]) ? C_DIM : C_LINE);
-            for (p = 0; p < NPARTS; p++) {               /* a line per part with notes here: bright where it */
-                int used = part_used(&proj.pat[c], p);   /* plays now; a part playing it empty, a faint one */
-                if (used || seq.ppat[p] == c)
-                    rbox(x + 2, 5 + p * 3, 8, 2, 1, seq.ppat[p] == c ? (used ? PART_COL[p] : dim(PART_COL[p], 4))
-                                                                     : dim(PART_COL[p], 7));
-            }
-            if (c == cue && c != seq.ppat[PART_909] && (ui.frame & 16u))
-                frame(x - 1, 2, 14, 20, C_WHITE);
-            if (in_chain)
-                cv_rect(x, 30, 12, 2, C_AMB);
-            if ((c & 3) == 0) {                         /* every fourth: its number (and so the bank) */
-                char t[4];
-                put_i(t, c + 1);
-                cv_text(x + 1, 21, &FONT_XS, t, ui.pbank ? C_AMB : C_GRAY);
-            }
-        }
-        for (p = 0; p < 2; p++) {
-            const dpart_t *d = &pat_of(p)->drum[p];
-            uint32_t bits = 0;
-            int v, base = seq.playing ? (eng_step[TRK_DRUM + p] & ~15) : 0;
-            for (v = 0; v < NDRUM; v++)
-                bits |= d->hit[v][base >> 5] >> (base & 31);
-            lane(32 + p * 16, p, bits & 0xFFFFu, eng_step[TRK_DRUM + p], d->len, base);
-        }
-    } else {
-        for (p = 2; p < NPARTS; p++) {
-            uint32_t bits = 0;
-            int s;
-                const bpart_t *bp = &pat_of(p)->bass[p - NKIT];
-                int base = seq.playing ? (eng_step[TRK_BASS0 + p - NKIT] & ~15) : 0;
-                for (s = 0; s < 16; s++)
-                    if (bstep_gate(&bp->step[base + s]) != G_REST)
-                        bits |= 1u << s;
-                lane((p - 2) * 16 + 1, p, bits, eng_step[TRK_BASS0 + p - NKIT], bp->len, base);
-        }
+    int p;
+    for (p = band * 2; p < band * 2 + 2; p++) {
+        int y = 7 + (p & 1) * 31;
+        const char *voice = p < NKIT
+            ? engine_voice_name(p == PART_909 ? T_909 : T_808, ui.sel[p])
+            : (p == PART_303A ? "OPEN303 A" : "OPEN303 B");
+        int muted = part_muted(p);
+        cv_text(7, y, &FONT_B, PART_N[p], muted ? C_DIM : PART_COL[p]);
+        cv_text(72, y, &FONT_S, voice, muted ? C_DIM : C_WHITE);
+        cv_text(183, y, &FONT_XS, muted ? "MUTED" : "READY", muted ? C_GRAY : C_HI);
+        rbox(7, y + 14, 225, 8, 3, C_LINE);
+        rbox(7, y + 14, 225, 8, 3, muted ? C_DIM : dim(PART_COL[p], 5));
     }
 }
-
 static void draw_fx(int band)
 {
     int p;
@@ -3191,18 +3158,8 @@ static void leds(void)
         b |= 1u << B_SAVE;
     if (proj.set.keyled) {                           /* bright: on / chosen; dim: there, not chosen */
         if (ui.view == V_HOME) {
-            int pp = seq.ppat[PART_909] - ui.pbank * 16;
-            int cu = seq_cue_of(&seq, PART_909) - ui.pbank * 16;
-            for (i = 0; i < 16; i++)                  /* patterns with notes */
-                if (pattern_used(&proj.pat[ui.pbank * 16 + i]))
-                    d |= 1u << WHITE_KEY[i];
-            if (pp >= 0 && pp < 16)
-                k |= 1u << WHITE_KEY[pp];
-            if (ui.view == V_HOME && seq_cue_of(&seq, PART_909) >= 0 && blink && cu >= 0 && cu < 16)
-                k |= 1u << WHITE_KEY[cu];
-            for (i = 0; i < NPARTS; i++) {            /* the parts: playing bright, muted dim */
-                int muted = part_muted((int)i);
-                if (muted)
+            for (i = 0; i < NPARTS; i++) {
+                if (part_muted((int)i))
                     d |= 1u << BLACK_KEY[i];
                 else
                     k |= 1u << BLACK_KEY[i];
