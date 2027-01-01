@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* X0X project: settings, sound, patterns and song arrangement. */
 #include "x0x.h"
+#include "engine.h"
 #include "../dsp/drum909.h"            /* DR_SD (the sound's revisions) */
 #include "../dsp/master.h"             /* MST_* (the sound's revisions) */
 #include "../dsp/bass303.h"            /* BASS303_*, the drive's revision */

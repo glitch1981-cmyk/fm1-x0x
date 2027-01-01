@@ -17,6 +17,7 @@
 #include <stdint.h>
 #include "../dsp/x0x_param.h"
 #include "../seq/sequencer.h"
+#include "../seq/clock.h"
 #include "../seq/generator_event.h"
 
 enum { T_909, T_808, T_303, T_FX, T_MIX, T_MST, NTARGETS };
