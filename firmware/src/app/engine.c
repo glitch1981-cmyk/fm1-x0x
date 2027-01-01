@@ -930,14 +930,14 @@ void engine_render(int32_t *out_lr, uint32_t n)
             PROF_T(pt);
             if (clock_advance(&master_clock, k))
                 seq_clock_lost(&seq);
-            if (!master_clock.external && master_clock.send_midi_clock) {
+            if (!master_clock.external && master_clock.send_midi_clock)
                 clock_midi_advance(&master_clock, k << 8);
-                if (clock_midi_until(&master_clock) < 256u) {
-                    s_midi(0, 0xF8, 0, 0);
-                    clock_midi_sent(&master_clock, seq_step_q8(&seq, RATE_16) / 6u); /* 24 ppqn */
-                }
-            }
             seq_advance(&seq, k, &SINK);
+            if (seq.playing && !master_clock.external && master_clock.send_midi_clock &&
+                clock_midi_until(&master_clock) < 256u) {
+                s_midi(0, 0xF8, 0, 0);
+                clock_midi_sent(&master_clock, seq_step_q8(&seq, RATE_16) / 6u); /* 24 ppqn */
+            }
             PROF_ADD(PR_SEQ, pt);
         }
         done += k;
