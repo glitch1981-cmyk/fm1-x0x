@@ -30,16 +30,45 @@ static seq_t S;
 static master_clock_t master_clock;
 static pattern_t P[NPAT];
 
+/* Mirror the engine's master-clock service around the sequencer timebase. */
+static void service_external_ticks(void)
+{
+    uint32_t ticks = clock_take_ticks(&master_clock);
+    while (ticks--) {
+        clock_consume_tick(&master_clock);
+        seq_external_tick(&S, master_clock.external_period);
+    }
+}
+static void service_midi_transport(void)
+{
+    uint8_t status = clock_take_midi_transport(&master_clock);
+    if (status)
+        SINK.midi(SINK.ctx, status, 0, 0);
+}
+
 /* render like the engine: block of 256, split at events */
 static void run(uint32_t samples)
 {
     while (samples) {
         uint32_t n = samples < 256 ? samples : 256;
         seq_advance(&S, 0, &SINK);
+        service_external_ticks();
+        service_midi_transport();
         while (n) {
             uint32_t k = seq_until_event(&S, n);
             now += k;
+            if (clock_advance(&master_clock, k))
+                seq_clock_lost(&S);
+            if (!master_clock.external && master_clock.send_midi_clock)
+                clock_midi_advance(&master_clock, k << 8);
             seq_advance(&S, k, &SINK);
+            service_external_ticks();
+            service_midi_transport();
+            if (S.playing && !master_clock.external && master_clock.send_midi_clock &&
+                clock_midi_until(&master_clock) < 256u) {
+                SINK.midi(SINK.ctx, 0xF8u, 0, 0);
+                clock_midi_sent(&master_clock, clock_midi_interval_q8(&master_clock));
+            }
             n -= k;
             samples -= k;
         }
