@@ -36,18 +36,10 @@ typedef struct {
     uint8_t view, part, prev_view, seq_context;
     uint8_t sel[NKIT];
     uint8_t page[NVIEWS][NPARTS];
-    uint8_t spage;                     /* the 16 steps the white keys show: 0 = 1-16 .. 3 = 49-64 */
     uint8_t mixsel;                    /* MIX's PARTS: the part the knobs set (black keys 1-4) */
     int8_t oct;
     uint8_t rec;
     uint8_t freeplay[NBASS];           /* SEQ > FREE PLAY: the keys play the 303, nothing written (not saved) */
-    uint8_t wpos[NBASS];
-    int8_t held_step;
-    uint8_t step_edited;
-    uint8_t step_preview;              /* the held step is sounding (only while stopped) */
-    uint8_t step_created;              /* the press turned the held step on (its release keeps it) */
-    int8_t hold_step;                  /* a drum machine: the step (white key) held, -1 none */
-    uint8_t hold_created, hold_used;   /* drums: the press turned the step on; a knob used it */
         uint32_t btn, keys, btn_used;
     uint32_t enc_t[NE];
     uint8_t enc_run[NE];               /* quick detents in a row (acceleration waits for a spin) */
@@ -109,14 +101,11 @@ static struct {
 static pattern_t *pat_of(int part) { return &proj.pat[seq.ppat[part]]; }
 static pattern_t *cur_pat(void) { return pat_of(ui.part); }    /* the pattern the part on screen plays */
 static int part_view(void) { return ui.view == V_PART || ui.view == V_ARP; }
-static int steps_view(void) { return ui.view == V_PART; }   /* the keys are the part's steps */
 static int is_303(void) { return ui.part == PART_303A || ui.part == PART_303B; }
 static int is_drum(void) { return ui.part == PART_909 || ui.part == PART_808; }
 static int bidx(void) { return ui.part == PART_303B ? 1 : 0; }
 static int kbd_on(void) { return is_303() && (ui.rec || ui.freeplay[bidx()]); }   /* the keys a keyboard */
 static uint8_t kbd_held_note[NBASS];
-static int held_note_of(const bpart_t *bp, int s);
-static void sp_step(int s, int accent);       /* a step put on / off, to a screen reader */
 
 /* ============================================================ text helpers === */
 static char *put_s(char *b, const char *s)
@@ -1266,8 +1255,6 @@ static void set_view(int v)
     if (v != ui.view)
         ui.prev_view = ui.view;
     ui.view = (uint8_t)v;
-    ui.held_step = -1;
-    ui.hold_step = -1;
     ui.overlay = O_NONE;
     build_pages();
 }
@@ -1318,14 +1305,6 @@ static void bass_kbd(int key, int down)
 }
 
 /* how many steps the note at step s lasts: itself and the TIEs after it */
-static int bass_note_len(const bpart_t *bp, int s)
-{
-    int len = bp->len ? bp->len : 16, n = 1;
-    while (n < len && bstep_gate(&bp->step[(s + n) % len]) == G_TIE)
-        n++;
-    return n;
-}
-
 /* an edit sounds as the drum keys do (KEY SOUND): while stopped or recording, or always */
 static const uint32_t MUTE_MASK[NPARTS] = {
     (1u << NDRUM) - 1u,
@@ -1481,8 +1460,6 @@ static void button_tap(int b)
             break;
         }
         ui.rec = !ui.rec;
-        if (ui.rec && is_303())
-            ui.wpos[bidx()] = 0;
         say(ui.rec ? "KEYBOARD MODE ON" : "KEYBOARD MODE OFF", 0);
         break;
     case B_HOME:
@@ -2036,15 +2013,6 @@ static void play_icon(int32_t x, int32_t y, uint16_t c)
 }
 
 /* the length of the part on screen, when its keys are steps (0: they are not) */
-static int steps_len(void)
-{
-    if (is_drum())
-        return cur_pat()->drum[ui.part].len;
-    if (is_303() && !ui.rec)
-        return cur_pat()->bass[bidx()].len;
-    return 0;
-}
-
 /* -------------------------------------------------------------- header --- */
 static void draw_header(void)
 {
@@ -2097,149 +2065,6 @@ static void draw_header(void)
 }
 
 /* -------------------------------------------------------------- the views --- */
-static int step_of(int col) { return ui.spage * 16 + col; }
-#define GX 27
-static int32_t col_x(int c) { return GX + c * 13 + (c >> 2); }   /* a pixel between beats */
-
-#define DROW 11                                    /* drum rows: 12 of them over both bands, a gap under */
-static void draw_drum(int band)
-{
-    int k = ui.part, v, c, len = cur_pat()->drum[k].len;
-    const dpart_t *d = &cur_pat()->drum[k];
-    int ph = seq.playing ? eng_step[TRK_DRUM + k] : -1;
-    uint16_t col = part_col(), on_dim = dim(col, 8);
-    uint32_t lmarks = 0;
-    for (v = 0; v <= NDRUM; v++) {
-        int y = v * DROW + 1 - band * BAND_H, sel = v < NDRUM && v == ui.sel[k];
-        const char *nm = v < NDRUM ? engine_voice_name(k == PART_909 ? T_909 : T_808, v) : "AC";
-        const uint32_t *bits = v < NDRUM ? d->hit[v] : d->accent;
-        int muted = v < NDRUM && ((seq.mute | seq.vmute) & (1u << (k * NDRUM + v)));
-        if (y < -DROW || y >= BAND_H)
-            continue;
-        if (sel)
-            box(0, y - 1, 24, DROW, col);
-        cv_text(5, vc(&FONT_XS, y - 1, DROW - 1), &FONT_XS, nm, sel ? C_BLACK : muted ? C_LINE : v < NDRUM ? C_GRAY : C_WHITE);
-        for (c = 0; c < 16; c++) {
-            int s = step_of(c), x = col_x(c), hit = s < NSTEPS && sm_get(bits, s);
-            if (s >= len) {
-                cv_rect(x + 5, y + 3, 2, 2, C_LINE);
-                continue;
-            }
-            if (v == NDRUM) {                          /* the accent row: white marks */
-                if (hit)
-                    box(x + 2, y + 1, 8, 6, C_WHITE);
-                else
-                    rbox(x + 2, y + 3, 8, 2, 1, C_LINE);
-                continue;
-            }
-            box(x, y, 12, DROW - 2, hit ? (muted ? C_DIM : sel ? col : on_dim) : (s == ph ? C_DIM : C_LINE));
-            if (hit && s == ph)
-                box(x + 2, y + 2, 8, DROW - 6, C_WHITE);
-            if (hit && sel && ((lmarks >> c) & 1u))      /* the step's own values (p-locks): a notch */
-                cv_rect(x + 8, y + 1, 3, 3, C_BLACK);
-        }
-    }
-}
-
-#define ROLL_TOP 4                                 /* the 303's line: from here (both bands) ... */
-#define ROLL_BOT 92                                /* ... to here; then AC, SL and the step's line */
-static int note_y(int n, int lo, int hi) { return ROLL_BOT - (n - lo) * (ROLL_BOT - ROLL_TOP) / (hi - lo); }
-
-/* the note step s sounds: a TIE holds the note of the NOTE it follows (its own is not played) */
-static int held_note_of(const bpart_t *bp, int s)
-{
-    int k;
-    for (k = 0; k < bp->len && bstep_gate(&bp->step[s]) == G_TIE; k++)
-        s = s ? s - 1 : bp->len - 1;
-    return bp->step[s].note;
-}
-
-static void draw_303(int band)
-{
-    int b = bidx(), c, o = band * BAND_H, n;       /* o: drawn in the screen's rows, minus the band's */
-    const bpart_t *bp = &cur_pat()->bass[b];
-    int ph = seq.playing ? eng_step[TRK_BASS0 + b] : -1, lo = 127, hi = 0;
-    uint16_t col = part_col();
-    uint32_t lmarks = 0;
-    char t[40], *q = t;
-    for (c = 0; c < bp->len && c < NSTEPS; c++)
-        if (bstep_gate(&bp->step[c]) != G_REST) {
-            if (bp->step[c].note < lo)
-                lo = bp->step[c].note;
-            if (bp->step[c].note > hi)
-                hi = bp->step[c].note;
-        }
-    if (lo > hi)
-        lo = hi = 33 + 12 * b;
-    lo -= 2;
-    hi += 2;
-    if (hi - lo < 14)
-        hi = lo + 14;
-    for (n = lo; n <= hi; n++)                     /* the line: pitch by height, the root's octaves ruled */
-        if ((n - (33 + 12 * b)) % 12 == 0) {
-            int y = note_y(n, lo, hi) - o;
-            put_note(t, n);
-            cv_rect(GX, y + 2, 213, 1, C_LINE);
-            cv_text(1, y - 4, &FONT_XS, t, C_DIM);
-        }
-    for (c = 0; c < 16; c++) {
-        int s = step_of(c), x = col_x(c), g;
-        const bstep_t *st = &bp->step[s < NSTEPS ? s : 0];
-        if (s >= bp->len) {
-            cv_rect(x + 5, ROLL_BOT + 4 - o, 2, 2, C_LINE);
-            continue;
-        }
-        g = bstep_gate(st);
-        if (s == ph)
-            cv_rect(x, ROLL_TOP - 4 - o, 12, ROLL_BOT - ROLL_TOP + 10, dim(col, 2));
-        if (g != G_REST) {
-            int hn = held_note_of(bp, s), y = note_y(hn, lo, hi) - o;
-            uint16_t fc = s == ui.held_step ? C_WHITE : (st->flags & BS_ACCENT) ? col : dim(col, 9);
-            box(x, y, 12, 5, fc);
-            if ((lmarks >> c) & 1u)                  /* the step's own values (p-locks): a notch */
-                cv_rect(x + 5, y - 3, 2, 2, C_WHITE);
-            if (g == G_TIE && c > 0)                 /* a tie: one brick with the note it holds */
-                cv_rect(col_x(c - 1) + 6, y, x - col_x(c - 1), 5, fc);
-            if ((st->flags & BS_SLIDE) && c < 15) {
-                int nx = s + 1 < bp->len ? s + 1 : 0, ny = note_y(bp->step[nx].note, lo, hi) - o;
-                cv_line(x + 11, y + 2, x + 14, ny + 2, C_WHITE);
-            }
-        }
-        rbox(x + 1, 101 - o, 10, 4, 2, g && (st->flags & BS_ACCENT) ? C_WHITE : C_LINE);   /* its accent, its slide */
-        rbox(x + 1, 113 - o, 10, 4, 2, g && (st->flags & BS_SLIDE) ? col : C_LINE);
-    }
-    cv_text(3, vc(&FONT_XS, 99, 8) - o, &FONT_XS, "AC", C_GRAY);
-    cv_text(3, vc(&FONT_XS, 111, 8) - o, &FONT_XS, "SL", C_GRAY);
-    if (ui.held_step >= 0 || ui.rec) {   /* the step held (or being written) */
-        int s = ui.held_step >= 0 ? ui.held_step : ui.wpos[b];
-        const bstep_t *st = &bp->step[s];
-        q = put_s(q, ui.held_step >= 0 ? "STEP " : "WRITE ");
-        q = put_i(q, s + 1);
-        q = put_s(q, "  ");
-        q = put_note(q, held_note_of(bp, s) + bp->transpose - 24);
-        if (bstep_gate(st) == G_TIE)
-            q = put_s(q, " TIE");
-        else if (bstep_gate(st) == G_NOTE && bass_note_len(bp, s) > 1)
-            q = put_i(put_s(q, " LEN "), bass_note_len(bp, s));
-        if (st->flags & BS_ACCENT)
-            q = put_s(q, " ACC");
-        if (st->flags & BS_SLIDE)
-            put_s(q, " SLIDE");
-        cv_text(4, vc(&FONT_B, 122, 16) - o, &FONT_B, t, C_WHITE);
-    }}
-
-/* a part's lane on HOME: the 16 steps of the page its playhead is on (bits: those 16, from base) */
-static void lane(int y, int p, uint32_t bits, int ph, int len, int base)
-{
-    int c, muted = part_muted(p);
-    cv_text(3, y, &FONT_XS, PART_S[p], muted ? C_DIM : PART_COL[p]);
-    for (c = 0; c < 16 && base + c < len; c++) {
-        uint16_t fc = (bits >> c & 1u) ? (muted ? C_DIM : PART_COL[p]) : C_LINE;
-        box(col_x(c), y + 2, 12, 9, fc);
-        if (seq.playing && (ph & 15) == c)
-            rbox(col_x(c) + 2, y + 12, 8, 2, 1, C_WHITE);
-    }
-}
 
 static void draw_home(int band)
 {
@@ -2843,7 +2668,6 @@ static uint32_t knobs_sig(void)
     MIXIN(ui.part);
     MIXIN(pgi);
     MIXIN(ui.touched);
-    MIXIN(ui.held_step);
     MIXIN(proj.set.palette);
     MIXIN(ui.sel[0] | ui.sel[1] << 8);
     MIXIN(seq.ppat[ui.part]);
@@ -2857,10 +2681,6 @@ static uint32_t knobs_sig(void)
         pref_t r = pg.r[pgi][i];
         MIXIN(r.kind | r.a << 8 | r.b << 16 | (uint32_t)r.c << 24);
         MIXIN(pref_get(r));
-    }
-    if (ui.held_step >= 0) {
-        const bstep_t *st = &cur_pat()->bass[bidx()].step[ui.held_step];
-        MIXIN(st->note | st->flags << 8);
     }
 #undef MIXIN
     return h;
@@ -3110,33 +2930,6 @@ static void sp_screen(void)
     }
 }
 
-/* the steps the white keys show, on: "STEPS 1-16 ON: 1 5 9 13" */
-static void sp_steps(void)
-{
-    int c, any = 0, len = steps_len();
-    if (!steps_view() || (!is_drum() && !is_303()))
-        return;
-    sp_cat(". STEPS ");
-    sp_int(ui.spage * 16 + 1);
-    sp_cat("-");
-    sp_int(ui.spage * 16 + 16);
-    sp_cat(" ON:");
-    for (c = 0; c < 16; c++) {
-        int s = step_of(c), on;
-        if (s >= len)
-            break;
-        on = is_drum() ? sm_get(cur_pat()->drum[ui.part].hit[ui.sel[ui.part]], s)
-                       : bstep_gate(&cur_pat()->bass[bidx()].step[s]) != G_REST;
-        if (on) {
-            sp_cat(" ");
-            sp_int(s + 1);
-            any = 1;
-        }
-    }
-    if (!any)
-        sp_cat(" NONE");
-}
-
 /* a card's line, as a sentence after the last: a line going on from the one before (indented, or after a
  * comma or a colon) joins it; two things on one line (three spaces apart) are two sentences */
 static void sp_line(const char *s)
@@ -3247,29 +3040,6 @@ static uint32_t sp_ctx_sig(void)
     MIXIN(ui.overlay == O_LIST ? (uint32_t)list_title[0] << 8 | (uint32_t)list_title[1] : 0);
 #undef MIXIN
     return h;
-}
-
-/* a step a key just put on or took off: "STEP 5 ON", "STEP 5 ON C3", "STEP 5 ACCENT" */
-static void sp_step(int s, int accent)
-{
-    char t[32], *q;
-    if (!ann_on())
-        return;
-    q = put_i(put_s(t, "STEP "), s + 1);
-    if (is_drum()) {
-        const dpart_t *d = &cur_pat()->drum[ui.part];
-        if (accent)
-            put_s(q, sm_get(d->accent, s) ? " ACCENT" : " NO ACCENT");
-        else
-            put_s(q, sm_get(d->hit[ui.sel[ui.part]], s) ? " ON" : " OFF");
-    } else if (is_303()) {
-        const bpart_t *bp = &cur_pat()->bass[bidx()];
-        if (bstep_gate(&bp->step[s]) == G_REST)
-            put_s(q, " OFF");
-        else
-            put_note(put_s(q, " ON "), held_note_of(bp, s) + bp->transpose - 24);
-    }
-    ann_say(t, 0, ANN_NOW);
 }
 
 static void speak(void)
@@ -3437,8 +3207,6 @@ void ui_init(void)
     ui.view = V_PART;
     ui.prev_view = V_PART;
     ui.part = PART_909;
-    ui.held_step = -1;
-    ui.hold_step = -1;
     ui.touched = -1;
     ui.overlay = O_NONE;
     palette_set(proj.set.palette);
