@@ -47,6 +47,7 @@ void seq_set_tempo(seq_t *s, float bpm)
 }
 
 void seq_set_external(seq_t *s, int external) { s->external = (uint8_t)(external != 0); }
+void seq_set_midi_clock_enabled(seq_t *s, int enabled) { s->send_clock = (uint8_t)(enabled != 0); }
 uint8_t seq_take_midi_reset(seq_t *s) { uint8_t v = s->midi_reset_pending; s->midi_reset_pending = 0; return v; }
 uint8_t seq_take_midi_transport(seq_t *s) { uint8_t v = s->midi_transport_pending; s->midi_transport_pending = 0; return v; }
 
@@ -390,12 +391,12 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
         /* Continue on the internal clock as an external clock's first tick would (ext_ticks): treat now
          * as the coming step's grid slot, so that an odd step still plays late by the swing. */
         tr->swing_delay = !s->external && tr->started ? next_swing_delay(s, t, tr->pos, rate, seq_step_q8(s, rate)) : 0;
-        tr->to_next = s->clock->external ? NEVER : tr->swing_delay;
+        tr->to_next = s->external ? NEVER : tr->swing_delay;
         tr->ext_ticks = (uint8_t)(TICKS_PER_STEP[rate] - 1);   /* the first clock is the downbeat */
     }
     s->midi_reset_pending = 1;
     s->playing = 1;
-    if (!s->clock->external && s->clock->send_midi_clock)
+    if (!s->clock->external && s->send_clock)
         s->midi_transport_pending = from_top ? 0xFAu : 0xFBu;
 }
 

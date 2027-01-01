@@ -133,6 +133,7 @@ typedef struct {
 void seq_init(seq_t *s, pattern_t *patterns);
 void seq_set_tempo(seq_t *s, float bpm);
 void seq_set_external(seq_t *s, int external);
+void seq_set_midi_clock_enabled(seq_t *s, int enabled);
 uint8_t seq_take_midi_reset(seq_t *s);
 uint8_t seq_take_midi_transport(seq_t *s);
 uint32_t seq_until_event(seq_t *s, uint32_t n);
