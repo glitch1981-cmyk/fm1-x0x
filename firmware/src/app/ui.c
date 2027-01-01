@@ -103,7 +103,7 @@ static struct {
     uint16_t res_load[3], res_cps[3];  /* per scenario: the render's share x 10, cycles per sample */
     uint8_t res_peak[3];
     pattern_t *pat;                    /* what the test changes, to put back */
-    uint8_t ppat[NPARTS], song_on, ca, cb;
+    uint8_t ppat[NPARTS], ca, cb;
     uint32_t mute;
     float bpm;
 } perf = {.test = PT_IDLE};

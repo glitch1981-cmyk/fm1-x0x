@@ -428,7 +428,7 @@ static void fm1_main(void)
     panel_init();
     led_pos_init();
     plat_perf_init();
-    engine_init(proj.pat, &proj.arr.song);
+    engine_init(proj.pat);
     if (project_load() != 0)
         project_defaults();                         /* nothing saved yet (or another format) */
     engine_apply_sound(&proj.sound);

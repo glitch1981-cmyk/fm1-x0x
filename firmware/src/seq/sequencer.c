@@ -321,7 +321,7 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
 {
     int t;
     if (from_top)
-        bar_end(s, 1);                                /* cues, or the song's start bar */
+        bar_end(s, 1);                                /* apply pending cues at the downbeat */
     for (t = 0; t < NTRACKS; t++) {
         seq_track_t *tr = &s->t[t];
         int rate = part_rate(s, t);
