@@ -35,10 +35,12 @@ static void run(uint32_t samples)
 {
     while (samples) {
         uint32_t n = samples < 256 ? samples : 256;
+        seq_apply_transport(&S, clock_take_transport(&master_clock), &SINK);
         seq_advance(&S, 0, &SINK);
         while (n) {
             uint32_t k = seq_until_event(&S, n);
             now += k;
+            seq_apply_transport(&S, clock_take_transport(&master_clock), &SINK);
             seq_advance(&S, k, &SINK);
             n -= k;
             samples -= k;
@@ -779,20 +781,20 @@ static void test_ext_tempo_steady(void)
 static void test_transport_batch(void)
 {
     reset();
-    seq_start(&S); seq_advance(&S, 0, &SINK);
-    seq_stop(&S); seq_continue(&S); seq_advance(&S, 0, &SINK);
+    seq_start(&S); seq_apply_transport(&S, clock_take_transport(&master_clock), &SINK); seq_advance(&S, 0, &SINK);
+    seq_stop(&S); seq_continue(&S); seq_apply_transport(&S, clock_take_transport(&master_clock), &SINK); seq_advance(&S, 0, &SINK);
     CHECK(S.playing, "Continue after Stop in one batch must survive Stop cleanup");
-    seq_continue(&S); seq_stop(&S); seq_advance(&S, 0, &SINK);
+    seq_continue(&S); seq_stop(&S); seq_apply_transport(&S, clock_take_transport(&master_clock), &SINK); seq_advance(&S, 0, &SINK);
     CHECK(!S.playing, "Stop after Continue in one batch must stop");
-    seq_stop(&S); seq_start(&S); seq_advance(&S, 0, &SINK);
+    seq_stop(&S); seq_start(&S); seq_apply_transport(&S, clock_take_transport(&master_clock), &SINK); seq_advance(&S, 0, &SINK);
     CHECK(S.playing, "Start after Stop in one batch must survive Stop cleanup");
-    seq_start(&S); seq_stop(&S); seq_advance(&S, 0, &SINK);
+    seq_start(&S); seq_stop(&S); seq_apply_transport(&S, clock_take_transport(&master_clock), &SINK); seq_advance(&S, 0, &SINK);
     CHECK(!S.playing, "Stop after Start in one batch must stop");
-    seq_continue(&S); seq_stop(&S); seq_continue(&S); seq_advance(&S, 0, &SINK);
+    seq_continue(&S); seq_stop(&S); seq_continue(&S); seq_apply_transport(&S, clock_take_transport(&master_clock), &SINK); seq_advance(&S, 0, &SINK);
     CHECK(S.playing, "The latest Continue must survive an intervening Stop");
-    seq_stop(&S); seq_advance(&S, 0, &SINK);
+    seq_stop(&S); seq_apply_transport(&S, clock_take_transport(&master_clock), &SINK); seq_advance(&S, 0, &SINK);
     CHECK(!S.playing, "Standalone Stop must stop");
-    seq_continue(&S); seq_advance(&S, 0, &SINK);
+    seq_continue(&S); seq_apply_transport(&S, clock_take_transport(&master_clock), &SINK); seq_advance(&S, 0, &SINK);
     CHECK(S.playing, "Continue after a processed Stop must resume");
     printf("  batched transport ordering: checked\n");
 }
