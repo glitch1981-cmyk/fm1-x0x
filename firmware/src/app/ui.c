@@ -823,7 +823,7 @@ static int pattern_used(const pattern_t *pt)
 }
 
 /* Copy one instrument part between patterns. */
-static int copy_part(int dst, int src, int part)
+static void copy_part(int dst, int src, int part)
 {
     pattern_t *d = &proj.pat[dst];
     const pattern_t *a = &proj.pat[src];
@@ -833,7 +833,6 @@ static int copy_part(int dst, int src, int part)
             d->swing = a->swing;
     } else
         d->bass[part - NKIT] = a->bass[part - NKIT];
-    return 0;
 }
 
 static void clear_part(pattern_t *p, int part)
@@ -884,7 +883,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_EDIT: L("INSTRUMENT SOUND CONTROLS"); L("AGAIN: THE NEXT PAGE"); break;
     case B_GLO: L("SETTINGS, SAVE, CLEAR,"); L("FACTORY RESET, PERFORMANCE"); L("AGAIN: CLOSE"); break;
     case B_HOME:
-        L("THE PATTERN: ALL FIVE PARTS"); L("AGAIN: THE SONG   + SELECT: TEMPO"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
+        L("THE INSTRUMENTS"); L("AGAIN: NEXT PAGE   + SELECT: TEMPO"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
         if (is_drum() && part_view()) L("+ BLACK KEY: MUTE THE TRACK");
         L("+ REC: UNDO   + PLAY: REDO"); L("LIST: BACK   QUESTION: NO");
         break;
@@ -893,7 +892,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         put_s(put_i(put_s(cp, "+ WHITE KEY: PASTE P"), seq.ppat[PART_909] + 1), " THERE");
         put_s(put_s(cl, "+ REC: CLEAR "), PART_N[ui.part]);
         L("TAP: SAVE EVERYTHING"); L(cp); L(ui.pbank ? "    TO P17-32 (+ OCT-: P1-16)" : "    TO P1-16 (+ OCT+: P17-32)"); L(cl);
-        L("+ KNOB: FORGET ITS MOTION"); L(proj.set.autosave_off ? "AUTOSAVE IS OFF" : "STOPPED: SAVES BY ITSELF");
+        L(proj.set.autosave_off ? "AUTOSAVE IS OFF" : "STOPPED: SAVES BY ITSELF");
         break;
     }
     case B_ARP:
@@ -906,12 +905,12 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     case B_PLAY: L("START / STOP"); L("HOME + PLAY: REDO"); break;
     case B_REC:
-        L("RECORD ON / OFF:"); L(is_303() ? "THE KEYS PLAY AND WRITE NOTES" : "BLACK KEYS, KNOB MOVES");
+        L("KEYBOARD MODE ON / OFF"); L(is_303() ? "THE KEYS PLAY THE 303" : "303 KEYBOARD MODE");
         L("HOME + REC: UNDO"); L("SAVE + REC: CLEAR PART");
         break;
     case B_OCTDN:
     case B_OCTUP:
-        if (kbd) { L("THE KEYBOARD'S OCTAVE"); L("LFO + OCT: A TIE  ENV + OCT: A REST"); }
+        if (kbd) { L("THE KEYBOARD'S OCTAVE"); }
         else if (ui.view == V_HOME) L(b == B_OCTUP ? "PATTERNS 17-32" : "PATTERNS 1-16");
         else {
             L(b == B_OCTUP ? "THE NEXT 16 STEPS" : "THE 16 STEPS BEFORE"); L("PAGES: 1-16 17-32 33-48 49-64");
@@ -1291,14 +1290,11 @@ static void run_action(int act, int arg)
         int dst = arg & 0xFF, i, rc = 0;              /* each as it plays now) */
         for (i = 0; i < NPARTS; i++)
             if (seq.ppat[i] != dst)
-                rc |= copy_part(dst, seq.ppat[i], i);
+                copy_part(dst, seq.ppat[i], i);
         mark_dirty();
         q = put_i(put_s(t, "P"), seq.ppat[PART_909] + 1);
         put_i(put_s(q, " PASTED TO P"), dst + 1);
-        if (rc)
-            warn("MOTION FULL: NOT ALL PASTED", 0);
-        else
-            say(t, 0);
+        say(t, 0);
         break;
     }
     case ACT_RESET:
@@ -2946,13 +2942,12 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         *a = "BLACK: TRACK";
         *b = "HOME+BLK: MUTE";
     } else if (is_303() && ui.rec) {
-        *a = "KEYS WRITE NOTES";
-        *b = "ENV+OCT: REST";
-        *c = "LFO+OCT: TIE";
+        *a = "KEYS: LIVE PLAY";
+        *b = "OCT: OCTAVE";
     } else if (kbd_on()) {
         *a = "FREE PLAY: KEYS PLAY";
         *b = "OCT: OCTAVE";
-        *c = "REC: WRITE";
+        *c = "REC: KEYBOARD MODE";
     } else if (is_303()) {
         *a = "PRESS: ON";
         *b = "TAP: OFF";
