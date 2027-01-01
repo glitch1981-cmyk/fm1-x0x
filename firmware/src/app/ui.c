@@ -30,14 +30,13 @@ static const char *const PART_S[NPARTS] = {"909", "808", "303A", "303B"};   /* 4
 
 /* overlays drawn over the main area */
 enum { O_NONE, O_LIST, O_ASK };
-enum { ACT_NONE, ACT_SAVE, ACT_CLEAR_PART, ACT_CLEAR_PAT, ACT_COPY, ACT_RESET, ACT_ABOUT, ACT_PERF, ACT_PERF_TEST };
+enum { ACT_NONE, ACT_SAVE, ACT_RESET, ACT_ABOUT, ACT_PERF, ACT_PERF_TEST };
 
 typedef struct {
     uint8_t view, part, prev_view, seq_context;
     uint8_t sel[NKIT];
     uint8_t page[NVIEWS][NPARTS];
     uint8_t spage;                     /* the 16 steps the white keys show: 0 = 1-16 .. 3 = 49-64 */
-    uint8_t pbank;                     /* the 16 patterns HOME's white keys choose: 0 = 1-16, 1 = 17-32 */
     uint8_t mixsel;                    /* MIX's PARTS: the part the knobs set (black keys 1-4) */
     int8_t oct;
     uint8_t rec;
@@ -50,7 +49,6 @@ typedef struct {
     int8_t hold_step;                  /* a drum machine: the step (white key) held, -1 none */
     uint8_t hold_created, hold_used;   /* drums: the press turned the step on; a knob used it */
         uint32_t btn, keys, btn_used;
-    int8_t chain_first;
     uint32_t enc_t[NE];
     uint8_t enc_run[NE];               /* quick detents in a row (acceleration waits for a spin) */
     char msg[28];
@@ -772,7 +770,6 @@ static void open_global(void)
     list_rows[ui.list_n++] = PR(R_HDR, GR_PROJECT, 0, 0);
     list_add(PR(R_ACT, ACT_SAVE, 0, 0));
     list_add(PR(R_AUTOSAVE, 0, 0, 0));
-    list_add(PR(R_ACT, ACT_CLEAR_PAT, 0, 0));
     list_add(PR(R_ACT, ACT_RESET, 0, 0));
     list_rows[ui.list_n++] = PR(R_HDR, GR_SYSTEM, 0, 0);
     list_add(PR(R_ACT, ACT_PERF, 0, 0));
@@ -794,61 +791,6 @@ static void ask(int act, int arg, const char *q1, const char *q2)
     put_s(ui.ask_q[0], q1);
     put_s(ui.ask_q[1], q2 ? q2 : "");
     ui.overlay = O_ASK;
-}
-
-/* part `part` of a pattern has something to play */
-static int part_used(const pattern_t *pt, int part)
-{
-    int v, s;
-    if (part < NKIT) {
-        for (v = 0; v < NDRUM; v++)
-            if (sm_any(pt->drum[part].hit[v]))
-                return 1;
-        return 0;
-    }
-    for (s = 0; s < NSTEPS; s++)
-        if (bstep_gate(&pt->bass[part - NKIT].step[s]) != G_REST)
-            return 1;
-    return 0;
-}
-
-static int pattern_used(const pattern_t *pt)
-{
-    int v, s, used = 0;
-    for (v = 0; v < NDRUM; v++)
-        used |= sm_any(pt->drum[0].hit[v]) | sm_any(pt->drum[1].hit[v]);
-    for (s = 0; s < NSTEPS; s++)
-        used |= bstep_gate(&pt->bass[0].step[s]) != G_REST || bstep_gate(&pt->bass[1].step[s]) != G_REST;
-    return used;
-}
-
-/* Copy one instrument part between patterns. */
-static void copy_part(int dst, int src, int part)
-{
-    pattern_t *d = &proj.pat[dst];
-    const pattern_t *a = &proj.pat[src];
-    if (part < NKIT) {
-        d->drum[part] = a->drum[part];
-        if (part == PART_909)
-            d->swing = a->swing;
-    } else
-        d->bass[part - NKIT] = a->bass[part - NKIT];
-}
-
-static void clear_part(pattern_t *p, int part)
-{
-    int i;
-    if (part < NKIT) {
-        int w;
-        for (w = 0; w < NSW; w++) {
-            for (i = 0; i < NDRUM; i++)
-                p->drum[part].hit[i][w] = 0;
-            p->drum[part].accent[w] = 0;
-        }
-    } else {
-        for (i = 0; i < NSTEPS; i++)
-            p->bass[part - NKIT].step[i].flags = G_REST;
-    }
 }
 
 /* ============================================================ help cards === */
@@ -888,10 +830,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         L("+ REC: UNDO   + PLAY: REDO"); L("LIST: BACK   QUESTION: NO");
         break;
     case B_SAVE: {                                   /* the pattern a copy takes */
-        static char cp[40], cl[32];
-        put_s(put_i(put_s(cp, "+ WHITE KEY: PASTE P"), seq.ppat[PART_909] + 1), " THERE");
-        put_s(put_s(cl, "+ REC: CLEAR "), PART_N[ui.part]);
-        L("TAP: SAVE EVERYTHING"); L(cp); L(ui.pbank ? "    TO P17-32 (+ OCT-: P1-16)" : "    TO P1-16 (+ OCT+: P17-32)"); L(cl);
+        L("TAP: SAVE EVERYTHING");
         L(proj.set.autosave_off ? "AUTOSAVE IS OFF" : "STOPPED: SAVES BY ITSELF");
         break;
     }
@@ -911,7 +850,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_OCTDN:
     case B_OCTUP:
         if (kbd) { L("THE KEYBOARD'S OCTAVE"); }
-        else if (ui.view == V_HOME) L(b == B_OCTUP ? "PATTERNS 17-32" : "PATTERNS 1-16");
+        
         else {
             L(b == B_OCTUP ? "THE NEXT 16 STEPS" : "THE 16 STEPS BEFORE"); L("PAGES: 1-16 17-32 33-48 49-64");
             if (is_303()) L("HOLDING A STEP: ITS OCTAVE");
@@ -1272,38 +1211,13 @@ static void run_action(int act, int arg)
     char t[28], *q;
     switch (act) {
     case ACT_SAVE: save_project(); break;
-    case ACT_CLEAR_PART:
-        clear_part(pat_of(arg), arg);
-        mark_dirty();
-        say("CLEARED ", PART_N[arg]);
-        break;
-    case ACT_CLEAR_PAT: {
-        int i;
-        for (i = 0; i < NPARTS; i++) {
-            clear_part(pat_of(i), i);
-        }
-        mark_dirty();
-        say("PATTERN CLEARED", 0);
-        break;
-    }
-    case ACT_COPY: {                                  /* arg: the pattern to paste onto (all five parts, */
-        int dst = arg & 0xFF, i;                      /* each as it plays now) */
-        for (i = 0; i < NPARTS; i++)
-            if (seq.ppat[i] != dst)
-                copy_part(dst, seq.ppat[i], i);
-        mark_dirty();
-        q = put_i(put_s(t, "P"), seq.ppat[PART_909] + 1);
-        put_i(put_s(q, " PASTED TO P"), dst + 1);
-        say(t, 0);
-        break;
-    }
     case ACT_RESET:
         project_defaults();
         engine_apply_sound(&proj.sound);
         palette_set(proj.set.palette);
         mark_dirty();
         cc_snapshot();
-        say("FACTORY SOUND + PATTERNS", 0);
+        say("FACTORY SOUND + SETTINGS", 0);
         break;
     case ACT_PERF:
         set_view(V_PERF);
@@ -1413,70 +1327,11 @@ static int bass_note_len(const bpart_t *bp, int s)
 }
 
 /* an edit sounds as the drum keys do (KEY SOUND): while stopped or recording, or always */
-static int all_on(int w)                               /* every part plays pattern w */
-{
-    int p;
-    for (p = 0; p < NPARTS; p++)
-        if (seq.ppat[p] != w)
-            return 0;
-    return 1;
-}
-
-static const uint32_t MUTE_MASK[NPARTS] = {(1u << NDRUM) - 1u, ((1u << NDRUM) - 1u) << NDRUM, 1u << MUTE_BASS0, 1u << (MUTE_BASS0 + 1)};
-static int part_muted(int p) { return (seq.mute & MUTE_MASK[p]) == MUTE_MASK[p]; }
-
-static int perf_testing(void) { return perf.test >= 0 && perf.phase != 4; }
-
-static void mute_part(int p)                         /* a whole part on / off (HOME, MIX's PARTS) */
-{
-    seq.mute = part_muted(p) ? seq.mute & ~MUTE_MASK[p] : seq.mute | MUTE_MASK[p];
-    say(part_muted(p) ? "MUTED " : "UNMUTED ", PART_N[p]);
-}
-static int track_muted(int km, int v) { return (int)(seq.vmute >> (km * NDRUM + v) & 1u); }
-static void mute_track(int km, int v)                /* one drum track on / off */
-{
-    seq.vmute ^= 1u << (km * NDRUM + v);
-    say(track_muted(km, v) ? "MUTED " : "UNMUTED ", engine_voice_name(km ? T_808 : T_909, v));
-}
-
 static void key_event(int k, int down)
 {
-    int w = KEY_WHITE[k], bl = KEY_BLACK[k], wp = w >= 0 ? ui.pbank * 16 + w : -1;   /* wp: a white key's pattern */
+    int bl = KEY_BLACK[k];
     if (ui.overlay == O_ASK || ui.view == V_PERF || perf_testing())
         return;
-    if (down && w >= 0 && (ui.btn & (1u << B_SAVE))) {     /* SAVE held + white key: paste the pattern here */
-        ui.btn_used |= 1u << B_SAVE;
-        if (all_on(wp))
-            return;
-        if (pattern_used(&proj.pat[wp])) {
-            char t[24];
-            put_s(put_i(put_s(t, "PASTE OVER P"), wp + 1), "?");
-            ask(ACT_COPY, wp, t, "IT HAS NOTES");
-        } else
-            run_action(ACT_COPY, wp);
-        return;
-    }
-    if (w >= 0 && (ui.view == V_HOME || (ui.btn & (1u << B_HOME)))) {
-        if (ui.btn & (1u << B_HOME))
-            ui.btn_used |= 1u << B_HOME;
-        if (down) {
-            if (ui.chain_first >= 0 && ui.chain_first != wp) {
-                char t[16], *q = t;
-                seq_chain(&seq, ui.chain_first, wp);
-                q = put_i(q, (ui.chain_first < wp ? ui.chain_first : wp) + 1);
-                *q++ = '-';
-                put_i(q, (ui.chain_first < wp ? wp : ui.chain_first) + 1);
-                say("CHAIN P", t);
-            } else {
-                ui.chain_first = (int8_t)wp;
-                seq_chain(&seq, 0, 0);
-                seq_cue(&seq, wp);
-            }
-        } else if (ui.chain_first == wp) {
-            ui.chain_first = -1;
-        }
-        return;
-    }
     if (bl >= 0 && (ui.btn & (1u << B_HOME)) && (drum_mix_page() >= 0 || (ui.view == V_MIX && cur_page() == 0))) {
         ui.btn_used |= 1u << B_HOME;                  /* MIX + HOME + black key: mute that channel */
         if (down && drum_mix_page() >= 0)
@@ -1549,10 +1404,8 @@ static void list_enter(void)
     pref_t r = list_rows[ui.list_sel];
     if (r.kind != R_ACT)
         return;
-    if (r.a == ACT_CLEAR_PAT)
-        ask(ACT_CLEAR_PAT, 0, "CLEAR THIS PATTERN?", "ALL FIVE PARTS");
-    else if (r.a == ACT_RESET)
-        ask(ACT_RESET, 0, "FACTORY RESET?", "SOUND, PATTERNS, SONG");
+    if (r.a == ACT_RESET)
+        ask(ACT_RESET, 0, "FACTORY RESET?", "SOUND + SETTINGS");
     else
         run_action(r.a, 0);
 }
@@ -1606,17 +1459,10 @@ static void button_tap(int b)
             do_undo(0);
             break;
         }
-        if (ui.btn & (1u << B_SAVE)) {               /* SAVE + REC: clear this part (asks) */
-            char t[24];
-            ui.btn_used |= 1u << B_SAVE;
-            put_s(put_s(t, "CLEAR "), PART_N[ui.part]);
-            ask(ACT_CLEAR_PART, ui.part, t, "IN THIS PATTERN?");
-            break;
-        }
         ui.rec = !ui.rec;
         if (ui.rec && is_303())
             ui.wpos[bidx()] = 0;
-        say(ui.rec ? "RECORD ON: KEYS + KNOBS" : "RECORD OFF", 0);
+        say(ui.rec ? "KEYBOARD MODE ON" : "KEYBOARD MODE OFF", 0);
         break;
     case B_HOME:
         if (ui.overlay != O_NONE || ui.view == V_GLO)
@@ -1675,20 +1521,12 @@ static void button_tap(int b)
     case B_OCTUP:
     case B_OCTDN: {
         int up = b == B_OCTUP;
-        if (ui.btn & (1u << B_SAVE)) {               /* SAVE + OCT: the bank a copy goes to */
-            ui.btn_used |= 1u << B_SAVE;
-            ui.pbank = (uint8_t)up;
-            say(up ? "COPY TO P17-32" : "COPY TO P1-16", 0);
-            ui.help = 0;
-        } else if (kbd_on()) {                       /* the live 303 keyboard's octave */
+        if (kbd_on()) {                       /* the live 303 keyboard's octave */
             char t[12];
             ui.oct = (int8_t)(ui.oct + (up ? 1 : -1));
             ui.oct = ui.oct < -2 ? -2 : ui.oct > 3 ? 3 : ui.oct;
             put_i(put_s(t, "OCTAVE "), ui.oct);
             say(t, 0);
-        } else if (ui.view == V_HOME) {   /* the pattern bank: 1-16, 17-32 */
-            ui.pbank = (uint8_t)up;
-            say(up ? "PATTERNS 17-32" : "PATTERNS 1-16", 0);
         }
         break;
     }
@@ -1810,17 +1648,6 @@ static void input(void)
                         *page_of(V_MIX) = (uint8_t)k;
             }
         }
-    }
-    if ((e = enc(EN_PRESET)) != 0) {             /* PRESETS: a part's screen, that part; else all five */
-        int part = part_view() ? ui.part : PART_909, c = seq_cue_of(&seq, part);
-        int p = (c >= 0 ? c : seq.ppat[part]) + (e > 0 ? 1 : -1);
-        p = p < 0 ? 0 : p >= NPAT ? NPAT - 1 : p;
-        seq_chain(&seq, 0, 0);
-        if (part_view())
-            seq_cue_part(&seq, part, p);
-        else
-            seq_cue(&seq, p);
-        ui.pbank = (uint8_t)(p / 16);                 /* HOME shows the bank it is in */
     }
     for (i = 0; i < 4; i++) {
         if ((e = enc(EN_K1 + (int)i)) == 0)
@@ -2225,22 +2052,6 @@ static void draw_header(void)
         if (drum_mix_page() >= 0)                     /* MIX: 909 / MIX: 808 (whose tracks these are) */
             x = cv_text(x - 6, vc(&FONT_B, 1, 17), &FONT_B, drum_mix_page() ? ": 808" : ": 909",
                         PART_COL[drum_mix_page()]) + 6;
-    }
-    {   /* the pattern of the part on screen (else the 909's), its cue; in SONG mode the bar */
-        int part = part_view() ? ui.part : PART_909, cue = seq_cue_of(&seq, part);
-        b[0] = 'P';
-        put_i(b + 1, seq.ppat[part] + 1);
-        x = cv_text(132, vc(&FONT_B, 1, 17), &FONT_B, b, C_WHITE);
-        if (cue >= 0 && cue != seq.ppat[part]) {
-            b[0] = '>';
-            put_i(b + 1, cue + 1);
-            cv_text(x + 2, vc(&FONT_S, 1, 17), &FONT_S, b, (ui.frame & 16u) ? C_WHITE : C_GRAY);
-        } else if (seq.chain_a != seq.chain_b) {
-            cv_text(x + 3, vc(&FONT_XS, 1, 17), &FONT_XS, "CHN", C_AMB);
-        } else if (steps_view() && steps_len() > 16) {   /* the 16 steps the keys show */
-            put_i(put_s(put_i(b, ui.spage * 16 + 1), "-"), ui.spage * 16 + 16);
-            cv_text(x + 4, vc(&FONT_XS, 1, 17), &FONT_XS, b, C_GRAY);
-        }
     }
     {   /* following an external clock, the measured tempo wanders a little from clock to clock: the
          * display averages it over about a second, and moves only when that is half a BPM away */
@@ -2883,9 +2694,7 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         *b = "ALGO: CHANGE";
         *c = "HOME: BACK";
     } else if (ui.view == V_HOME) {
-        *a = "WHITE: PATTERN";
-        *b = "TWO: CHAIN";
-        *c = "BLACK: MUTE";
+        *a = "BLACK: MUTE PART";
     } else if (ui.view == V_MIX && cur_page() == 0) {
         *a = "BLACK 1-5: PART";
         *b = "HOME+BLK: MUTE";
@@ -3152,8 +2961,6 @@ static void leds(void)
         b |= 1u << B_GLO;
     if (ui.overlay != O_NONE)
         b |= 1u << B_SEL;
-    if (ui.view == V_HOME && ui.pbank)
-        b |= 1u << B_OCTUP;
     if (ui.dirty && blink && ui.view == V_GLO)
         b |= 1u << B_SAVE;
     if (proj.set.keyled) {                           /* bright: on / chosen; dim: there, not chosen */
@@ -3611,7 +3418,6 @@ void ui_init(void)
     ui.part = PART_909;
     ui.held_step = -1;
     ui.hold_step = -1;
-    ui.chain_first = -1;
     ui.touched = -1;
     ui.overlay = O_NONE;
     palette_set(proj.set.palette);
