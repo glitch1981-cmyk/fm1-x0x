@@ -914,6 +914,12 @@ void engine_render(int32_t *out_lr, uint32_t n)
         uint32_t k;
         generator_dispatch_due();
         k = seq_until_event(&seq, n - done);
+        /* MIDI Clock is a master-clock service event, not a sequencer event. */
+        if (!master_clock.external && master_clock.send_midi_clock) {
+            uint32_t midi_frames = clock_midi_until(&master_clock) >> 8;
+            if (midi_frames < k)
+                k = midi_frames ? midi_frames : 1u;
+        }
         k = generator_event_frames_until(&generator_events,
                 __atomic_load_n(&audio_frame, __ATOMIC_RELAXED), k);
         if (!k)
@@ -924,6 +930,13 @@ void engine_render(int32_t *out_lr, uint32_t n)
             PROF_T(pt);
             if (clock_advance(&master_clock, k))
                 seq_clock_lost(&seq);
+            if (!master_clock.external && master_clock.send_midi_clock) {
+                clock_midi_advance(&master_clock, k << 8);
+                if (clock_midi_until(&master_clock) < 256u) {
+                    s_midi(0, 0xF8, 0, 0);
+                    clock_midi_sent(&master_clock, seq_step_q8(&seq, RATE_16) / 6u); /* 24 ppqn */
+                }
+            }
             seq_advance(&seq, k, &SINK);
             PROF_ADD(PR_SEQ, pt);
         }

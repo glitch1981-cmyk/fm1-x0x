@@ -514,8 +514,6 @@ uint32_t seq_until_event(seq_t *s, uint32_t n)
         if (s->t[t].to_off && (e = s->t[t].to_off >> 8) < m)
             m = e;
     }
-    if (!s->clock->external && s->clock->send_midi_clock && (e = clock_midi_until(s->clock) >> 8) < m)
-        m = e;
     return m ? m : 1;
 }
 
@@ -565,8 +563,6 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
         if (tr->to_off)
             tr->to_off = tr->to_off > dq ? tr->to_off - dq : 1;   /* 1: due, still "set" */
     }
-    if (!s->clock->external && s->clock->send_midi_clock)
-        clock_midi_advance(s->clock, dq);
     /* fire what is due; the drum part first, since its wrap may switch the pattern */
     for (guard = 0; guard < 8; guard++) {
         int fired = 0;
@@ -585,10 +581,6 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
         }
         if (!fired)
             break;
-    }
-    if (!s->clock->external && s->clock->send_midi_clock && clock_midi_until(s->clock) < 256u) {
-        midi(o, 0xF8, 0, 0);
-        clock_midi_sent(s->clock, seq_step_q8(s, RATE_16) / 6u);           /* 24 ppqn */
     }
 }
 
