@@ -270,3 +270,16 @@ Validation: Host Build passed on `f1b0dc0` (GitHub Actions run 53153222036). Tar
 The Motion implementation, headers, project fields, tests, and build references were already absent from the current branch tree. This pass removed the remaining storage-sector mapping for `OBJ_MOTION` and stale UI copy/actions that still described motion capture or motion transfer. The REC hardware control remains temporarily as the 303 live-keyboard enable; it no longer records notes or knob motion. Its final UI treatment will be revisited with the generator-page interaction pass.
 
 Commits: `4441e34` (flash mapping), `afdf47c` (UI remnants). Host Build passed on `afdf47c` (GitHub Actions run 53153660238).
+
+
+### Native pattern UI retirement — implemented (2027-01-01)
+
+- HOME is now an instrument overview for 909, 808, 303A and 303B; black keys retain part mute.
+- Removed the pattern bank from HOME, white-key pattern selection, pattern copy/paste, chain selection, pattern clear actions, and PRESETS encoder pattern cues.
+- Removed the native drum/303 step-grid renderers, step paging, white-key step LEDs, step-specific screen-reader output, and held-step UI state.
+- SEQ remains the instrument/voice selector; EDIT retains sound parameter pages. ARP remains the designated generative page entry point.
+- The legacy pattern runtime, pattern data model, project storage and internal performance-test scenarios are still present at this stage. They must be removed after the generator replacement path is ready; this change does not claim that Native Sequencer runtime has been fully deleted.
+
+Commits: `54338dd`, `9605f9c`, `3391eb4`.
+
+Validation: Host Build passed on `3391eb4` (GitHub Actions run 53155983273).
