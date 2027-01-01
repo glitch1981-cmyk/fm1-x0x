@@ -12,7 +12,6 @@
  *
  * Four parts, each with independent pattern and step state.
  * Cues and an optional pattern chain switch at the 909 bar boundary.
- * loops); song_on + song_rec writes the live state (cues, mutes) into it from song_start on.
  *
  * Clock timing is supplied by the externally owned master-clock service.
  *

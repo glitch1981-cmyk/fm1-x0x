@@ -997,7 +997,7 @@ static void undo_changed(uint32_t off, uint32_t len)
     }
 }
 
-/* what an undo step touched, in words: "909 P3", "SOUND", "SONG" */
+/* what an undo step touched, in words: "909 P3", "SOUND", "PATTERNS" */
 static void undo_name(uint32_t lo, uint32_t hi, char *t)
 {
     const uint32_t p0 = __builtin_offsetof(project_t, pat), p1 = p0 + sizeof proj.pat;

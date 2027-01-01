@@ -232,7 +232,7 @@ static int st_get(void *ctx)
     return io_buf[s->pos++];
 }
 
-/* 0 = loaded; -1 = not there or not good (proj's patterns and arrangement then hold garbage) */
+/* 0 = loaded; -1 = not there or not good (proj's patterns then hold garbage) */
 static int load_stream(int n, uint32_t prev)
 {
     uint8_t *raw = (uint8_t *)&proj + RAW_OFF;
