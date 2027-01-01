@@ -298,3 +298,10 @@ Validation: Host Build passed on `3391eb4` (GitHub Actions run 53155983273).
 Commits: `d856550`, `50d4c70`, `794fdb5`.
 
 Validation: Host Build passed on `794fdb5` (GitHub Actions run 53166975317).
+
+
+### Native step-navigation API cleanup — 2027-01-01
+
+- Removed the unused `seq_next_step()` declaration and implementation. The old step editor and its navigation consumers had already been removed.
+- Host Build passed on `63802f5` (GitHub Actions run 53167197011).
+- Remaining work is still the core native pattern scheduler/data model and its project serialization; neither is considered removed yet.
