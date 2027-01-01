@@ -1404,8 +1404,6 @@ static void bass_kbd(int key, int down)
     } else if (kbd_held_note[b] == n) {
         engine_bass_off(b);
         kbd_held_note[b] = 0;
-        if (!kbd_rec[b].midi)
-            kbd_rec_end(b);
     }
 }
 
@@ -1447,7 +1445,6 @@ static void mute_track(int km, int v)                /* one drum track on / off 
 
 static void key_event(int k, int down)
 {
-    key_tap_ms = plat_key_tap_ms(k);
     int w = KEY_WHITE[k], bl = KEY_BLACK[k], wp = w >= 0 ? ui.pbank * 16 + w : -1;   /* wp: a white key's pattern */
     if (ui.overlay == O_ASK || ui.view == V_PERF || perf_testing())
         return;
@@ -1687,20 +1684,12 @@ static void button_tap(int b)
             ui.pbank = (uint8_t)up;
             say(up ? "COPY TO P17-32" : "COPY TO P1-16", 0);
             ui.help = 0;
-        } else if (kbd_on() && steps_view()) {        /* the keyboard's octave */
-            if (ui.btn & (1u << B_LFO)) {                 /* LFO + OCT: a tie; ENV + OCT: a rest */
-                ui.btn_used |= 1u << B_LFO;
-                bass_write(bidx(), 0, G_TIE);
-            } else if (ui.btn & (1u << B_ENV)) {
-                ui.btn_used |= 1u << B_ENV;
-                bass_write(bidx(), 0, G_REST);
-            } else {
-                char t[12];
-                ui.oct = (int8_t)(ui.oct + (up ? 1 : -1));
-                ui.oct = ui.oct < -2 ? -2 : ui.oct > 3 ? 3 : ui.oct;
-                put_i(put_s(t, "OCTAVE "), ui.oct);
-                say(t, 0);
-            }
+        } else if (kbd_on()) {                       /* the live 303 keyboard's octave */
+            char t[12];
+            ui.oct = (int8_t)(ui.oct + (up ? 1 : -1));
+            ui.oct = ui.oct < -2 ? -2 : ui.oct > 3 ? 3 : ui.oct;
+            put_i(put_s(t, "OCTAVE "), ui.oct);
+            say(t, 0);
         } else if (ui.view == V_HOME) {   /* the pattern bank: 1-16, 17-32 */
             ui.pbank = (uint8_t)up;
             say(up ? "PATTERNS 17-32" : "PATTERNS 1-16", 0);
