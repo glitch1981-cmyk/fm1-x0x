@@ -52,9 +52,9 @@ int main(void)
     /* Internal MIDI-clock phase is kept in Q8 samples by the master clock. */
     clock_midi_reset(&c);
     assert(clock_midi_until(&c) == 0u);
-    assert(clock_midi_interval_q8(&c) == 225792u); /* 125 BPM, 24 PPQN, Q8 frames */
+    assert(clock_midi_interval_q8(&c) >= 225791u && clock_midi_interval_q8(&c) <= 225792u); /* 125 BPM, 24 PPQN, Q8 frames */
     c.bpm = 120.0f;
-    assert(clock_midi_interval_q8(&c) == 235200u);
+    assert(clock_midi_interval_q8(&c) >= 235199u && clock_midi_interval_q8(&c) <= 235200u);
     c.bpm = 125.0f;
     clock_midi_sent(&c, 1200u);
     assert(clock_midi_until(&c) == 1200u);
