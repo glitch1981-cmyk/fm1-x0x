@@ -356,6 +356,15 @@ static void s_step(void *x, int t, int p)
 }
 static const seq_sink_t SINK = {s_drum_seq, s_bon, s_boff, s_midi, s_step, 0};
 
+/* Master Clock owns realtime transport state; the engine owns physical MIDI output. */
+static void master_clock_send_transport(void)
+{
+    uint8_t status = clock_take_midi_transport(&master_clock);
+    if (status == 1u) s_midi(0, 0xFA, 0, 0);
+    else if (status == 2u) s_midi(0, 0xFB, 0, 0);
+    else if (status == 3u) s_midi(0, 0xFC, 0, 0);
+}
+
 /* ------------------------------------------------------------- MIDI CC --- */
 /* The fixed CC map (engine.h). A part's CCs on its own channel, the mixer's, the FX's and the master's on
  * MIX MIDI CH. In: the ISR passes each CC to the main loop through a ring (ui.c midicc.c sets it as its
@@ -908,6 +917,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
         drain();
         fxbus_set_bpm(&fx, clock_tempo_steady(&master_clock));   /* external tempo held steady for delay time */
         seq_advance(&seq, 0, &SINK);
+        master_clock_send_transport();
         PROF_ADD(PR_SEQ, pt);
     }
     while (done < n) {
@@ -933,6 +943,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
             if (!master_clock.external && master_clock.send_midi_clock)
                 clock_midi_advance(&master_clock, k << 8);
             seq_advance(&seq, k, &SINK);
+            master_clock_send_transport();
             if (seq.playing && !master_clock.external && master_clock.send_midi_clock &&
                 clock_midi_until(&master_clock) < 256u) {
                 s_midi(0, 0xF8, 0, 0);

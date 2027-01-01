@@ -15,6 +15,7 @@ typedef struct {
     volatile uint32_t pending_ticks;
     volatile uint8_t req_start, req_stop, req_cont, req_sync;
     uint32_t midi_to_next;
+    volatile uint8_t midi_transport;
 } master_clock_t;
 void clock_init(master_clock_t *c);
 float clock_tempo(const master_clock_t *c);
@@ -27,6 +28,8 @@ void clock_request_start(master_clock_t *c);
 void clock_request_stop(master_clock_t *c);
 void clock_request_continue(master_clock_t *c);
 void clock_request_sync(master_clock_t *c);
+void clock_request_midi_transport(master_clock_t *c, uint8_t status);
+uint8_t clock_take_midi_transport(master_clock_t *c);
 uint8_t clock_take_transport(master_clock_t *c);
 int clock_stop_pending(const master_clock_t *c);
 void clock_midi_reset(master_clock_t *c);

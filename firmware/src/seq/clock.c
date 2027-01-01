@@ -81,3 +81,17 @@ void clock_midi_reset(master_clock_t *c) { c->midi_to_next = 0; }
 uint32_t clock_midi_until(const master_clock_t *c) { return c->midi_to_next; }
 void clock_midi_advance(master_clock_t *c, uint32_t dq) { c->midi_to_next = c->midi_to_next > dq ? c->midi_to_next - dq : 0; }
 void clock_midi_sent(master_clock_t *c, uint32_t interval) { c->midi_to_next += interval; }
+
+/* Queue MIDI realtime transport for the application MIDI output service. */
+void clock_request_midi_transport(master_clock_t *c, uint8_t status)
+{
+    if (status == 0xFAu) c->midi_transport = 1u;
+    else if (status == 0xFBu) c->midi_transport = 2u;
+    else if (status == 0xFCu) c->midi_transport = 3u;
+}
+uint8_t clock_take_midi_transport(master_clock_t *c)
+{
+    uint8_t status = c->midi_transport;
+    c->midi_transport = 0;
+    return status;
+}

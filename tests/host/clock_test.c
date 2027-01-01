@@ -40,6 +40,15 @@ int main(void)
     clock_request_sync(&c);
     assert(clock_take_transport(&c) == 8u);
 
+    /* Realtime transport is queued by the sequencer and emitted by the engine. */
+    clock_request_midi_transport(&c, 0xFAu);
+    assert(clock_take_midi_transport(&c) == 0xFAu);
+    assert(clock_take_midi_transport(&c) == 0u);
+    clock_request_midi_transport(&c, 0xFBu);
+    assert(clock_take_midi_transport(&c) == 0xFBu);
+    clock_request_midi_transport(&c, 0xFCu);
+    assert(clock_take_midi_transport(&c) == 0xFCu);
+
     /* Internal MIDI-clock phase is kept in Q8 samples by the master clock. */
     clock_midi_reset(&c);
     assert(clock_midi_until(&c) == 0u);

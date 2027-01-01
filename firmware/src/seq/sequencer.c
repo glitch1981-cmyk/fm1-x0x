@@ -383,7 +383,7 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
     clock_midi_reset(s->clock);
     s->playing = 1;
     if (!s->clock->external && s->clock->send_midi_clock)
-        midi(o, from_top ? 0xFA : 0xFB, 0, 0);
+        clock_request_midi_transport(s->clock, from_top ? 0xFAu : 0xFBu);
 }
 
 /* the step before p in this part's direction (a ping-pong turns back at the ends; random stays) */
@@ -472,7 +472,7 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
     for (t = 0; t < NTRACKS; t++)
         s->t[t].to_next = NEVER;
     if (!s->clock->external && s->clock->send_midi_clock)
-        midi(o, 0xFC, 0, 0);
+        clock_request_midi_transport(s->clock, 0xFCu);
 }
 
 /* external clock ticks: arm the steps they complete */
