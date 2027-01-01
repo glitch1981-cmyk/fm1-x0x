@@ -85,9 +85,8 @@ void clock_midi_sent(master_clock_t *c, uint32_t interval) { c->midi_to_next += 
 /* Queue MIDI realtime transport for the application MIDI output service. */
 void clock_request_midi_transport(master_clock_t *c, uint8_t status)
 {
-    if (status == 0xFAu) c->midi_transport = 1u;
-    else if (status == 0xFBu) c->midi_transport = 2u;
-    else if (status == 0xFCu) c->midi_transport = 3u;
+    if (status == 0xFAu || status == 0xFBu || status == 0xFCu)
+        c->midi_transport = status;
 }
 uint8_t clock_take_midi_transport(master_clock_t *c)
 {

@@ -40,7 +40,7 @@ int main(void)
     clock_request_sync(&c);
     assert(clock_take_transport(&c) == 8u);
 
-    /* Realtime transport is queued by the sequencer and emitted by the engine. */
+    /* Realtime transport preserves the exact MIDI status byte for the engine. */
     clock_request_midi_transport(&c, 0xFAu);
     assert(clock_take_midi_transport(&c) == 0xFAu);
     assert(clock_take_midi_transport(&c) == 0u);
