@@ -321,3 +321,24 @@ Validation: Host Build passed on `794fdb5` (GitHub Actions run 53166975317).
 - The project stream now serializes only that single slot; current sound/settings storage is unchanged.
 - No compatibility migration is provided for old multi-pattern project payloads, consistent with the agreed clean-break policy.
 - This is still transitional step-sequence data. It is not the final Grids/Marbles state model and must be replaced when the generator runtime is integrated.
+
+
+### Generator source and license audit — 2027-01-02
+
+Official upstream references reviewed before implementation:
+
+- Grids algorithm and operating model: https://pichenettes.github.io/mutable-instruments-documentation/modules/grids/manual/
+- Grids source and GPL license notice: https://pichenettes.github.io/mutable-instruments-documentation/modules/grids/open_source/
+- Upstream Grids implementation: https://github.com/pichenettes/eurorack/tree/master/grids
+- Marbles t-generator model: https://pichenettes.github.io/mutable-instruments-documentation/modules/marbles/manual/
+- Marbles source and MIT license notice: https://pichenettes.github.io/mutable-instruments-documentation/modules/marbles/open_source/
+- Upstream Marbles implementation: https://github.com/pichenettes/eurorack/tree/master/marbles/random
+
+Integration scope:
+
+- Grids is a learned 3-channel drum-map generator with X/Y interpolation and per-channel density. Instantiate two independent cores: Grids A targets the 909 and Grids B targets the 808. The 3 output channels will be mapped to kick, snare and closed-hat voices of the selected kit; other voices remain manually playable unless a later design decision extends the mapping.
+- Marbles integration is limited to the t/rhythm generator functionality needed by this instrument: one shared clock/random rhythm core feeding two independent 303 event streams. CV/X/Y output hardware features are out of scope.
+- Preserve upstream copyright and license notices for any adapted source. Grids-derived code remains GPL-3.0-or-later; Marbles-derived code retains its MIT notice. Keep the two provenance notices distinct.
+- Do not copy the Eurorack hardware drivers, EEPROM settings, ADC/DAC code, or module UI. Port only the deterministic/random generation logic required by the FM-1 engine.
+- Both generators must publish absolute-frame events through the existing bounded generator-event queue. They must not call the DSP engines directly or create a second audio-timebase.
+- This audit records the intended integration boundary; it does not claim either generator has been ported or connected yet.
