@@ -358,6 +358,11 @@ Integration scope:
 - Each of the two independent Grids instances (909 and 808) exposes three rhythm channels.
 - Each channel has an independently selectable destination voice from the voice set of its own drum machine. Do not hard-wire channels to kick/snare/closed-hat.
 - Example assignment for the 808: channel 1 → TOM, channel 2 → SNARE, channel 3 → CLOSED HAT. The 909 assignments are configured independently.
-- The ARP generator page retains three algorithm controls per Grids instance: X, Y and DENSITY. Voice assignment is a separate control and must not replace or overload those three parameters.
+- The ARP Grids interface has exactly three pages per machine:
+  1. **X / Y / RND** — map horizontal position, map vertical position and randomness.
+  2. **DENSITY** — three independent density controls, one for each Grids rhythm channel.
+  3. **VOICE** — three independent voice selectors, one destination instrument per rhythm channel.
+- Each voice selector chooses from the voice set of its own drum machine. Do not hard-wire channels to kick/snare/closed-hat.
+- Example assignment for the 808: channel 1 → TOM, channel 2 → SNARE, channel 3 → CLOSED HAT. The 909 assignments are configured independently.
 - A channel trigger dispatches a drum-hit event for its assigned voice through the shared generator event queue. Preserve existing manual voice selection and audition interactions outside the generator page.
-- The exact on-screen selector interaction and persistence format are to be implemented with the ARP page; this entry records the confirmed functional requirement, not completed UI work.
+- Keep the three pages and their parameter grouping distinct; do not combine voice assignment with density or X/Y/RND. This entry records the confirmed interface requirement, not completed UI work.
