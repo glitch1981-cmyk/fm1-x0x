@@ -677,8 +677,7 @@ static int expect(const char *what, const char *val)
     else if (!strcmp(what, "dirty"))
         got = ui_dirty();
     else if (!strcmp(what, "pattern"))
-        got = 1;
-        got = 1;
+        got = seq.pat == proj.pat;
     else if (!strcmp(what, "dlwb"))                /* ping-pong: an echo's share on the other side, x 1000 */
         got = (int)(engine_fx_dl_wb() * 1000.0f + 0.5f);
     else if (!strcmp(what, "dlping"))              /* ping-pong on (PING WIDTH above 0) */
