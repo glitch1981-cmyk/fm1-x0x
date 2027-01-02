@@ -336,7 +336,7 @@ Official upstream references reviewed before implementation:
 
 Integration scope:
 
-- Grids is a learned 3-channel drum-map generator with X/Y interpolation and per-channel density. Instantiate two independent cores: Grids A targets the 909 and Grids B targets the 808. The 3 output channels will be mapped to kick, snare and closed-hat voices of the selected kit; other voices remain manually playable unless a later design decision extends the mapping.
+- Grids is a learned 3-channel drum-map generator with X/Y interpolation and per-channel density. Instantiate two independent cores: Grids A targets the 909 and Grids B targets the 808. Initial mapping proposal: the 3 output channels map to kick, snare and closed-hat voices of the selected kit; other voices remain manually playable. Confirm this voice mapping before wiring events into the engine.
 - Marbles integration is limited to the t/rhythm generator functionality needed by this instrument: one shared clock/random rhythm core feeding two independent 303 event streams. CV/X/Y output hardware features are out of scope.
 - Preserve upstream copyright and license notices for any adapted source. Grids-derived code remains GPL-3.0-or-later; Marbles-derived code retains its MIT notice. Keep the two provenance notices distinct.
 - Do not copy the Eurorack hardware drivers, EEPROM settings, ADC/DAC code, or module UI. Port only the deterministic/random generation logic required by the FM-1 engine.
