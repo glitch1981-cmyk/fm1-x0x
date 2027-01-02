@@ -79,6 +79,12 @@ void engine_bass_off(int part);
  * Accepted deadlines must be nondecreasing (32-bit wrap-safe, < 2^31 frames apart). */
 int engine_generator_event(const generator_event_t *event);
 uint32_t engine_audio_frame(void);
+/* Grids controls: machine 0=909, 1=808; values are 0..255 except voice IDs. */
+enum { ENGINE_GRIDS_X, ENGINE_GRIDS_Y, ENGINE_GRIDS_RND, ENGINE_GRIDS_DENSITY_1,
+       ENGINE_GRIDS_DENSITY_2, ENGINE_GRIDS_DENSITY_3, ENGINE_GRIDS_VOICE_1,
+       ENGINE_GRIDS_VOICE_2, ENGINE_GRIDS_VOICE_3 };
+void engine_grids_set(int machine, int control, int value);
+void engine_grids_update(int running);
 float engine_gr_db(void);                                   /* master compressor gain reduction (UI meter) */
 void engine_master_format(int i, char *buf);                /* a master pot in its unit */
 /* MIDI CC (the fixed map: docs/MANUAL.md section 16). A role is a part (PART_*), its CCs on its own channel,

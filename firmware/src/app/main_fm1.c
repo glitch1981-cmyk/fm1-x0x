@@ -524,6 +524,7 @@ static void fm1_main(void)
 #if X0X_CDC
         cdc_task();
 #endif
+        engine_grids_update(seq.playing); /* main-loop producer: Grids -> bounded audio event queue */
         if (fm1_ms - last_frame >= 16u) {           /* ~60 frames/s at most; input in between */
             last_frame = fm1_ms;
             x0x_dbg.ui_frames++;

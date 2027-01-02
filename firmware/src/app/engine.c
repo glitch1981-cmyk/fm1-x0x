@@ -695,8 +695,79 @@ static void mix_targets(int p, float g)                     /* g: the part level
 volatile uint32_t eng_dbg_wait, eng_dbg_nsub;  /* 24 MHz ticks waiting for core 1, stretches */
 #endif
 
+/* Two independent Grids instances, configured and scheduled by the main-loop producer. */
+static grids_generator_t grids[2];
+static uint8_t grids_voice[2][3] = {{0u, 1u, 2u}, {0u, 1u, 2u}};
+static uint32_t grids_next_frame;
+static uint8_t grids_running;
+enum { GRIDS_X, GRIDS_Y, GRIDS_RND, GRIDS_DENSITY_1, GRIDS_DENSITY_2,
+       GRIDS_DENSITY_3, GRIDS_VOICE_1, GRIDS_VOICE_2, GRIDS_VOICE_3 };
+void engine_grids_set(int machine, int control, int value)
+{
+    grids_generator_t *g;
+    if (machine < 0 || machine > 1) return;
+    g = &grids[machine];
+    if (value < 0) value = 0;
+    if (value > 255) value = 255;
+    switch (control) {
+    case GRIDS_X: grids_generator_set_position(g, (uint8_t)value, g->y); break;
+    case GRIDS_Y: grids_generator_set_position(g, g->x, (uint8_t)value); break;
+    case GRIDS_RND: grids_generator_set_randomness(g, (uint8_t)value); break;
+    case GRIDS_DENSITY_1: case GRIDS_DENSITY_2: case GRIDS_DENSITY_3:
+        grids_generator_set_density(g, (uint8_t)(control - GRIDS_DENSITY_1), (uint8_t)value); break;
+    case GRIDS_VOICE_1: case GRIDS_VOICE_2: case GRIDS_VOICE_3:
+        if (value < NDRUM) grids_voice[machine][control - GRIDS_VOICE_1] = (uint8_t)value;
+        break;
+    default: break;
+    }
+}
+void engine_grids_update(int running)
+{
+    uint32_t now, interval;
+    float bpm;
+    int m, ch;
+    if (!running) {
+        grids_running = 0;
+        grids_next_frame = 0;
+        return;
+    }
+    now = engine_audio_frame();
+    if (!grids_running) {
+        grids_running = 1;
+        grids_generator_reset(&grids[0]);
+        grids_generator_reset(&grids[1]);
+        grids_next_frame = now + 512u;
+    }
+    bpm = clock_tempo(&master_clock);
+    if (bpm < 20.0f) bpm = 120.0f;
+    interval = (uint32_t)(661500.0f / bpm); /* 44.1 kHz, one 16th note */
+    if (!interval) interval = 1u;
+    /* Keep a short look-ahead so events enter the SPSC queue before their audio deadline. */
+    while ((int32_t)(grids_next_frame - now) <= 1024) {
+        for (m = 0; m < 2; ++m) {
+            uint8_t hits = grids_generator_next(&grids[m]);
+            for (ch = 0; ch < 3; ++ch) {
+                if (hits & (1u << ch)) {
+                    generator_event_t event;
+                    event.frame = grids_next_frame;
+                    event.type = GENERATOR_DRUM_HIT;
+                    event.part = (uint8_t)m;
+                    event.voice = grids_voice[m][ch];
+                    event.note = 0u;
+                    event.velocity = 100u;
+                    event.flags = 0u;
+                    event.reserved[0] = event.reserved[1] = 0u;
+                    (void)engine_generator_event(&event);
+                }
+            }
+        }
+        grids_next_frame += interval;
+    }
+}
+
 /* Generator events cross from the single control producer to the audio ISR. */
 #include "../seq/generator_event.h"
+#include "../seq/grids_generator.h"
 static generator_event_queue_t generator_events;
 static volatile uint32_t audio_frame;
 /* The single producer must never publish a deadline behind the queue tail. */

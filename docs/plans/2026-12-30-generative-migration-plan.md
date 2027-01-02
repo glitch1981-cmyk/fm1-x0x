@@ -366,3 +366,11 @@ Integration scope:
 - Example assignment for the 808: channel 1 → TOM, channel 2 → SNARE, channel 3 → CLOSED HAT. The 909 assignments are configured independently.
 - A channel trigger dispatches a drum-hit event for its assigned voice through the shared generator event queue. Preserve existing manual voice selection and audition interactions outside the generator page.
 - Keep the three pages and their parameter grouping distinct; do not combine voice assignment with density or X/Y/RND. This entry records the confirmed interface requirement, not completed UI work.
+
+
+### Grids engine scheduling — 2027-01-02
+
+- Added two independent Grids runtime instances to the engine, one for 909 and one for 808.
+- Added main-loop producer scheduling at 16th-note intervals derived from the master tempo and a short audio-frame look-ahead.
+- Each of the three Grids channels has an independent destination voice ID; events are submitted to the existing bounded generator event queue and dispatched by the audio render path.
+- Added a control API for X, Y, RND, three density values and three voice assignments per machine. The ARP UI pages and project persistence are not wired yet; defaults currently use voice IDs 0, 1 and 2 for each machine.
