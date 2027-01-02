@@ -61,10 +61,10 @@ uint32_t seq_step_q8(const seq_t *s, int rate)
     return (uint32_t)(q * 256.0f * (float)TICKS_PER_STEP[rate & 3] / 24.0f);
 }
 
-static const dpart_t *dpart(const seq_t *s, int k) { return &s->pat[s->ppat[k]].drum[k]; }
+static const dpart_t *dpart(const seq_t *s, int k) { return &s->pat[0].drum[k]; }
 static int is_drum(int t) { return t < NKIT; }
 static int is_bass(int t) { return t >= TRK_BASS0 && t < TRK_BASS0 + NBASS; }
-static bpart_t *bpart(const seq_t *s, int b) { return &s->pat[s->ppat[TRK_BASS0 + b]].bass[b]; }
+static bpart_t *bpart(const seq_t *s, int b) { return &s->pat[0].bass[b]; }
 
 int seq_part_len(const seq_t *s, int t)
 {
@@ -80,7 +80,7 @@ static int part_rate(const seq_t *s, int t)
 /* swing offset of a step, Q8: odd 16ths / 32nds come late; triplets are never swung */
 static uint32_t swing_q8(const seq_t *s, int rate, uint32_t step_q8)
 {
-    uint32_t sw = s->pat[s->ppat[TRK_DRUM]].swing;   /* the 909 is the bar: its pattern's groove */
+    uint32_t sw = s->pat[0].swing;   /* the 909 is the bar: its pattern's groove */
     if (rate == RATE_16T || rate == RATE_8T || !sw)
         return 0;
     if (sw > 100u)

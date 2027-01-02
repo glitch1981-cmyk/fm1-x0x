@@ -97,7 +97,7 @@ static struct {
     float bpm;
 } perf = {.test = PT_IDLE};
 
-static pattern_t *pat_of(int part) { return &proj.pat[seq.ppat[part]]; }
+static pattern_t *pat_of(int part) { (void)part; return &proj.pat[0]; }
 static pattern_t *cur_pat(void) { return pat_of(ui.part); }    /* the pattern the part on screen plays */
 static int part_view(void) { return ui.view == V_PART || ui.view == V_ARP; }
 static int is_303(void) { return ui.part == PART_303A || ui.part == PART_303B; }
@@ -462,7 +462,7 @@ static void pref_value(pref_t r, char *num, char *unit) { pref_value_of(r, pref_
 /* ===================================================================== pages === */
 #define MAXPAGES 14
 /* page groups: whose values a page holds (the SEL list's headers, the header's colour) */
-enum { GR_NONE, GR_TRACK, GR_TMIX, GR_KIT, GR_PAT, GR_SOUND, GR_MORE,
+enum { GR_NONE, GR_TRACK, GR_TMIX, GR_KIT, GR_GEN, GR_SOUND, GR_MORE,
        GR_MIDI, GR_AUDIO, GR_KEYS, GR_PROJECT, GR_SYSTEM };   /* (the last five: GLO's sections) */
 #define MAXMORE 14
 typedef struct {
@@ -595,7 +595,7 @@ static void build_pages(void)
         }
         break;
     case V_ARP:
-        pg_grp = GR_PAT;
+        pg_grp = GR_GEN;
         add_page("GENERATIVE", NONE, NONE, NONE, NONE);
         break;
     case V_FX:                                         /* (each part's sends: MIX's PARTS) */
@@ -684,7 +684,7 @@ static void hdr_name(int g, char *t)
     case GR_TRACK: put_s(put_s(t, who), ": THIS TRACK"); break;
     case GR_TMIX: put_s(put_s(t, who), ": TRACK MIX"); break;
     case GR_KIT: put_s(put_s(t, PART_N[ui.part]), ": ALL TRACKS"); break;
-    case GR_PAT: put_s(put_i(put_s(t, "P"), seq.ppat[ui.part] + 1), ": THE PATTERN"); break;
+    case GR_GEN: put_s(t, "GENERATIVE"); break;
     case GR_MORE: put_s(t, "MORE"); break;
     case GR_MIDI: put_s(t, "MIDI"); break;
     case GR_AUDIO: put_s(t, "AUDIO"); break;
@@ -2631,7 +2631,6 @@ static uint32_t knobs_sig(void)
     MIXIN(ui.touched);
     MIXIN(proj.set.palette);
     MIXIN(ui.sel[0] | ui.sel[1] << 8);
-    MIXIN(seq.ppat[ui.part]);
     {
         const char *fa, *fb, *fc;
         MIXIN(footer_text(&fa, &fb, &fc));
@@ -2665,8 +2664,8 @@ static void knob_tag(char *t)
         put_s(put_s(put_s(t, ti), ": "), engine_voice_name(dm ? T_808 : T_909, ui.sel[dm]));
     else if (ui.view == V_MIX && cur_page() == 0)
         put_s(put_s(t, "PARTS: "), PART_N[ui.mixsel]);
-    else if (g == GR_PAT)
-        put_s(put_s(put_i(put_s(t, "P"), seq.ppat[ui.part] + 1), " "), ti);
+    else if (g == GR_GEN)
+        put_s(t, ti);
     else if (g == GR_KIT || g == GR_SOUND)
         put_s(put_s(put_s(t, PART_N[ui.part]), " "), ti);
     else
@@ -3018,7 +3017,6 @@ static void speak(void)
         put_s(sp.knob, sp_buf);
         sp.list_sel = ui.list_sel;
         sp.playing = (int8_t)seq.playing;
-        sp.pat = (int8_t)seq.ppat[part_view() ? ui.part : PART_909];
         sp_front(1);
         ann_say(sp_buf, 0, ANN_NOW);
         return;
@@ -3026,15 +3024,6 @@ static void speak(void)
     if (seq.playing != sp.playing) {
         sp.playing = (int8_t)seq.playing;
         ann_say(seq.playing ? "PLAY" : "STOP", 0, ANN_NOW);
-    }
-    {
-        int pat = seq.ppat[part_view() ? ui.part : PART_909];
-        if (pat != sp.pat) {
-            char t[8];
-            sp.pat = (int8_t)pat;
-            put_i(put_s(t, "P"), pat + 1);
-            ann_later(t, 0, 150u, now);
-        }
     }
     c = sp_ctx_sig();
     if (c != sp.ctx) {                                /* a new screen, page, card or list: said when it settles */

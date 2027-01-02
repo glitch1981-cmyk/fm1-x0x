@@ -305,3 +305,11 @@ Validation: Host Build passed on `794fdb5` (GitHub Actions run 53166975317).
 - Removed the unused `seq_next_step()` declaration and implementation. The old step editor and its navigation consumers had already been removed.
 - Host Build passed on `63802f5` (GitHub Actions run 53167197011).
 - Remaining work is still the core native pattern scheduler/data model and its project serialization; neither is considered removed yet.
+
+
+### Single-pattern runtime transition — 2027-01-02
+
+- Removed per-track pattern selection state from `seq_t`. Pattern cues and chains had already been retired; each legacy track now addresses the one active pattern slot directly.
+- Removed stale pattern-number announcements and labels from ARP; the ARP page is now classified as generative rather than as a pattern page.
+- Host harness no longer exposes obsolete per-part pattern-selection queries.
+- The project still stores the legacy pattern payload and the step sequencer still consumes it. This is an intermediate dependency-reduction step, not completion of Native Sequencer removal.

@@ -677,9 +677,8 @@ static int expect(const char *what, const char *val)
     else if (!strcmp(what, "dirty"))
         got = ui_dirty();
     else if (!strcmp(what, "pattern"))
-        got = seq.ppat[PART_909] + 1;
-    else if (!strncmp(what, "ppat", 4))            /* ppatP: part P's pattern, 1-based */
-        got = seq.ppat[atoi(what + 4) % NPARTS] + 1;
+        got = 1;
+        got = 1;
     else if (!strcmp(what, "dlwb"))                /* ping-pong: an echo's share on the other side, x 1000 */
         got = (int)(engine_fx_dl_wb() * 1000.0f + 0.5f);
     else if (!strcmp(what, "dlping"))              /* ping-pong on (PING WIDTH above 0) */
@@ -770,27 +769,27 @@ static int expect(const char *what, const char *val)
     } else if (!strncmp(what, "hit", 3)) {         /* hitK.V.S: kit K voice V step S set */
         int k, v, s;
         sscanf(what, "hit%d.%d.%d", &k, &v, &s);
-        got = sm_get(proj.pat[seq.ppat[k]].drum[k].hit[v], s);
+        got = sm_get(proj.pat[0].drum[k].hit[v], s);
     } else if (!strncmp(what, "accent", 6)) {      /* accentK.S: kit K's accent row, step S */
         int k, s;
         sscanf(what, "accent%d.%d", &k, &s);
-        got = sm_get(proj.pat[seq.ppat[k]].drum[k].accent, s);
+        got = sm_get(proj.pat[0].drum[k].accent, s);
     } else if (!strncmp(what, "accb", 4)) {        /* accbB.S: 303 B step S accented */
         int b, s;
         sscanf(what, "accb%d.%d", &b, &s);
-        got = (proj.pat[seq.ppat[PART_303A + b]].bass[b].step[s].flags & BS_ACCENT) != 0;
+        got = (proj.pat[0].bass[b].step[s].flags & BS_ACCENT) != 0;
     } else if (!strncmp(what, "gate", 4)) {        /* gateB.S: 303 B step S gate */
         int b, s;
         sscanf(what, "gate%d.%d", &b, &s);
-        got = bstep_gate(&proj.pat[seq.ppat[PART_303A + b]].bass[b].step[s]);
+        got = bstep_gate(&proj.pat[0].bass[b].step[s]);
     } else if (!strncmp(what, "slide", 5)) {       /* slideB.S: 303 B step S slides into the next */
         int b, s;
         sscanf(what, "slide%d.%d", &b, &s);
-        got = (proj.pat[seq.ppat[PART_303A + b]].bass[b].step[s].flags & BS_SLIDE) != 0;
+        got = (proj.pat[0].bass[b].step[s].flags & BS_SLIDE) != 0;
     } else if (!strncmp(what, "note", 4)) {
         int b, s;
         sscanf(what, "note%d.%d", &b, &s);
-        got = proj.pat[seq.ppat[PART_303A + b]].bass[b].step[s].note;
+        got = proj.pat[0].bass[b].step[s].note;
     } else if (!strncmp(what, "sound", 5)) {       /* soundT.V.I */
     } else if (!strncmp(what, "sound", 5)) {       /* soundT.V.I */
         int t, v, i;
