@@ -1061,6 +1061,10 @@ void engine_init(pattern_t *patterns)
     clock_init(&master_clock);
     seq_init(&seq, patterns);
     generator_event_init(&generator_events);
+    grids_generator_init(&grids[0], 0x909u);
+    grids_generator_init(&grids[1], 0x808u);
+    grids_next_frame = 0u;
+    grids_running = 0u;
     generator_last_frame = 0;
     generator_has_frame = 0;
     __atomic_store_n(&audio_frame, 0u, __ATOMIC_RELAXED);
