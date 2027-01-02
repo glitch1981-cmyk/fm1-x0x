@@ -159,7 +159,7 @@ static void warn(const char *a, const char *b) { say_as(a, b, ANN_NOW | ANN_KEEP
 
 /* =============================================================== param refs === */
 enum { R_NONE, R_ENG, R_SWING, R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_STALLS, R_HDR, R_TAPE, R_MIDICH, R_OUTLOUD, R_BATT, R_USBFULL, R_FREEPLAY, R_CORES, R_CCOUT,
-       R_MIXCH };   /* R_TAPE: FX's one-knob TAPE (DIGI .. worn tape) */          /* R_HDR: a list's section header (a = its group), never selected */
+       R_MIXCH, R_GRIDS };   /* R_TAPE: FX's one-knob TAPE (DIGI .. worn tape) */          /* R_HDR: a list's section header (a = its group), never selected */
 typedef struct { uint8_t kind, a, b, c; } pref_t;
 #define PR(k, a, b, c) ((pref_t){(k), (a), (b), (c)})
 #define NONE PR(R_NONE, 0, 0, 0)
@@ -200,11 +200,17 @@ static const x0x_param_t CORES_P = {"2ND CORE", 1, 0, CORES_N};   /* proj.set.on
 static const char *const CCOUT_N[] = {"OFF", "KNOBS", "ALL"};
 static const x0x_param_t CCOUT_P = {"CC OUT", 2, 0, CCOUT_N};       /* proj.set.cc_out: CC_OUT_* */
 static const x0x_param_t MIXCH_P = {"MIX MIDI CH", 16, 1, 0};       /* 0 = OFF, 1-16 */
+static const x0x_param_t GRIDS_P[9] = {
+    {"X",255,128,0}, {"Y",255,128,0}, {"RND",255,0,0},
+    {"DENSITY 1",255,128,0}, {"DENSITY 2",255,128,0}, {"DENSITY 3",255,128,0},
+    {"VOICE 1",NDRUM-1,0,0}, {"VOICE 2",NDRUM-1,1,0}, {"VOICE 3",NDRUM-1,2,0}
+};
 static const x0x_param_t FREEPLAY_P = {"FREE PLAY", 1, 0, ONOFF_N};
 static const x0x_param_t *pref_desc(pref_t r)
 {
     switch (r.kind) {
     case R_ENG: return engine_param(r.a, r.b, r.c);
+    case R_GRIDS: return r.b < 9 ? &GRIDS_P[r.b] : 0;
     case R_SWING: return &SEQ_P[SQ_SWING];
     case R_TEMPO: return &SEQ_P[SQ_TEMPO];
     case R_ACCENT: return &SEQ_P[SQ_ACCENT];
@@ -234,6 +240,7 @@ static int pref_get(pref_t r)
 {
     switch (r.kind) {
     case R_ENG: return proj.sound.v[r.a][r.b][r.c];
+    case R_GRIDS: return engine_grids_get(r.a, r.b);
     case R_SWING: return pat_of(PART_909)->swing;
     case R_TEMPO: return (int)(master_clock.bpm + 0.5f) - 20;
     case R_ACCENT: return seq.accent_q7;
@@ -264,6 +271,9 @@ static void pref_set(pref_t r, int v)
     v = v < 0 ? 0 : v > d->max ? d->max : v;
     mark_dirty();
     switch (r.kind) {
+    case R_GRIDS:
+        engine_grids_set(r.a, r.b, v);
+        break;
     case R_ENG:
         proj.sound.v[r.a][r.b][r.c] = (uint8_t)v;
         engine_set(r.a, r.b, r.c, v);
@@ -340,6 +350,7 @@ static const char *pref_name(pref_t r)
                                                          {"303 B", "B REV", "B DLY", "B PAN"}};
     static const char *const CHN[MX_NPARAMS] = {"LEVEL", "REV", "DLY", "PAN"};
     const x0x_param_t *d = pref_desc(r);
+    if (r.kind == R_GRIDS) return GRIDS_P[r.b].name;
     if (r.kind == R_ENG && r.a == T_MIX && ui.view == V_MIX && r.c < MX_NPARAMS)
         return CHN[r.c];                               /* MIX's PARTS: the picked part's */
     if (r.kind == R_ENG && (r.a == T_909 || r.a == T_808) && r.b == NDRUM && r.c == 1)
@@ -389,6 +400,10 @@ static void pref_value_of(pref_t r, int v, char *num, char *unit)
     *num = *unit = 0;
     if (!d || r.kind == R_ACT)
         return;
+    if (r.kind == R_GRIDS && r.b >= ENGINE_GRIDS_VOICE_1) {
+        put_s(num, engine_voice_name(r.a == 0 ? T_909 : T_808, v));
+        return;
+    }
     if (d->names) {                                      /* (a value past the list, from a damaged or newer
                                                           * save, shows as the list's last) */
         put_s(num, d->names[v < 0 ? 0 : v > d->max ? d->max : v]);
@@ -596,7 +611,20 @@ static void build_pages(void)
         break;
     case V_ARP:
         pg_grp = GR_GEN;
-        add_page("GENERATIVE", NONE, NONE, NONE, NONE);
+        if (is_drum()) {
+            int machine = p == PART_909 ? 0 : 1;
+            add_page("X Y RND", PR(R_GRIDS, machine, ENGINE_GRIDS_X, 0),
+                     PR(R_GRIDS, machine, ENGINE_GRIDS_Y, 0),
+                     PR(R_GRIDS, machine, ENGINE_GRIDS_RND, 0), NONE);
+            add_page("DENSITY", PR(R_GRIDS, machine, ENGINE_GRIDS_DENSITY_1, 0),
+                     PR(R_GRIDS, machine, ENGINE_GRIDS_DENSITY_2, 0),
+                     PR(R_GRIDS, machine, ENGINE_GRIDS_DENSITY_3, 0), NONE);
+            add_page("VOICE", PR(R_GRIDS, machine, ENGINE_GRIDS_VOICE_1, 0),
+                     PR(R_GRIDS, machine, ENGINE_GRIDS_VOICE_2, 0),
+                     PR(R_GRIDS, machine, ENGINE_GRIDS_VOICE_3, 0), NONE);
+        } else {
+            add_page("MARBLES", NONE, NONE, NONE, NONE);
+        }
         break;
     case V_FX:                                         /* (each part's sends: MIX's PARTS) */
         add_page("REVERB", PR(R_ENG, T_FX, 0, FX_RV_DECAY), PR(R_ENG, T_FX, 0, FX_RV_TONE), NONE, NONE);
@@ -3074,7 +3102,7 @@ static void speak_dump(void)
             ui.part = (uint8_t)p;
             ui.overlay = O_NONE;
             ui.help = 0;
-            if ((ui.view == V_ARP && !is_303()) || (!part_view() && p))
+            if ((ui.view == V_ARP && !is_303() && !is_drum()) || (!part_view() && p))
                 continue;
             build_pages();
             for (q = 0; q < pg.n; q++) {

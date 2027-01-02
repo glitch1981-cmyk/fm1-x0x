@@ -84,6 +84,7 @@ enum { ENGINE_GRIDS_X, ENGINE_GRIDS_Y, ENGINE_GRIDS_RND, ENGINE_GRIDS_DENSITY_1,
        ENGINE_GRIDS_DENSITY_2, ENGINE_GRIDS_DENSITY_3, ENGINE_GRIDS_VOICE_1,
        ENGINE_GRIDS_VOICE_2, ENGINE_GRIDS_VOICE_3 };
 void engine_grids_set(int machine, int control, int value);
+int engine_grids_get(int machine, int control);
 void engine_grids_update(int running);
 float engine_gr_db(void);                                   /* master compressor gain reduction (UI meter) */
 void engine_master_format(int i, char *buf);                /* a master pot in its unit */

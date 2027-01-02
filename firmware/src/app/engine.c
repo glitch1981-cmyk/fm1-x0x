@@ -701,8 +701,7 @@ static grids_generator_t grids[2];
 static uint8_t grids_voice[2][3] = {{0u, 1u, 2u}, {0u, 1u, 2u}};
 static uint32_t grids_next_frame;
 static uint8_t grids_running;
-enum { GRIDS_X, GRIDS_Y, GRIDS_RND, GRIDS_DENSITY_1, GRIDS_DENSITY_2,
-       GRIDS_DENSITY_3, GRIDS_VOICE_1, GRIDS_VOICE_2, GRIDS_VOICE_3 };
+
 void engine_grids_set(int machine, int control, int value)
 {
     grids_generator_t *g;
@@ -711,15 +710,31 @@ void engine_grids_set(int machine, int control, int value)
     if (value < 0) value = 0;
     if (value > 255) value = 255;
     switch (control) {
-    case GRIDS_X: grids_generator_set_position(g, (uint8_t)value, g->y); break;
-    case GRIDS_Y: grids_generator_set_position(g, g->x, (uint8_t)value); break;
-    case GRIDS_RND: grids_generator_set_randomness(g, (uint8_t)value); break;
-    case GRIDS_DENSITY_1: case GRIDS_DENSITY_2: case GRIDS_DENSITY_3:
-        grids_generator_set_density(g, (uint8_t)(control - GRIDS_DENSITY_1), (uint8_t)value); break;
-    case GRIDS_VOICE_1: case GRIDS_VOICE_2: case GRIDS_VOICE_3:
-        if (value < NDRUM) grids_voice[machine][control - GRIDS_VOICE_1] = (uint8_t)value;
+    case ENGINE_GRIDS_X: grids_generator_set_position(g, (uint8_t)value, g->y); break;
+    case ENGINE_GRIDS_Y: grids_generator_set_position(g, g->x, (uint8_t)value); break;
+    case ENGINE_GRIDS_RND: grids_generator_set_randomness(g, (uint8_t)value); break;
+    case ENGINE_GRIDS_DENSITY_1: case ENGINE_GRIDS_DENSITY_2: case ENGINE_GRIDS_DENSITY_3:
+        grids_generator_set_density(g, (uint8_t)(control - ENGINE_GRIDS_DENSITY_1), (uint8_t)value); break;
+    case ENGINE_GRIDS_VOICE_1: case ENGINE_GRIDS_VOICE_2: case ENGINE_GRIDS_VOICE_3:
+        if (value < NDRUM) grids_voice[machine][control - ENGINE_GRIDS_VOICE_1] = (uint8_t)value;
         break;
     default: break;
+    }
+}
+int engine_grids_get(int machine, int control)
+{
+    grids_generator_t *g;
+    if (machine < 0 || machine > 1) return 0;
+    g = &grids[machine];
+    switch (control) {
+    case ENGINE_GRIDS_X: return g->x;
+    case ENGINE_GRIDS_Y: return g->y;
+    case ENGINE_GRIDS_RND: return g->randomness;
+    case ENGINE_GRIDS_DENSITY_1: case ENGINE_GRIDS_DENSITY_2: case ENGINE_GRIDS_DENSITY_3:
+        return g->density[control - ENGINE_GRIDS_DENSITY_1];
+    case ENGINE_GRIDS_VOICE_1: case ENGINE_GRIDS_VOICE_2: case ENGINE_GRIDS_VOICE_3:
+        return grids_voice[machine][control - ENGINE_GRIDS_VOICE_1];
+    default: return 0;
     }
 }
 void engine_grids_update(int running)

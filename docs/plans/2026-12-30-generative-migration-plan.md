@@ -374,3 +374,11 @@ Integration scope:
 - Added main-loop producer scheduling at 16th-note intervals derived from the master tempo and a short audio-frame look-ahead.
 - Each of the three Grids channels has an independent destination voice ID; events are submitted to the existing bounded generator event queue and dispatched by the audio render path.
 - Added a control API for X, Y, RND, three density values and three voice assignments per machine. The ARP UI pages and project persistence are not wired yet; defaults currently use voice IDs 0, 1 and 2 for each machine.
+
+
+### Grids ARP controls — 2027-01-02
+
+- Implemented the three agreed ARP pages for both drum machines: X/Y/RND, DENSITY (three channels), and VOICE (three independently assignable voices).
+- Encoder changes now read/write the live Grids engine parameters; voice values display the selected instrument name from the relevant 909 or 808 voice list.
+- The existing ARP view remains available for 303 parts as a Marbles placeholder; this commit does not yet implement Marbles.
+- Project persistence for Grids settings remains a separate follow-up; the current control state is runtime-only.
