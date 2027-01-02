@@ -269,9 +269,10 @@ static void pref_set(pref_t r, int v)
     if (!d || r.kind == R_ACT)
         return;
     v = v < 0 ? 0 : v > d->max ? d->max : v;
-    if (r.kind != R_GRIDS) mark_dirty(); /* Grids persistence is added with generator project storage. */
+    mark_dirty();
     switch (r.kind) {
     case R_GRIDS:
+        proj.set.grids[r.a][r.b] = (uint8_t)v;
         engine_grids_set(r.a, r.b, v);
         break;
     case R_ENG:

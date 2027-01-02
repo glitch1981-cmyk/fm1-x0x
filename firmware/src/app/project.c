@@ -35,6 +35,15 @@ void project_defaults(void)
     proj.set.accent_q7 = 88;
     proj.set.stereo = PROJ_STEREO;
     proj.set.snd_rev = PROJ_SND_REV;
+    for (i = 0; i < 2; i++) {
+        proj.set.grids[i][0] = 128u;     /* X */
+        proj.set.grids[i][1] = 128u;     /* Y */
+        proj.set.grids[i][2] = 0u;       /* RND */
+        proj.set.grids[i][3] = proj.set.grids[i][4] = proj.set.grids[i][5] = 128u;
+        proj.set.grids[i][6] = 0u;
+        proj.set.grids[i][7] = 1u;
+        proj.set.grids[i][8] = 2u;
+    }
     engine_sound_defaults(&proj.sound);
     /* the 303 lines start empty, like the drums; notes are entered from the keyboard. */
     for (i = 0; i < NPAT; i++)
@@ -390,6 +399,12 @@ void project_apply_io(void)
     engine_out_loud(proj.set.out_loud);
     engine_usb_full(proj.set.usb_full);
     project_apply_cc();
+    /* Restore the two independent Grids instances after engine_init(). */
+    for (p = 0; p < 2; p++) {
+        int c;
+        for (c = 0; c < 9; c++)
+            engine_grids_set(p, c, proj.set.grids[p][c]);
+    }
 }
 
 void project_apply_cc(void)

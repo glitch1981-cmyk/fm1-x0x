@@ -382,3 +382,11 @@ Integration scope:
 - Encoder changes now read/write the live Grids engine parameters; voice values display the selected instrument name from the relevant 909 or 808 voice list.
 - The existing ARP view remains available for 303 parts as a Marbles placeholder; this commit does not yet implement Marbles.
 - Project persistence for Grids settings remains a separate follow-up; the current control state is runtime-only.
+
+
+### Grids settings persistence — 2027-01-02
+
+- Persisted both Grids machines' X, Y, RND, three density values and three voice assignments in the project settings payload.
+- Defaults are X/Y 128, RND 0, densities 128 and channel voices 0/1/2 per machine.
+- Existing shorter settings payloads retain these defaults because the settings loader copies only the bytes present and leaves appended fields at their initialized values.
+- UI changes now mark the project dirty and update both the persisted settings and the live generator. Project load applies the saved values after engine initialization.
