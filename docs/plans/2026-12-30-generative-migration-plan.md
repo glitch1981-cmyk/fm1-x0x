@@ -351,3 +351,13 @@ Integration scope:
 - Each instance has independent X/Y, randomness, density, PRNG and 32-step position. Two instances can be allocated for the 909 and 808 without shared runtime state.
 - Added host coverage for deterministic seeded output, channel mask bounds, density-zero suppression, 32-step wrap and independent initialization.
 - This commit does not yet schedule generator events or dispatch drum hits; channel-to-voice mapping and ARP controls remain later integration work.
+
+
+### ARP Grids channel-to-voice assignment — confirmed 2027-01-02
+
+- Each of the two independent Grids instances (909 and 808) exposes three rhythm channels.
+- Each channel has an independently selectable destination voice from the voice set of its own drum machine. Do not hard-wire channels to kick/snare/closed-hat.
+- Example assignment for the 808: channel 1 → TOM, channel 2 → SNARE, channel 3 → CLOSED HAT. The 909 assignments are configured independently.
+- The ARP generator page retains three algorithm controls per Grids instance: X, Y and DENSITY. Voice assignment is a separate control and must not replace or overload those three parameters.
+- A channel trigger dispatches a drum-hit event for its assigned voice through the shared generator event queue. Preserve existing manual voice selection and audition interactions outside the generator page.
+- The exact on-screen selector interaction and persistence format are to be implemented with the ARP page; this entry records the confirmed functional requirement, not completed UI work.
