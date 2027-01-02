@@ -2,6 +2,7 @@
 /* X0X audio engine; see engine.h. */
 #include "engine.h"
 #include "../seq/clock.h"
+#include "../seq/grids_generator.h"
 #include "plat.h"
 #include "../dsp/drum909.h"
 #include "../dsp/drum808.h"
