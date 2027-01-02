@@ -342,3 +342,12 @@ Integration scope:
 - Do not copy the Eurorack hardware drivers, EEPROM settings, ADC/DAC code, or module UI. Port only the deterministic/random generation logic required by the FM-1 engine.
 - Both generators must publish absolute-frame events through the existing bounded generator-event queue. They must not call the DSP engines directly or create a second audio-timebase.
 - This audit records the intended integration boundary; it does not claim either generator has been ported or connected yet.
+
+
+### Grids drum-map core — 2027-01-02
+
+- Added a standalone C implementation of the Grids 5x5 learned drum-map interpolation and three density channels.
+- Included the 25 upstream 96-byte map nodes and original 5x5 node topology, retaining Emilie Gillet's copyright and GPL-3.0-or-later provenance.
+- Each instance has independent X/Y, randomness, density, PRNG and 32-step position. Two instances can be allocated for the 909 and 808 without shared runtime state.
+- Added host coverage for deterministic seeded output, channel mask bounds, density-zero suppression, 32-step wrap and independent initialization.
+- This commit does not yet schedule generator events or dispatch drum hits; channel-to-voice mapping and ARP controls remain later integration work.

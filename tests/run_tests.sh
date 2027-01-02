@@ -28,6 +28,7 @@ seq_test() {
 }
 run clock sh -c "$CC $W -Ifirmware/src/seq -o $OUT/clock_test tests/host/clock_test.c firmware/src/seq/clock.c && $OUT/clock_test"
 run generator-event sh -c "$CC $W -Ifirmware/src/seq -o $OUT/generator_event_test tests/host/generator_event_test.c firmware/src/seq/generator_event.c && $OUT/generator_event_test"
+run grids-generator sh -c "$CC $W -Ifirmware/src/seq -o $OUT/grids_generator_test tests/host/grids_generator_test.c firmware/src/seq/grids_generator.c && $OUT/grids_generator_test"
 run sequencer seq_test
 run encoder sh -c "$CC -O2 -w -Ifirmware/hal -o $OUT/encoder_test tests/host/encoder_test.c && $OUT/encoder_test"
 run bass303_lite sh -c "$CC -std=c99 -O2 -ffp-contract=off -w -Ifirmware/src/dsp -Ifirmware/src -o $OUT/bass303_lite_test tests/host/bass303_lite_test.c firmware/src/dsp/bass303.c -lm && $OUT/bass303_lite_test"
