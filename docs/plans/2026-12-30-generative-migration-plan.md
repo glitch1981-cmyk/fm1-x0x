@@ -390,3 +390,5 @@ Integration scope:
 - Defaults are X/Y 128, RND 0, densities 128 and channel voices 0/1/2 per machine.
 - Existing shorter settings payloads retain these defaults because the settings loader copies only the bytes present and leaves appended fields at their initialized values.
 - UI changes now mark the project dirty and update both the persisted settings and the live generator. Project load applies the saved values after engine initialization.
+
+- Follow-up: the three ARP pages (X/Y/RND, DENSITY 1–3, VOICE 1–3) are now wired to the live Grids control API. Both machines' nine values are persisted in project settings and restored on load; changes mark the project dirty. Host build passed for this integration.

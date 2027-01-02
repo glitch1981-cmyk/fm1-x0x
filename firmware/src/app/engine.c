@@ -783,7 +783,6 @@ void engine_grids_update(int running)
 
 /* Generator events cross from the single control producer to the audio ISR. */
 #include "../seq/generator_event.h"
-#include "../seq/grids_generator.h"
 static generator_event_queue_t generator_events;
 static volatile uint32_t audio_frame;
 /* The single producer must never publish a deadline behind the queue tail. */
