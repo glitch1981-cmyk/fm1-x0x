@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* X0X pattern model: 32 patterns, each holding the 909, the 808 and two 303s.
+/* Transitional single-slot pattern model, retained only until generator runtime replaces step playback.
  *
  * Plain data, no pointers, so a pattern copies with an assignment and the project
  * stores the bytes. The UI edits these in place from the main loop while the
@@ -9,7 +9,7 @@
 #pragma once
 #include <stdint.h>
 
-#define NPAT 32
+#define NPAT 1
 #define NSTEPS 64
 #define NSW (NSTEPS / 32)            /* 32-bit words in a row of steps */
 #define NDRUM 11                     /* tracks per drum machine: the 11 black keys */

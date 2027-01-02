@@ -998,7 +998,7 @@ int main(int argc, char **argv)
                 memset(&proj, 0, sizeof proj);
                 boot();
             }
-        } else if (!strcmp(cmd, "noise")) {             /* noise SEED: every step and lane random (no room to save) */
+        } else if (!strcmp(cmd, "noise")) {             /* noise SEED: the transitional sequence payload random (no room to save) */
             uint32_t r = (uint32_t)atoi(a) | 1u, i;
             uint8_t *raw = (uint8_t *)proj.pat;
             for (i = 0; i < sizeof proj.pat; i++) {
@@ -1021,8 +1021,7 @@ int main(int argc, char **argv)
             }
         } else if (!strcmp(cmd, "cpu2")) {              /* cpu2 0|1: the simulated second core */
             plat_cpu2_set(atoi(a));
-        } else if (!strcmp(cmd, "fillrandom")) {        /* fillrandom SEED: every pattern's drum hits at random
-                                                         * (they pack badly: the stream spans several objects) */
+        } else if (!strcmp(cmd, "fillrandom")) {        /* fillrandom SEED: the transitional sequence slot's drum hits at random */
             uint32_t r = (uint32_t)atoi(a) * 2654435761u + 1u, p, k, v, w;
             for (p = 0; p < NPAT; p++)
                 for (k = 0; k < NKIT; k++)

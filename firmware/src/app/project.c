@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* X0X project: settings, sound and patterns. */
+/* X0X project: settings, sound and the transitional single-slot sequence payload. */
 #include "x0x.h"
 #include "engine.h"
 #include "../dsp/drum909.h"            /* DR_SD (the sound's revisions) */

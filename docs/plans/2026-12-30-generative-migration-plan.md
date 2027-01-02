@@ -313,3 +313,11 @@ Validation: Host Build passed on `794fdb5` (GitHub Actions run 53166975317).
 - Removed stale pattern-number announcements and labels from ARP; the ARP page is now classified as generative rather than as a pattern page.
 - Host harness no longer exposes obsolete per-part pattern-selection queries.
 - The project still stores the legacy pattern payload and the step sequencer still consumes it. This is an intermediate dependency-reduction step, not completion of Native Sequencer removal.
+
+
+### Pattern bank contraction — 2027-01-02
+
+- Reduced the legacy pattern bank from 32 slots to one active transitional slot. Per-track pattern selection was already removed, so the other 31 slots were unreachable.
+- The project stream now serializes only that single slot; current sound/settings storage is unchanged.
+- No compatibility migration is provided for old multi-pattern project payloads, consistent with the agreed clean-break policy.
+- This is still transitional step-sequence data. It is not the final Grids/Marbles state model and must be replaced when the generator runtime is integrated.
